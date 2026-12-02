@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mahjong-tracker
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mahjong-tracker
+  template:
+    metadata:
+      labels:
+        app: mahjong-tracker
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+      containers:
+        - name: app
+          image: node:24-alpine
+          workingDir: /app
+          command: [node, src/server.js]
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: DB_PATH
+              value: /data/mahjong.sqlite
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mahjong-admin
+                  key: password
+            - name: PUBLIC_ORIGIN
+              value: https://mahjong.uuchen.dev
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: src
+              mountPath: /app/src
+            - name: public
+              mountPath: /app/public
+            - name: migrations
+              mountPath: /app/migrations
+            - name: package
+              mountPath: /app/package.json
+              subPath: package.json
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: '1'
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: src
+          configMap:
+            name: mahjong-src
+        - name: public
+          configMap:
+            name: mahjong-public
+        - name: migrations
+          configMap:
+            name: mahjong-migrations
+        - name: package
+          configMap:
+            name: mahjong-package
+        - name: data
+          persistentVolumeClaim:
+            claimName: mahjong-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mahjong-tracker
+spec:
+  selector:
+    app: mahjong-tracker
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mahjong-tracker
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: mahjong.uuchen.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mahjong-tracker
+                port:
+                  number: 80

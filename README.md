@@ -1,1 +1,63 @@
-# mahjong-tracker
+# 雀簿 · Mahjong tracker
+
+Mobile-friendly Traditional Chinese mahjong results, rotating participation, settlement, player history, rankings, and cumulative trends. Hostname: **https://mahjong.uuchen.dev**.
+
+## Architecture
+
+The original repository contained only a README. This implementation uses Node.js 24's built-in HTTP server and SQLite, with no external runtime dependencies. The frontend uses native browser modules. `migrations/001_initial.sql` creates players, remembered devices, sessions, participation, results, and login throttling; migrations run transactionally on startup. WAL mode and foreign keys are enabled.
+
+- Points are stored as integer hundredths, with up to two decimal places accepted. Settlement sums use BigInt for exact zero checks.
+- Players select profiles without verification. Names and optional Zelle phone/email are public. An HttpOnly device cookie remembers their selection for a year.
+- Admin passwords exist only in server configuration / Kubernetes Secret. Login rotates the opaque device token; only its hash is stored in SQLite. Production cookies use `__Host-`, Secure, HttpOnly and SameSite=Strict. Admin authorization lasts 30 days, survives restarts, and is independent of player selection. Logout revokes it server-side.
+- Login attempts are limited to ten per 15 minutes per connecting address. Behind the tunnel/Traefik setup that address can be shared. Forwarded client IP headers are intentionally not trusted.
+- Every administrative action checks server-side permissions. Cross-origin writes are rejected and JSON is required.
+- Players edit their own active entries; admins edit any active entry. Settled entries require reopening first. Results and settings carry versions; stale writes return 409. Participation has a composite primary key; repeated joins are idempotent. SQLite transactions serialize writes and settlement.
+- Settlement requires a finalized positive total, at least one participant, complete results, participation within the total, and exactly zero net points. A mismatch with total × 4 requires explicit administrator acknowledgment.
+- Rankings and histories include settled sessions only. Average uses total net points / total actual participation, with the denominator shown. No settled participation means an empty average. Session order is date, creation timestamp, then ID, including sessions on the same date.
+
+## Run locally
+
+Node.js 24 or newer is required. In PowerShell:
+
+```powershell
+$env:ADMIN_PASSWORD = 'choose-a-password-with-at-least-12-characters'
+node src/server.js
+```
+
+Open http://localhost:3000. `DB_PATH` defaults to `data/mahjong.sqlite`; `PORT` defaults to 3000. Set `NODE_ENV=production` behind HTTPS, and set `PUBLIC_ORIGIN` to the public HTTPS origin. Never use an example password in production.
+
+Run `node --test`. Tests cover six players with unequal participation, exact decimals, missing versus zero, permissions, repeated joins, conflicting edits, finalization, zero-sum rejection, warning acknowledgment, settlement/reopening, profile switching, secure cookies, CSRF, database restart, and weighted ranking recalculation. The 390px mobile flow was also checked in a real browser.
+
+## Deploy through K3s / Argo CD
+
+`k3s-server/apps/mahjong-tracker.yaml` registers this private repository with the existing apps root. It uses the existing automated sync, Traefik, and wildcard Cloudflare Tunnel conventions. No new tunnel is needed for `mahjong.uuchen.dev`.
+
+The root Kustomization packages this small dependency-free source in hashed ConfigMaps and uses the official `node:24-alpine` image. Code changes change ConfigMap names and roll the Deployment. This avoids a private image-registry credential. A Dockerfile is also provided and built in CI as an alternative packaging check.
+
+1. Create namespace `mahjong-tracker`.
+2. Create Secret `mahjong-admin` there with a `password` key (at least 12 characters). The operator supplies this; never commit it.
+3. Give Argo CD read-only access to this private repository with a dedicated deploy key, storing the private key only in an Argo CD repository Secret.
+4. Push application source and the k3s-server Application manifest. Argo CD reconciles the root Kustomization at `.`. Validate with `kubectl kustomize .`.
+5. Check `kubectl -n argocd get application mahjong-tracker` and `kubectl -n mahjong-tracker rollout status deployment/mahjong-tracker` using the existing kubeconfig.
+6. Confirm public HTTPS `/api/health`, then complete a player-to-settlement flow.
+
+One replica with Recreate updates avoids multiple writers across nodes. Default K3s local-path storage allocates a 2Gi database PVC and a separate 5Gi backup PVC, surviving Pod replacement. Do not delete namespace/PVCs during releases. The Deployment cannot start until the operator creates its admin Secret.
+
+## Backups and restore
+
+`mahjong-backup` runs daily at 11:00 UTC (03:00 PST / 04:00 PDT), keeps 30 snapshots, and uses SQLite's online backup API followed by `PRAGMA integrity_check`. It runs on the app's node for local-path volume compatibility. Trigger and inspect the first backup:
+
+```powershell
+kubectl -n mahjong-tracker create job --from=cronjob/mahjong-backup mahjong-backup-initial
+kubectl -n mahjong-tracker logs job/mahjong-backup-initial
+```
+
+The backup PVC protects against application mistakes, not host/disk loss. Copy snapshots to your off-host backup destination; none was supplied. Snapshots include public profile information and hashed browser tokens; restrict access.
+
+Restore procedure: scale the Deployment to zero, suspend the CronJob, mount both PVCs in a temporary maintenance Pod, preserve the current database plus WAL/SHM files, copy the chosen verified snapshot to `/data/mahjong.sqlite`, and remove only the old WAL/SHM files after preserving them. Run an integrity check before scaling back to one. Unsuspend backups and verify rankings. Never restore over a live writer. Revoke admin sessions after an older snapshot restore if logout revocations may have been rolled back.
+
+## Operations
+
+CI runs Node tests, renders Kustomize, and builds the alternative Docker image. Argo CD observes main directly; run local tests before pushing. For rollback, revert in Git, checking schema compatibility and backing up first. Do not downgrade across schema changes without a migration plan.
+
+Profiles are currently created once; profile editing is outside this release. Viewing profiles and selecting players intentionally require no authentication. There is no payment integration.

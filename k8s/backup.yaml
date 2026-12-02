@@ -1,0 +1,71 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mahjong-backup
+spec:
+  schedule: '0 11 * * *'
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            runAsNonRoot: true
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app: mahjong-tracker
+                  topologyKey: kubernetes.io/hostname
+          containers:
+            - name: backup
+              image: node:24-alpine
+              workingDir: /app
+              command: [node, src/backup.js]
+              env:
+                - name: DB_PATH
+                  value: /data/mahjong.sqlite
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 500m
+                  memory: 128Mi
+              volumeMounts:
+                - name: src
+                  mountPath: /app/src
+                - name: package
+                  mountPath: /app/package.json
+                  subPath: package.json
+                - name: data
+                  mountPath: /data
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: src
+              configMap:
+                name: mahjong-src
+            - name: package
+              configMap:
+                name: mahjong-package
+            - name: data
+              persistentVolumeClaim:
+                claimName: mahjong-data
+            - name: backups
+              persistentVolumeClaim:
+                claimName: mahjong-backups
