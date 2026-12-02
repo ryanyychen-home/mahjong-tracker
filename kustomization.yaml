@@ -13,6 +13,7 @@ configMapGenerator:
         public/stats.js,
         public/money.js,
         public/session-ui.js,
+        public/theme.js,
         public/style.css,
       ]
   - name: mahjong-migrations

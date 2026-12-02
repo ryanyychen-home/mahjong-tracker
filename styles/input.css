@@ -1,0 +1,471 @@
+@import 'tailwindcss' source(none);
+@source '../public/*.html';
+@source '../public/*.js';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Semantic colors keep the same meaning in both appearance modes. */
+@theme inline {
+  --font-sans: system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
+  --color-canvas: var(--canvas);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-mint: var(--mint);
+  --color-rose: var(--rose);
+  --color-lavender: var(--lavender);
+  --color-lavender-hover: var(--lavender-hover);
+  --color-lavender-ink: var(--lavender-ink);
+  --color-peach: var(--peach);
+  --color-peach-ink: var(--peach-ink);
+  --color-win: var(--win);
+  --color-loss: var(--loss);
+  --color-focus: var(--focus);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    font-synthesis: none;
+    --canvas: #faf8fc;
+    --paper: #fffefd;
+    --ink: #39423f;
+    --muted: #66716e;
+    --line: #e2e3e9;
+    --mint: #e5f4eb;
+    --rose: #fce7eb;
+    --lavender: #eee7f8;
+    --lavender-hover: #e2d6f2;
+    --lavender-ink: #624780;
+    --peach: #fff0df;
+    --peach-ink: #815b27;
+    --win: #17603f;
+    --loss: #ab2945;
+    --focus: #8b70b0;
+    --chart-1: #28734e;
+    --chart-2: #a05832;
+    --chart-3: #526caf;
+    --chart-4: #a34f82;
+    --chart-5: #82702c;
+    --chart-6: #377d87;
+    --chart-7: #8a5a49;
+    --chart-8: #7653a3;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --canvas: #191b24;
+    --paper: #242733;
+    --ink: #e9e9ef;
+    --muted: #b3b8c5;
+    --line: #414553;
+    --mint: #253f36;
+    --rose: #482c38;
+    --lavender: #3b324f;
+    --lavender-hover: #4a3e63;
+    --lavender-ink: #dfc9fb;
+    --peach: #453a2c;
+    --peach-ink: #f2cf9c;
+    --win: #99e4b7;
+    --loss: #ffacbb;
+    --focus: #c7a4ed;
+    --chart-1: #99e4b7;
+    --chart-2: #efb58e;
+    --chart-3: #a9bcff;
+    --chart-4: #e9a4d2;
+    --chart-5: #ded68e;
+    --chart-6: #93d5df;
+    --chart-7: #dbb09b;
+    --chart-8: #cfb2f5;
+  }
+
+  body {
+    @apply m-0 bg-canvas font-sans text-ink antialiased;
+    background-image: radial-gradient(ellipse at top left, var(--lavender), transparent 50%);
+    background-attachment: fixed;
+  }
+
+  button,
+  input,
+  select,
+  a {
+    @apply touch-manipulation;
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+  button {
+    @apply min-h-11 cursor-pointer rounded-xl border border-line bg-paper px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-lavender disabled:cursor-wait disabled:opacity-50;
+  }
+  a {
+    @apply text-inherit no-underline;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    @apply outline-2 outline-offset-4 outline-focus;
+  }
+  h1 {
+    @apply my-3 text-3xl leading-snug font-bold tracking-wide sm:text-4xl;
+  }
+  h2 {
+    @apply mb-4 text-xl font-bold;
+  }
+  h3 {
+    @apply mb-2 text-lg font-semibold;
+  }
+  p {
+    @apply my-2 leading-7;
+  }
+  small {
+    @apply text-muted;
+  }
+  label {
+    @apply mt-4 mb-2 block text-sm;
+  }
+  input,
+  select {
+    @apply block min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 py-3 text-ink transition-colors focus:border-focus disabled:bg-canvas disabled:text-muted;
+  }
+  input[type='checkbox'] {
+    @apply mr-2 inline-block size-[18px] min-h-[18px] shrink-0 align-middle accent-focus;
+  }
+  table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  th {
+    @apply text-xs font-medium text-muted;
+  }
+  td,
+  th {
+    @apply border-b border-line px-2 py-4 max-sm:px-1.5 max-sm:text-xs;
+  }
+  td:first-child,
+  th:first-child {
+    @apply pl-0;
+  }
+  td:last-child {
+    @apply text-right;
+  }
+  dialog {
+    @apply fixed inset-0 m-auto max-h-[90dvh] w-[440px] max-w-[calc(100%-28px)] overflow-y-auto rounded-3xl border border-line bg-paper p-7 text-ink shadow-2xl;
+  }
+  dialog::backdrop {
+    @apply bg-slate-950/45 backdrop-blur-sm;
+  }
+}
+
+/* Reusable components are composed from Tailwind utilities. */
+@layer components {
+  header,
+  footer {
+    @apply mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6;
+  }
+  header {
+    @apply flex-wrap;
+  }
+  .header-actions {
+    @apply flex w-full items-center justify-between gap-3 sm:w-auto;
+  }
+  .theme-switch {
+    @apply inline-flex shrink-0 gap-1 rounded-2xl border border-line bg-paper p-1;
+  }
+  .theme-switch button {
+    @apply grid size-11 min-h-11 place-items-center rounded-xl border-transparent bg-transparent p-0 text-muted;
+  }
+  .theme-switch button[aria-pressed='true'] {
+    @apply border-lavender-hover bg-lavender text-lavender-ink;
+  }
+  .theme-switch svg {
+    @apply size-5;
+  }
+  #identity {
+    @apply max-w-60 truncate text-xs sm:max-w-72;
+  }
+  .brand {
+    @apply flex items-center gap-3 text-2xl font-extrabold tracking-[3px];
+  }
+  .brand small {
+    @apply mt-1 block text-[10px] font-medium tracking-[2px];
+  }
+  .tile {
+    @apply rounded-lg border border-line border-b-4 bg-mint px-2.5 py-1 text-[27px] text-win;
+  }
+  main {
+    @apply mx-auto mt-4 mb-16 min-h-[70vh] max-w-6xl px-5 sm:mt-6 sm:px-7;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold tracking-[3px] text-lavender-ink;
+  }
+  .muted {
+    @apply text-muted;
+  }
+  .subtle,
+  .chart-note {
+    @apply text-xs leading-6 text-muted;
+  }
+  .intro {
+    @apply mb-7 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center;
+  }
+  .intro p {
+    @apply text-muted;
+  }
+  .intro button {
+    @apply shrink-0;
+  }
+  .stats {
+    @apply my-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4;
+  }
+  .stat:first-child {
+    @apply col-span-2 sm:col-span-1;
+  }
+  .stat {
+    @apply min-w-0 rounded-2xl border border-line bg-lavender px-3 py-4 sm:p-5;
+  }
+  .stat:nth-child(2) {
+    @apply bg-mint;
+  }
+  .stat:nth-child(3) {
+    @apply bg-peach;
+  }
+  .stat > span {
+    @apply text-xs sm:text-sm;
+  }
+  .stat strong {
+    @apply my-2 block text-xl font-bold break-words sm:text-3xl;
+  }
+  .stat small {
+    @apply text-[10px] leading-5 sm:text-xs;
+  }
+  .tabs {
+    @apply my-7 flex gap-6 border-b border-line text-sm;
+  }
+  .tabs a {
+    @apply border-b-2 border-transparent px-0.5 pb-3.5 text-muted;
+  }
+  .tabs .selected {
+    @apply border-focus font-semibold text-lavender-ink;
+  }
+  .section-head {
+    @apply mt-7 mb-4 flex items-center justify-between gap-3;
+  }
+  .section-head h2 {
+    @apply m-0;
+  }
+  .card {
+    @apply my-4 rounded-3xl border border-line bg-paper p-5 shadow-xs sm:p-6;
+  }
+  .card-top {
+    @apply flex items-start justify-between gap-3;
+  }
+  .badge {
+    @apply inline-block shrink-0 rounded-full bg-mint px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-win;
+  }
+  .badge.settled {
+    @apply bg-lavender text-lavender-ink;
+  }
+  .session-meta {
+    @apply my-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted;
+  }
+  .session-meta strong {
+    @apply text-ink;
+  }
+  .session-foot {
+    @apply flex items-center justify-between gap-3 border-t border-line pt-4 text-xs;
+  }
+  .avatars {
+    @apply flex flex-wrap gap-1.5;
+  }
+  .avatar {
+    @apply inline-grid size-8 place-items-center rounded-full bg-lavender text-xs text-lavender-ink;
+  }
+  .empty {
+    @apply my-5 rounded-2xl border border-dashed border-line bg-paper/60 px-4 py-10 text-center leading-7 text-muted;
+  }
+  .balance {
+    @apply rounded-2xl bg-mint p-4 leading-7;
+  }
+  .balance small {
+    @apply block text-xs;
+  }
+  .warning {
+    @apply my-4 rounded-2xl border border-peach-ink/15 bg-peach p-4 text-sm leading-7 text-peach-ink;
+  }
+  .positive {
+    @apply font-semibold text-win;
+  }
+  .negative {
+    @apply font-semibold text-loss;
+  }
+  .neutral {
+    @apply text-muted;
+  }
+  .table-wrap {
+    @apply overflow-x-auto;
+  }
+  .actions {
+    @apply my-5 flex flex-wrap gap-3;
+  }
+  .actions button {
+    @apply max-sm:flex-1;
+  }
+  button.primary {
+    @apply border-lavender-hover bg-lavender text-lavender-ink hover:bg-lavender-hover;
+  }
+  button.link {
+    @apply min-h-0 border-0 bg-transparent px-0 py-1;
+  }
+  form .primary {
+    @apply mt-5 w-full;
+  }
+  .checkbox-label {
+    @apply flex items-start gap-2 leading-7;
+  }
+  .checkbox-label input {
+    @apply mt-1.5;
+  }
+  .close {
+    @apply -mt-2 -mr-2 float-right min-h-9 border-0 bg-transparent px-2 py-0 text-2xl;
+  }
+  .choice {
+    @apply my-1.5 w-full p-3.5 text-left;
+  }
+  .choice small {
+    @apply mt-1 block font-normal;
+  }
+  .divider {
+    @apply my-6 border-0 border-t border-line;
+  }
+  #toast {
+    @apply fixed bottom-6 left-1/2 z-50 hidden w-max max-w-[92%] -translate-x-1/2 rounded-2xl border border-line bg-ink px-5 py-3 text-sm text-paper shadow-xl;
+  }
+  .chart {
+    @apply h-auto w-full overflow-visible;
+  }
+  .chart text {
+    @apply fill-muted text-[11px];
+  }
+  .chart .zero-line {
+    @apply stroke-line;
+  }
+  .legend {
+    @apply my-4 flex flex-wrap gap-3;
+  }
+  .legend label {
+    @apply m-0 rounded-xl bg-lavender px-3 py-2 text-xs;
+  }
+  .profile-zelle {
+    @apply wrap-anywhere;
+  }
+  footer {
+    @apply border-t border-line text-[11px] text-muted;
+  }
+  footer button {
+    @apply bg-transparent px-3 py-2 text-xs;
+  }
+  .sessions-grid {
+    @apply grid gap-5 min-[850px]:grid-cols-2;
+  }
+  .sessions-grid .card {
+    @apply m-0;
+  }
+  .scoring-fields {
+    @apply grid grid-cols-[1fr_1fr_1.3fr] gap-3;
+  }
+  .scoring-fields input {
+    @apply px-2.5;
+  }
+  .settings-top {
+    @apply grid grid-cols-[1fr_1.5fr] items-end gap-3 sm:gap-4;
+  }
+  .settings-top label {
+    @apply mt-0;
+  }
+  .settings-top .balance {
+    @apply max-sm:p-3 max-sm:text-xs;
+  }
+  .participant-grid {
+    @apply grid gap-5 min-[650px]:grid-cols-2;
+  }
+  .participant-grid .card {
+    @apply m-0;
+  }
+  .participant h3 {
+    @apply wrap-anywhere;
+  }
+  .outcome {
+    @apply mt-4 flex gap-2 border-0 p-0;
+  }
+  .outcome legend {
+    @apply mb-2 text-xs text-muted;
+  }
+  .outcome label {
+    @apply relative m-0 flex-1;
+  }
+  .outcome input {
+    @apply absolute size-px min-h-0 opacity-0;
+  }
+  .outcome span {
+    @apply block rounded-xl border border-line bg-canvas p-3 text-center font-semibold text-muted transition-colors;
+  }
+  .outcome input[value='win']:checked + span {
+    @apply border-win/40 bg-mint text-win;
+  }
+  .outcome input[value='loss']:checked + span {
+    @apply border-loss/40 bg-rose text-loss;
+  }
+  .outcome input[value='zero']:checked + span {
+    @apply border-focus/40 bg-lavender text-lavender-ink;
+  }
+  .outcome input:focus-visible + span {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+  form:has(input[value='win']:checked) input[name='magnitude'] {
+    @apply font-semibold text-win;
+  }
+  form:has(input[value='loss']:checked) input[name='magnitude'] {
+    @apply font-semibold text-loss;
+  }
+  .result-fields,
+  .result-summary {
+    @apply grid grid-cols-[1.2fr_1fr] gap-3;
+  }
+  .result-summary {
+    @apply my-5;
+  }
+  .result-summary small,
+  .result-summary strong {
+    @apply mt-2 block;
+  }
+  .entry-actions {
+    @apply flex items-center gap-3;
+  }
+  .entry-actions .primary {
+    @apply m-0 w-auto flex-1;
+  }
+  .danger-text {
+    @apply text-loss hover:bg-rose;
+  }
+  button.primary.danger {
+    @apply border-loss/20 bg-rose text-loss hover:bg-rose/70;
+  }
+  .cash-summary {
+    @apply mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-3 text-sm;
+  }
+  .cash-summary:has(.positive) {
+    @apply bg-mint;
+  }
+  .cash-summary:has(.negative) {
+    @apply bg-rose;
+  }
+  .session-settings > button {
+    @apply mt-4;
+  }
+  .session-rules {
+    @apply leading-8;
+  }
+}

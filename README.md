@@ -31,7 +31,13 @@ Open http://localhost:3000. `DB_PATH` defaults to `data/mahjong.sqlite`; `PORT` 
 
 Run `node --test`. Tests cover six players with unequal participation, exact decimals, missing versus zero, permissions, repeated joins, conflicting edits, finalization, zero-sum rejection, warning acknowledgment, settlement/reopening, profile switching, secure cookies, CSRF, database restart, and weighted ranking recalculation. The 390px mobile flow was also checked in a real browser.
 
-For development, run `npm ci` once, then `npm run format` to format source, templates, styles, documents, and deployment configuration. `npm run format:check` verifies formatting in CI. Prettier is a pinned development-only dependency; production still has no external runtime dependencies. SQL migrations are laid out manually for readability. Migration `002_session_settings.sql` upgrades existing records to the default 3/1 and 0.25× settings without changing their points or participation.
+For development, run `npm ci` once, then `npm run format` to format source, templates, styles, documents, and deployment configuration. `npm run format:check` verifies formatting in CI. Development tools are pinned; production still has no external runtime dependencies. SQL migrations are laid out manually for readability. Migration `002_session_settings.sql` upgrades existing records to the default 3/1 and 0.25× settings without changing their points or participation.
+
+### Styling and appearance
+
+Tailwind CSS v4 compiles the human-readable `styles/input.css` into `public/style.css`. Components use Tailwind utilities and `@apply`, with semantic pastel palette tokens for light and dark modes. Run `npm run build:css` after changing styles or templates, or `npm run watch:css` while developing. Commit the generated CSS because Argo CD mounts ready-to-serve assets. CI rebuilds it and rejects stale generated output. The Dockerfile serves this same committed output. No browser CDN or runtime CSS compiler is used.
+
+The header offers sun / computer / moon icon buttons for 淺色模式 / 跟隨系統 / 深色模式, with tooltips, accessible names, and pressed states. Follow system is the default and responds to live system changes. Manual choices persist in browser local storage and synchronize across tabs. `theme.js` runs before the stylesheet to avoid flashing the wrong appearance. Wins use green and losses use red in points, money, previews, and selectors, with explicit 贏/輸 labels and signs retained. Pastel surfaces have darker text in light mode and brighter text in dark mode.
 
 ## Deploy through K3s / Argo CD
 

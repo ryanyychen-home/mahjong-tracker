@@ -12,3 +12,9 @@ export function formatMoney(value) {
     .padEnd(2, '0');
   return `${n > 0n ? '贏 +' : n < 0n ? '輸 −' : '持平 '}$${dollars}.${fraction}`;
 }
+
+export function moneyMarkup(value) {
+  const n = BigInt(value);
+  const color = n > 0n ? 'positive' : n < 0n ? 'negative' : 'neutral';
+  return `<span class="${color}">${formatMoney(n)}</span>`;
+}

@@ -63,6 +63,7 @@ test('configurable scoring, result deletion tombstones, and concurrent session r
   const entry = html.match(/src="(\/app\.js\?v=([a-f0-9]+))"/);
   assert.ok(entry, 'HTML must request versioned application code');
   assert.ok(html.includes(`/style.css?v=${entry[2]}`));
+  assert.ok(html.includes(`/theme.js?v=${entry[2]}`));
   const script = await fetch(new URL(entry[1], base));
   assert.equal(script.headers.get('cache-control'), 'no-store');
   const source = await script.text();

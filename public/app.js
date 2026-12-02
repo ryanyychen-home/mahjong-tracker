@@ -1,4 +1,4 @@
-import { moneyMicros, formatMoney } from './money.js';
+import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import { renderSession, scoringFields, pointsFromForm } from './session-ui.js';
 import { settledSessions, playerTotals, comparePlayers } from './stats.js';
 let state,
@@ -176,7 +176,7 @@ function home() {
     <div class="stats">
       <div class="stat">
         <span>我的累計淨輸贏</span>
-        <strong>${t ? formatMoney(t.money) : '—'}</strong>
+        <strong>${t ? moneyMarkup(t.money) : '—'}</strong>
         <small>${t ? points(t.points) + ' 點 · ' : ''}僅計入已結算牌局</small>
       </div>
       <div class="stat">
@@ -250,7 +250,7 @@ function rankings() {
                           </td>
                           <td>${amount(average ? p.points / p.rounds : p.points)}</td>
                           <td>${p.rounds} 將</td>
-                          <td>${formatMoney(p.money)}</td>
+                          <td>${moneyMarkup(p.money)}</td>
                         </tr>
                       `,
                     )
@@ -283,7 +283,7 @@ function playerPage(id) {
     <div class="stats">
       <div class="stat">
         <span>累計淨輸贏</span>
-        <strong>${formatMoney(t.money)}</strong>
+        <strong>${moneyMarkup(t.money)}</strong>
         <small>${points(t.points)} 點</small>
       </div>
       <div class="stat">
@@ -315,7 +315,7 @@ function playerPage(id) {
                     </div>
                     <div>
                       <strong>${amount(r.points)}</strong>
-                      <p>${formatMoney(moneyMicros(r.points, s.multiplier_units))}</p>
+                      <p>${moneyMarkup(moneyMicros(r.points, s.multiplier_units))}</p>
                       <small>
                         ${s.multiplier_units / 10000}× · 底／台
                         ${s.base_units / 100}／${s.tai_units / 100}
@@ -331,14 +331,14 @@ function playerPage(id) {
   `;
 }
 const colors = [
-  '#23654d',
-  '#b36b43',
-  '#516caa',
-  '#a25580',
-  '#8c852c',
-  '#5b8b91',
-  '#8d5b46',
-  '#7260a1',
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'var(--chart-6)',
+  'var(--chart-7)',
+  'var(--chart-8)',
 ];
 function trend() {
   const players = state.players.map(totals).filter((p) => p.count);
@@ -403,7 +403,7 @@ function trend() {
                 x2="745"
                 y1="${y(0)}"
                 y2="${y(0)}"
-                stroke="#cad4c5"
+                class="zero-line"
                 stroke-dasharray="4 4"
               />
               <text x="5" y="43">${number(max / 100)}</text>
@@ -746,8 +746,11 @@ function updateResultPreview(e) {
       units = Math.round(Number(raw) * 100);
     display.textContent =
       '預計金額：' + formatMoney(moneyMicros(units, Number(form.dataset.multiplier)));
+    display.classList.toggle('positive', units > 0);
+    display.classList.toggle('negative', units < 0);
   } catch {
     display.textContent = '選擇輸贏並輸入點數，即可預覽實際金額。';
+    display.classList.remove('positive', 'negative');
   }
 }
 window.addEventListener('hashchange', () => {

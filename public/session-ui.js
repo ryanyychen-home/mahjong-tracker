@@ -1,4 +1,4 @@
-import { moneyMicros, formatMoney } from './money.js';
+import { moneyMicros, moneyMarkup } from './money.js';
 const esc = (v) =>
   String(v ?? '').replace(
     /[&<>"']/g,
@@ -270,7 +270,7 @@ export function renderSession(s, state, { amount, number }) {
                 ? /* HTML */ `
                     <div class="cash-summary">
                       實際金額
-                      <strong>${formatMoney(moneyMicros(p.points, s.multiplier_units))}</strong>
+                      <strong>${moneyMarkup(moneyMicros(p.points, s.multiplier_units))}</strong>
                     </div>
                   `
                 : ''}

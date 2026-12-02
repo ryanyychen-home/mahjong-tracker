@@ -8,11 +8,15 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build:css": "tailwindcss -i styles/input.css -o public/style.css",
+    "watch:css": "tailwindcss -i styles/input.css -o public/style.css --watch"
   },
   "devDependencies": {
-    "prettier": "3.6.2"
+    "@tailwindcss/cli": "4.3.5",
+    "prettier": "3.6.2",
+    "tailwindcss": "4.3.5"
   }
 }
