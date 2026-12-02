@@ -172,13 +172,25 @@
     @apply flex w-full items-center justify-between gap-3 sm:w-auto;
   }
   .theme-switch {
-    @apply inline-flex shrink-0 gap-1 rounded-2xl border border-line bg-paper p-1;
+    @apply relative isolate inline-flex shrink-0 gap-1 rounded-2xl border border-line bg-paper p-1;
+  }
+  .theme-indicator {
+    @apply pointer-events-none absolute top-1 left-1 z-0 size-11 rounded-xl border border-lavender-hover bg-lavender transition-transform duration-200 ease-out motion-reduce:transition-none;
+  }
+  .theme-switch:has([data-theme-choice='light'][aria-pressed='true']) .theme-indicator {
+    @apply translate-x-0;
+  }
+  .theme-switch:has([data-theme-choice='system'][aria-pressed='true']) .theme-indicator {
+    @apply translate-x-12;
+  }
+  .theme-switch:has([data-theme-choice='dark'][aria-pressed='true']) .theme-indicator {
+    @apply translate-x-24;
   }
   .theme-switch button {
-    @apply grid size-11 min-h-11 place-items-center rounded-xl border-transparent bg-transparent p-0 text-muted;
+    @apply relative z-10 grid size-11 min-h-11 place-items-center rounded-xl border-transparent bg-transparent p-0 text-muted hover:bg-transparent;
   }
   .theme-switch button[aria-pressed='true'] {
-    @apply border-lavender-hover bg-lavender text-lavender-ink;
+    @apply text-lavender-ink;
   }
   .theme-switch svg {
     @apply size-5;
