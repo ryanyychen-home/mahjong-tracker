@@ -36,7 +36,7 @@ The root Kustomization packages this small dependency-free source in hashed Conf
 
 1. Create namespace `mahjong-tracker`.
 2. Create Secret `mahjong-admin` there with a `password` key (at least 12 characters). The operator supplies this; never commit it.
-3. Give Argo CD read-only access to this private repository with a dedicated deploy key, storing the private key only in an Argo CD repository Secret.
+3. Give Argo CD read-only access using the organization GitHub App and URL-prefix credential template described in `k3s-server/docs/github-app-access.md`. Keep the App private key only in its protected local file and the Argo CD Secret, never in Git. This covers all organization repositories without individual deploy keys.
 4. Push application source and the k3s-server Application manifest. Argo CD reconciles the root Kustomization at `.`. Validate with `kubectl kustomize .`.
 5. Check `kubectl -n argocd get application mahjong-tracker` and `kubectl -n mahjong-tracker rollout status deployment/mahjong-tracker` using the existing kubeconfig.
 6. Confirm public HTTPS `/api/health`, then complete a player-to-settlement flow.
