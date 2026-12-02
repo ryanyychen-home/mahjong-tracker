@@ -23,7 +23,8 @@ spec:
         - name: app
           image: node:24-alpine
           workingDir: /app
-          command: [node, src/server.js]
+          # ConfigMap files are symlinks; retain /app/src as the entry point path.
+          command: [node, --preserve-symlinks-main, src/server.js]
           ports:
             - containerPort: 3000
           env:
