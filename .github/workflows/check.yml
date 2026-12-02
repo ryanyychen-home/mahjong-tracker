@@ -14,6 +14,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci
+      - run: npm run format:check
       - run: node --test
       - run: kubectl kustomize . > /tmp/mahjong-manifests.yaml
       - run: docker build -t mahjong-tracker:test .

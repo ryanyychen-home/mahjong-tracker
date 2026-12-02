@@ -1,127 +1,393 @@
-import {createServer} from 'node:http';
-import {DatabaseSync} from 'node:sqlite';
-import {randomBytes, randomUUID, createHash, timingSafeEqual} from 'node:crypto';
-import {readFileSync, mkdirSync, existsSync} from 'node:fs';
-import {dirname, resolve, extname} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import { createServer } from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
+import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
+import { readFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { dirname, resolve, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const hash = value => createHash('sha256').update(value).digest('hex');
-const fail = (status, message) => {throw Object.assign(new Error(message), {status});};
-const integer = value => Number.isSafeInteger(value) && value > 0 && value <= 1000000;
+const hash = (value) => createHash('sha256').update(value).digest('hex');
+const fail = (status, message) => {
+  throw Object.assign(new Error(message), { status });
+};
+const integer = (value) => Number.isSafeInteger(value) && value > 0 && value <= 1000000;
 export function parsePoints(value) {
-  if (typeof value !== 'string' || !/^[+-]?\d{1,9}(\.\d{1,2})?$/.test(value.trim())) fail(400,'請輸入淨輸贏，最多兩位小數；零分請明確輸入 0。');
-  const v = value.trim(), [whole, fraction=''] = v.replace(/^[+-]/,'').split('.');
-  const units = Number(whole)*100 + Number(fraction.padEnd(2,'0'));
-  if (units > 100000000000) fail(400,'點數超出範圍。');
+  if (typeof value !== 'string' || !/^[+-]?\d{1,9}(\.\d{1,2})?$/.test(value.trim()))
+    fail(400, '請輸入淨輸贏，最多兩位小數；零分請明確輸入 0。');
+  const v = value.trim(),
+    [whole, fraction = ''] = v.replace(/^[+-]/, '').split('.');
+  const units = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  if (units > 100000000000) fail(400, '點數超出範圍。');
   return v.startsWith('-') ? -units : units;
 }
-export function createApp({dbPath=process.env.DB_PATH || resolve(root,'data/mahjong.sqlite'), password=process.env.ADMIN_PASSWORD, secure=process.env.NODE_ENV==='production'}={}) {
-  if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD must contain at least 12 characters');
-  if (dbPath !== ':memory:') mkdirSync(dirname(dbPath),{recursive:true});
+export function createApp({
+  dbPath = process.env.DB_PATH || resolve(root, 'data/mahjong.sqlite'),
+  password = process.env.ADMIN_PASSWORD,
+  secure = process.env.NODE_ENV === 'production',
+} = {}) {
+  if (!password || password.length < 12)
+    throw new Error('ADMIN_PASSWORD must contain at least 12 characters');
+  if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY);');
-  if (!db.prepare('SELECT 1 FROM migrations WHERE name=?').get('001_initial')) {
+  db.exec(
+    'PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY);',
+  );
+  for (const file of readdirSync(resolve(root, 'migrations'))
+    .filter((f) => /^\d+.*\.sql$/.test(f))
+    .sort()) {
+    const name = file.slice(0, -4);
+    if (db.prepare('SELECT 1 FROM migrations WHERE name=?').get(name)) continue;
     db.exec('BEGIN IMMEDIATE');
-    try {db.exec(readFileSync(resolve(root,'migrations/001_initial.sql'),'utf8')); db.prepare('INSERT INTO migrations VALUES (?)').run('001_initial'); db.exec('COMMIT');} catch(e){db.exec('ROLLBACK');throw e;}
-  }
-  const get = (sql,...args)=>db.prepare(sql).get(...args);
-  const all = (sql,...args)=>db.prepare(sql).all(...args);
-  const run = (sql,...args)=>db.prepare(sql).run(...args);
-  const transaction = fn => {db.exec('BEGIN IMMEDIATE');try {const value=fn();db.exec('COMMIT');return value;}catch(e){db.exec('ROLLBACK');throw e;}};
-  const server = createServer(async (req,res)=>{
-    res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('Referrer-Policy','same-origin');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     try {
-      const url = new URL(req.url,'http://localhost');
+      db.exec(readFileSync(resolve(root, 'migrations', file), 'utf8'));
+      db.prepare('INSERT INTO migrations VALUES (?)').run(name);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+  const get = (sql, ...args) => db.prepare(sql).get(...args);
+  const all = (sql, ...args) => db.prepare(sql).all(...args);
+  const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const transaction = (fn) => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const value = fn();
+      db.exec('COMMIT');
+      return value;
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  };
+  const server = createServer(async (req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    );
+    try {
+      const url = new URL(req.url, 'http://localhost');
       if (!url.pathname.startsWith('/api/')) {
-        if(req.method!=='GET') fail(405,'不支援此操作。');
-        const path = resolve(root,'public',url.pathname==='/'?'index.html':'.'+url.pathname);
-        if (!path.startsWith(resolve(root,'public')+ '\\') && !path.startsWith(resolve(root,'public')+'/')) fail(404,'找不到頁面。');
-        if(!existsSync(path)) fail(404,'找不到頁面。');
-        res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript'})[extname(path)]||'application/octet-stream');res.end(readFileSync(path));return;
+        if (req.method !== 'GET') fail(405, '不支援此操作。');
+        const path = resolve(
+          root,
+          'public',
+          url.pathname === '/' ? 'index.html' : '.' + url.pathname,
+        );
+        if (
+          !path.startsWith(resolve(root, 'public') + '\\') &&
+          !path.startsWith(resolve(root, 'public') + '/')
+        )
+          fail(404, '找不到頁面。');
+        if (!existsSync(path)) fail(404, '找不到頁面。');
+        res.setHeader(
+          'Content-Type',
+          { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript' }[
+            extname(path)
+          ] || 'application/octet-stream',
+        );
+        res.end(readFileSync(path));
+        return;
       }
-      res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');
-      if(url.pathname==='/api/health'){res.end(JSON.stringify({ok:!!get('SELECT 1')}));return;}
-      if(req.method!=='GET') {
-        if(req.headers['sec-fetch-site']==='cross-site') fail(403,'請從本站進行操作。');
-        if(req.headers.origin && req.headers.origin !== (process.env.PUBLIC_ORIGIN || `${secure?'https':'http'}://${req.headers.host}`)) fail(403,'來源不符。');
-        if(!req.headers['content-type']?.startsWith('application/json')) fail(415,'請使用 JSON。');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      if (url.pathname === '/api/health') {
+        res.end(JSON.stringify({ ok: !!get('SELECT 1') }));
+        return;
       }
-      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>16384)fail(413,'資料過長。');}
-      let body={};try{body=raw?JSON.parse(raw):{};}catch{fail(400,'資料格式錯誤。');}
-      if (!body || typeof body!=='object' || Array.isArray(body)) fail(400,'資料格式錯誤。');
-      const now=Date.now(); const cookieName=secure?'__Host-mahjong':'mahjong';
-      let token=req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);
-      let device=token && get('SELECT * FROM devices WHERE token_hash=? AND expires_at>?',hash(token),now);
-      const setCookie=t=>res.setHeader('Set-Cookie',`${cookieName}=${t}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure?'; Secure':''}`);
-      if(!device){token=randomBytes(32).toString('hex');run('INSERT INTO devices VALUES (?,NULL,0,?)',hash(token),now+31536000000);device=get('SELECT * FROM devices WHERE token_hash=?',hash(token));setCookie(token);}
-      const admin=()=>{if(device.admin_until<=now)fail(403,'需要管理員權限。');};
-      const player=()=>{if(!device.player_id)fail(400,'請先選擇玩家。');return device.player_id;};
-      const session=id=>{const s=get('SELECT * FROM sessions WHERE id=?',id);if(!s)fail(404,'找不到牌局。');return s;};
-      const version=(s)=>{if(!Number.isSafeInteger(body.version)||body.version!==s.version)fail(409,'資料已更新，請重新整理後再試。');};
-      let result={ok:true};
-      if(req.method==='GET' && url.pathname==='/api/state') {
-        result={playerId:device.player_id,admin:device.admin_until>now,players:all('SELECT * FROM players ORDER BY created_at,id'),sessions:all('SELECT * FROM sessions ORDER BY date,created_at,id').map(s=>({...s,participants:all('SELECT p.id,p.name,p.zelle,r.points,r.rounds,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? ORDER BY p.created_at,p.id',s.id)}))};
-      } else if(req.method==='POST' && url.pathname==='/api/players') {
-        const name=typeof body.name==='string'?body.name.trim():'';const zelle=typeof body.zelle==='string'?body.zelle.trim():'';
-        if(!name||name.length>60)fail(400,'請填寫姓名（最多 60 字）。');
-        if(zelle.length>254 || (zelle&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelle)&&!/^\+?[\d ()-]{7,25}$/.test(zelle)))fail(400,'Zelle 請填寫電話號碼或電子郵件。');
-        transaction(()=>{const id=randomUUID();run('INSERT INTO players(id,name,zelle) VALUES (?,?,?)',id,name,zelle);run('UPDATE devices SET player_id=? WHERE token_hash=?',id,hash(token));});
-      } else if(req.method==='POST' && url.pathname==='/api/profile') {
-        if(!get('SELECT 1 FROM players WHERE id=?',body.playerId))fail(400,'請選擇現有玩家。');run('UPDATE devices SET player_id=? WHERE token_hash=?',body.playerId,hash(token));
-      } else if(req.method==='POST' && url.pathname==='/api/admin/login') {
-        const key=hash(req.socket.remoteAddress||'unknown'); const attempt=get('SELECT * FROM login_attempts WHERE key=?',key);
-        if(attempt && attempt.reset_at>now && attempt.count>=10)fail(429,'嘗試次數過多，請於 15 分鐘後再試。');
-        run('INSERT INTO login_attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN reset_at<=? THEN 1 ELSE count+1 END,reset_at=CASE WHEN reset_at<=? THEN excluded.reset_at ELSE reset_at END',key,now+900000,now,now);
-        if(typeof body.password!=='string'||!timingSafeEqual(Buffer.from(hash(body.password)),Buffer.from(hash(password))))fail(401,'管理員密碼不正確。');
-        const next=randomBytes(32).toString('hex');transaction(()=>{run('UPDATE devices SET token_hash=?,admin_until=? WHERE token_hash=?',hash(next),now+2592000000,hash(token));run('DELETE FROM login_attempts WHERE key=?',key);});setCookie(next);
-      } else if(req.method==='POST' && url.pathname==='/api/admin/logout') {
-        run('UPDATE devices SET admin_until=0 WHERE token_hash=?',hash(token));
-      } else if(req.method==='POST' && url.pathname==='/api/sessions') {
-        admin();if(typeof body.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(body.date)||!Number.isFinite(Date.parse(body.date))||new Date(body.date).toISOString().slice(0,10)!==body.date)fail(400,'請輸入有效日期。');
-        if(typeof body.title!=='string'||body.title.length>100)fail(400,'標題最多 100 字。');
-        const rounds=body.totalRounds??null;if(rounds!==null&&!integer(rounds))fail(400,'總將數必須為正整數。');
-        run('INSERT INTO sessions(id,date,title,total_rounds) VALUES (?,?,?,?)',randomUUID(),body.date,body.title.trim(),rounds);
+      if (req.method !== 'GET') {
+        if (req.headers['sec-fetch-site'] === 'cross-site') fail(403, '請從本站進行操作。');
+        if (
+          req.headers.origin &&
+          req.headers.origin !==
+            (process.env.PUBLIC_ORIGIN || `${secure ? 'https' : 'http'}://${req.headers.host}`)
+        )
+          fail(403, '來源不符。');
+        if (!req.headers['content-type']?.startsWith('application/json'))
+          fail(415, '請使用 JSON。');
+      }
+      let raw = '';
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > 16384) fail(413, '資料過長。');
+      }
+      let body = {};
+      try {
+        body = raw ? JSON.parse(raw) : {};
+      } catch {
+        fail(400, '資料格式錯誤。');
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, '資料格式錯誤。');
+      const now = Date.now();
+      const cookieName = secure ? '__Host-mahjong' : 'mahjong';
+      let token = req.headers.cookie
+        ?.split(';')
+        .map((x) => x.trim())
+        .find((x) => x.startsWith(cookieName + '='))
+        ?.slice(cookieName.length + 1);
+      let device =
+        token && get('SELECT * FROM devices WHERE token_hash=? AND expires_at>?', hash(token), now);
+      const setCookie = (t) =>
+        res.setHeader(
+          'Set-Cookie',
+          `${cookieName}=${t}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure ? '; Secure' : ''}`,
+        );
+      if (!device) {
+        token = randomBytes(32).toString('hex');
+        run('INSERT INTO devices VALUES (?,NULL,0,?)', hash(token), now + 31536000000);
+        device = get('SELECT * FROM devices WHERE token_hash=?', hash(token));
+        setCookie(token);
+      }
+      const admin = () => {
+        if (device.admin_until <= now) fail(403, '需要管理員權限。');
+      };
+      const player = () => {
+        if (!device.player_id) fail(400, '請先選擇玩家。');
+        return device.player_id;
+      };
+      const session = (id) => {
+        const s = get('SELECT * FROM sessions WHERE id=? AND deleted_at IS NULL', id);
+        if (!s) fail(404, '找不到牌局。');
+        return s;
+      };
+      const scoring = (fallback = { base_units: 300, tai_units: 100, multiplier_units: 2500 }) => {
+        const fixed = (value, scale, defaultValue, label) => {
+          if (value === undefined) return defaultValue;
+          if (
+            typeof value !== 'string' ||
+            !new RegExp(`^\\d{1,7}(\\.\\d{1,${scale}})?$`).test(value)
+          )
+            fail(400, `${label}請輸入正數，最多 ${scale} 位小數。`);
+          const [whole, fraction = ''] = value.split('.');
+          const units = Number(whole) * 10 ** scale + Number(fraction.padEnd(scale, '0'));
+          if (units <= 0 || units > 100000000) fail(400, `${label}超出範圍。`);
+          return units;
+        };
+        return [
+          fixed(body.base, 2, fallback.base_units, '底'),
+          fixed(body.tai, 2, fallback.tai_units, '台'),
+          fixed(body.multiplier, 4, fallback.multiplier_units, '倍率'),
+        ];
+      };
+      const version = (s) => {
+        if (!Number.isSafeInteger(body.version) || body.version !== s.version)
+          fail(409, '資料已更新，請重新整理後再試。');
+      };
+      let result = { ok: true };
+      if (req.method === 'GET' && url.pathname === '/api/state') {
+        result = {
+          playerId: device.player_id,
+          admin: device.admin_until > now,
+          players: all('SELECT * FROM players ORDER BY created_at,id'),
+          sessions: all(
+            'SELECT * FROM sessions WHERE deleted_at IS NULL ORDER BY date,created_at,id',
+          ).map((s) => ({
+            ...s,
+            participants: all(
+              'SELECT p.id,p.name,p.zelle,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? ORDER BY p.created_at,p.id',
+              s.id,
+            ),
+          })),
+        };
+      } else if (req.method === 'POST' && url.pathname === '/api/players') {
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const zelle = typeof body.zelle === 'string' ? body.zelle.trim() : '';
+        if (!name || name.length > 60) fail(400, '請填寫姓名（最多 60 字）。');
+        if (
+          zelle.length > 254 ||
+          (zelle && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelle) && !/^\+?[\d ()-]{7,25}$/.test(zelle))
+        )
+          fail(400, 'Zelle 請填寫電話號碼或電子郵件。');
+        transaction(() => {
+          const id = randomUUID();
+          run('INSERT INTO players(id,name,zelle) VALUES (?,?,?)', id, name, zelle);
+          run('UPDATE devices SET player_id=? WHERE token_hash=?', id, hash(token));
+        });
+      } else if (req.method === 'POST' && url.pathname === '/api/profile') {
+        if (!get('SELECT 1 FROM players WHERE id=?', body.playerId)) fail(400, '請選擇現有玩家。');
+        run('UPDATE devices SET player_id=? WHERE token_hash=?', body.playerId, hash(token));
+      } else if (req.method === 'POST' && url.pathname === '/api/admin/login') {
+        const key = hash(req.socket.remoteAddress || 'unknown');
+        const attempt = get('SELECT * FROM login_attempts WHERE key=?', key);
+        if (attempt && attempt.reset_at > now && attempt.count >= 10)
+          fail(429, '嘗試次數過多，請於 15 分鐘後再試。');
+        run(
+          'INSERT INTO login_attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN reset_at<=? THEN 1 ELSE count+1 END,reset_at=CASE WHEN reset_at<=? THEN excluded.reset_at ELSE reset_at END',
+          key,
+          now + 900000,
+          now,
+          now,
+        );
+        if (
+          typeof body.password !== 'string' ||
+          !timingSafeEqual(Buffer.from(hash(body.password)), Buffer.from(hash(password)))
+        )
+          fail(401, '管理員密碼不正確。');
+        const next = randomBytes(32).toString('hex');
+        transaction(() => {
+          run(
+            'UPDATE devices SET token_hash=?,admin_until=? WHERE token_hash=?',
+            hash(next),
+            now + 2592000000,
+            hash(token),
+          );
+          run('DELETE FROM login_attempts WHERE key=?', key);
+        });
+        setCookie(next);
+      } else if (req.method === 'POST' && url.pathname === '/api/admin/logout') {
+        run('UPDATE devices SET admin_until=0 WHERE token_hash=?', hash(token));
+      } else if (req.method === 'POST' && url.pathname === '/api/sessions') {
+        admin();
+        if (
+          typeof body.date !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(body.date) ||
+          !Number.isFinite(Date.parse(body.date)) ||
+          new Date(body.date).toISOString().slice(0, 10) !== body.date
+        )
+          fail(400, '請輸入有效日期。');
+        if (typeof body.title !== 'string' || body.title.length > 100)
+          fail(400, '標題最多 100 字。');
+        const rounds = body.totalRounds ?? null;
+        if (rounds !== null && !integer(rounds)) fail(400, '總將數必須為正整數。');
+        const [base, tai, multiplier] = scoring();
+        run(
+          'INSERT INTO sessions(id,date,title,total_rounds,base_units,tai_units,multiplier_units) VALUES (?,?,?,?,?,?,?)',
+          randomUUID(),
+          body.date,
+          body.title.trim(),
+          rounds,
+          base,
+          tai,
+          multiplier,
+        );
       } else {
-        const match=url.pathname.match(/^\/api\/sessions\/([^/]+)\/(join|result|settings|settle|reopen)$/);
-        if(req.method!=='POST'||!match)fail(404,'找不到操作。');
-        const [,id,action]=match;
-        transaction(()=>{
-          const s=session(id);
-          if(action==='reopen'){admin();version(s);if(s.status!=='settled')fail(409,'牌局已開放。');run("UPDATE sessions SET status='active',version=version+1 WHERE id=?",id);return;}
-          if(s.status==='settled')fail(409,'牌局已結算，請由管理員重新開放。');
-          if(action==='join'){run('INSERT OR IGNORE INTO participation VALUES (?,?)',id,player());return;}
-          if(action==='result'){
-            const pid=body.playerId||player();if(pid!==device.player_id)admin();
-            if(!get('SELECT 1 FROM participation WHERE session_id=? AND player_id=?',id,pid))fail(400,'請先加入牌局。');
-            const old=get('SELECT * FROM results WHERE session_id=? AND player_id=?',id,pid);
-            if(body.version!==(old?.version||0))fail(409,'成績已被更新，請重新整理後再試。');
-            const points=parsePoints(body.points);if(!integer(body.rounds))fail(400,'參與將數必須為正整數。');
-            if(s.total_rounds!==null&&body.rounds>s.total_rounds)fail(400,'參與將數不能超過總將數。');
-            run('INSERT INTO results VALUES (?,?,?,?,1) ON CONFLICT(session_id,player_id) DO UPDATE SET points=excluded.points,rounds=excluded.rounds,version=results.version+1',id,pid,points,body.rounds);return;
+        const match = url.pathname.match(
+          /^\/api\/sessions\/([^/]+)\/(join|result|settings|settle|reopen|delete|delete-result)$/,
+        );
+        if (req.method !== 'POST' || !match) fail(404, '找不到操作。');
+        const [, id, action] = match;
+        transaction(() => {
+          const s = session(id);
+          if (action === 'delete') {
+            admin();
+            version(s);
+            if (body.revision !== s.revision)
+              fail(409, '牌局已有新成績或玩家加入，請重新整理後確認刪除。');
+            run(
+              'UPDATE sessions SET deleted_at=CURRENT_TIMESTAMP,version=version+1,revision=revision+1 WHERE id=?',
+              id,
+            );
+            return;
           }
-          admin();version(s);
-          if(action==='settings'){
-            if(!integer(body.totalRounds))fail(400,'總將數必須為正整數。');
-            if(get('SELECT 1 FROM results WHERE session_id=? AND rounds>?',id,body.totalRounds))fail(400,'總將數不能低於已填寫的參與將數。');
-            run('UPDATE sessions SET total_rounds=?,finalized=?,version=version+1 WHERE id=?',body.totalRounds,body.finalized===true?1:0,id);
-          } else if(action==='settle'){
-            const rows=all('SELECT r.points,r.rounds FROM participation p LEFT JOIN results r ON r.session_id=p.session_id AND r.player_id=p.player_id WHERE p.session_id=?',id);
-            if(!s.finalized||!s.total_rounds)fail(400,'請先確認總將數。');
-            if(!rows.length||rows.some(r=>r.points===null||r.rounds>s.total_rounds))fail(400,'每位參與玩家都必須填寫完整成績，且參與將數不得超過總將數。');
-            if(rows.reduce((sum,r)=>sum+BigInt(r.points),0n)!==0n)fail(400,'點數合計必須剛好為 0。');
-            if(rows.reduce((sum,r)=>sum+r.rounds,0)!==s.total_rounds*4&&!body.acknowledgeWarning)fail(400,'參與將數合計與總將數 × 4 不符，請確認輪替情況後再結算。');
-            run("UPDATE sessions SET status='settled',version=version+1 WHERE id=?",id);
+          if (action === 'reopen') {
+            admin();
+            version(s);
+            if (s.status !== 'settled') fail(409, '牌局已開放。');
+            run("UPDATE sessions SET status='active',version=version+1 WHERE id=?", id);
+            return;
+          }
+          if (s.status === 'settled') fail(409, '牌局已結算，請由管理員重新開放。');
+          if (action === 'join') {
+            run('INSERT OR IGNORE INTO participation VALUES (?,?)', id, player());
+            return;
+          }
+          if (action === 'delete-result') {
+            admin();
+            const old = get(
+              'SELECT * FROM results WHERE session_id=? AND player_id=?',
+              id,
+              body.playerId,
+            );
+            if (!old || old.deleted) fail(404, '找不到成績。');
+            if (body.version !== old.version) fail(409, '成績已被更新，請重新整理後再試。');
+            run(
+              'UPDATE results SET deleted=1,version=version+1 WHERE session_id=? AND player_id=?',
+              id,
+              body.playerId,
+            );
+            return;
+          }
+          if (action === 'result') {
+            const pid = body.playerId || player();
+            if (pid !== device.player_id) admin();
+            if (!get('SELECT 1 FROM participation WHERE session_id=? AND player_id=?', id, pid))
+              fail(400, '請先加入牌局。');
+            const old = get('SELECT * FROM results WHERE session_id=? AND player_id=?', id, pid);
+            if (body.version !== (old?.version || 0)) fail(409, '成績已被更新，請重新整理後再試。');
+            const points = parsePoints(body.points);
+            if (!integer(body.rounds)) fail(400, '參與將數必須為正整數。');
+            if (s.total_rounds !== null && body.rounds > s.total_rounds)
+              fail(400, '參與將數不能超過總將數。');
+            run(
+              'INSERT INTO results(session_id,player_id,points,rounds,version) VALUES (?,?,?,?,1) ON CONFLICT(session_id,player_id) DO UPDATE SET points=excluded.points,rounds=excluded.rounds,deleted=0,version=results.version+1',
+              id,
+              pid,
+              points,
+              body.rounds,
+            );
+            return;
+          }
+          admin();
+          version(s);
+          if (action === 'settings') {
+            const total = body.totalRounds === undefined ? s.total_rounds : body.totalRounds;
+            if (total !== null && !integer(total)) fail(400, '總將數必須為正整數。');
+            if (total === null && body.finalized) fail(400, '請先填寫總將數。');
+            if (
+              total !== null &&
+              get('SELECT 1 FROM results WHERE session_id=? AND deleted=0 AND rounds>?', id, total)
+            )
+              fail(400, '總將數不能低於已填寫的參與將數。');
+            const [base, tai, multiplier] = scoring(s);
+            run(
+              'UPDATE sessions SET total_rounds=?,finalized=?,base_units=?,tai_units=?,multiplier_units=?,version=version+1,revision=revision+1 WHERE id=?',
+              total,
+              body.finalized === undefined ? s.finalized : body.finalized === true ? 1 : 0,
+              base,
+              tai,
+              multiplier,
+              id,
+            );
+          } else if (action === 'settle') {
+            const rows = all(
+              'SELECT r.points,r.rounds FROM participation p LEFT JOIN results r ON r.session_id=p.session_id AND r.player_id=p.player_id AND r.deleted=0 WHERE p.session_id=?',
+              id,
+            );
+            if (!s.finalized || !s.total_rounds) fail(400, '請先確認總將數。');
+            if (!rows.length || rows.some((r) => r.points === null || r.rounds > s.total_rounds))
+              fail(400, '每位參與玩家都必須填寫完整成績，且參與將數不得超過總將數。');
+            if (rows.reduce((sum, r) => sum + BigInt(r.points), 0n) !== 0n)
+              fail(400, '點數合計必須剛好為 0。');
+            if (
+              rows.reduce((sum, r) => sum + r.rounds, 0) !== s.total_rounds * 4 &&
+              !body.acknowledgeWarning
+            )
+              fail(400, '參與將數合計與總將數 × 4 不符，請確認輪替情況後再結算。');
+            run("UPDATE sessions SET status='settled',version=version+1 WHERE id=?", id);
           }
         });
       }
       res.end(JSON.stringify(result));
-    } catch(e){res.statusCode=e.status||500;res.end(JSON.stringify({error:e.status?e.message:'伺服器發生錯誤，請稍後再試。'}));if(!e.status)console.error(e);}
+    } catch (e) {
+      res.statusCode = e.status || 500;
+      res.end(JSON.stringify({ error: e.status ? e.message : '伺服器發生錯誤，請稍後再試。' }));
+      if (!e.status) console.error(e);
+    }
   });
-  return {server,db};
+  return { server, db };
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){
-  const {server,db}=createApp();server.listen(Number(process.env.PORT||3000),'0.0.0.0',()=>console.log('Mahjong tracker listening'));
-  process.on('SIGTERM',()=>server.close(()=>{db.close();process.exit(0);}));
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { server, db } = createApp();
+  server.listen(Number(process.env.PORT || 3000), '0.0.0.0', () =>
+    console.log('Mahjong tracker listening'),
+  );
+  process.on('SIGTERM', () =>
+    server.close(() => {
+      db.close();
+      process.exit(0);
+    }),
+  );
 }

@@ -7,6 +7,9 @@ Mobile-friendly Traditional Chinese mahjong results, rotating participation, set
 The original repository contained only a README. This implementation uses Node.js 24's built-in HTTP server and SQLite, with no external runtime dependencies. The frontend uses native browser modules. `migrations/001_initial.sql` creates players, remembered devices, sessions, participation, results, and login throttling; migrations run transactionally on startup. WAL mode and foreign keys are enabled.
 
 - Points are stored as integer hundredths, with up to two decimal places accepted. Settlement sums use BigInt for exact zero checks.
+- Each session has editable 底／台 (default 3/1) and a USD-per-point multiplier (default 0.25×). 底／台 records scoring rules; money equals net points × that session's multiplier. Multipliers have four decimal places of precision; money uses exact integer millionths of USD, displaying extra decimal places when necessary instead of silently rounding fractional cents. Totals sum each session's converted amount, so different multipliers remain correct.
+- Result entry uses 贏／輸／持平 selectors and an unsigned numeric amount. Participation games appear alongside points directly on each player's card. The selected player's card appears first. Admins edit total games and scoring settings directly on the session page. Settled settings require reopening first.
+- Admins can remove ongoing or settled sessions, and clear individual active-session results. Session deletion is soft: it hides the session and excludes it from rankings, histories, trends, and money totals, while retaining records for operator recovery. Clearing a result preserves its version and requires it to be resubmitted before settlement. Deletion rejects stale confirmations, including new joins or result edits made after the confirmation opened.
 - Players select profiles without verification. Names and optional Zelle phone/email are public. An HttpOnly device cookie remembers their selection for a year.
 - Admin passwords exist only in server configuration / Kubernetes Secret. Login rotates the opaque device token; only its hash is stored in SQLite. Production cookies use `__Host-`, Secure, HttpOnly and SameSite=Strict. Admin authorization lasts 30 days, survives restarts, and is independent of player selection. Logout revokes it server-side.
 - Login attempts are limited to ten per 15 minutes per connecting address. Behind the tunnel/Traefik setup that address can be shared. Forwarded client IP headers are intentionally not trusted.
@@ -27,6 +30,8 @@ node src/server.js
 Open http://localhost:3000. `DB_PATH` defaults to `data/mahjong.sqlite`; `PORT` defaults to 3000. Set `NODE_ENV=production` behind HTTPS, and set `PUBLIC_ORIGIN` to the public HTTPS origin. Never use an example password in production.
 
 Run `node --test`. Tests cover six players with unequal participation, exact decimals, missing versus zero, permissions, repeated joins, conflicting edits, finalization, zero-sum rejection, warning acknowledgment, settlement/reopening, profile switching, secure cookies, CSRF, database restart, and weighted ranking recalculation. The 390px mobile flow was also checked in a real browser.
+
+For development, run `npm ci` once, then `npm run format` to format source, templates, styles, documents, and deployment configuration. `npm run format:check` verifies formatting in CI. Prettier is a pinned development-only dependency; production still has no external runtime dependencies. SQL migrations are laid out manually for readability. Migration `002_session_settings.sql` upgrades existing records to the default 3/1 and 0.25× settings without changing their points or participation.
 
 ## Deploy through K3s / Argo CD
 

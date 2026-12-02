@@ -6,8 +6,16 @@ configMapGenerator:
   - name: mahjong-src
     files: [src/server.js, src/backup.js]
   - name: mahjong-public
-    files: [public/index.html, public/app.js, public/stats.js, public/style.css]
+    files:
+      [
+        public/index.html,
+        public/app.js,
+        public/stats.js,
+        public/money.js,
+        public/session-ui.js,
+        public/style.css,
+      ]
   - name: mahjong-migrations
-    files: [migrations/001_initial.sql]
+    files: [migrations/001_initial.sql, migrations/002_session_settings.sql]
   - name: mahjong-package
     files: [package.json]
