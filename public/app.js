@@ -669,6 +669,21 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   const button = e.submitter;
   if (button) button.disabled = true;
+  // Saving one card must not discard unfinished entries in the other cards.
+  const drafts = [...document.querySelectorAll('form[data-dirty="true"]')]
+    .filter((other) => other !== form)
+    .map((other) => ({
+      selector: other.dataset.resultForm
+        ? `[data-result-form="${other.dataset.resultForm}"][data-player="${other.dataset.player}"]`
+        : `[data-settings-form="${other.dataset.settingsForm}"]`,
+      version: other.dataset.version,
+      fields: [...other.querySelectorAll('input')].map((input) => ({
+        name: input.name,
+        value: input.value,
+        checked: input.checked,
+        type: input.type,
+      })),
+    }));
   try {
     const data = new FormData(form);
     if (form.dataset.resultForm) {
@@ -689,6 +704,24 @@ document.addEventListener('submit', async (e) => {
       });
     }
     await refresh();
+    for (const draft of drafts) {
+      const restored = document.querySelector(draft.selector);
+      if (!restored) continue;
+      // Retain the original version so a concurrent edit is still rejected.
+      restored.dataset.version = draft.version;
+      restored.dataset.dirty = 'true';
+      for (const field of draft.fields) {
+        const input = [...restored.querySelectorAll('input')].find(
+          (candidate) =>
+            candidate.name === field.name &&
+            (field.type !== 'radio' || candidate.value === field.value),
+        );
+        if (!input) continue;
+        if (field.type === 'radio' || field.type === 'checkbox') input.checked = field.checked;
+        else input.value = field.value;
+      }
+      if (restored.dataset.resultForm) updateResultPreview({ target: restored.elements.magnitude });
+    }
     toast('已儲存。');
   } catch (error) {
     toast(error.message);
@@ -699,6 +732,8 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('input', updateResultPreview);
 document.addEventListener('change', updateResultPreview);
 function updateResultPreview(e) {
+  const editable = e.target.closest('[data-result-form],[data-settings-form]');
+  if (editable) editable.dataset.dirty = 'true';
   const form = e.target.closest('[data-result-form]');
   if (!form) return;
   const zero = form.elements.outcome.value === 'zero';
