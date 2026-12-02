@@ -57,6 +57,17 @@ test('configurable scoring, result deletion tombstones, and concurrent session r
     db.close();
   });
   const base = `http://127.0.0.1:${server.address().port}/api/`;
+  const homepage = await fetch(new URL('/', base));
+  assert.equal(homepage.headers.get('cache-control'), 'no-store');
+  const html = await homepage.text();
+  const entry = html.match(/src="(\/app\.js\?v=([a-f0-9]+))"/);
+  assert.ok(entry, 'HTML must request versioned application code');
+  assert.ok(html.includes(`/style.css?v=${entry[2]}`));
+  const script = await fetch(new URL(entry[1], base));
+  assert.equal(script.headers.get('cache-control'), 'no-store');
+  const source = await script.text();
+  assert.ok(source.includes(`./session-ui.js?v=${entry[2]}`));
+  assert.ok(source.includes(`./money.js?v=${entry[2]}`));
   const client = () => {
     let cookie = '';
     return async (path, body, status = 200) => {

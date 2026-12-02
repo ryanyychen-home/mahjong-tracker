@@ -27,6 +27,13 @@ export function createApp({
 } = {}) {
   if (!password || password.length < 12)
     throw new Error('ADMIN_PASSWORD must contain at least 12 characters');
+  const assetVersion = hash(
+    readdirSync(resolve(root, 'public'))
+      .filter((file) => /\.(html|js|css)$/.test(file))
+      .sort()
+      .map((file) => readFileSync(resolve(root, 'public', file), 'utf8'))
+      .join('\n'),
+  ).slice(0, 16);
   if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   db.exec(
@@ -89,7 +96,20 @@ export function createApp({
             extname(path)
           ] || 'application/octet-stream',
         );
-        res.end(readFileSync(path));
+        res.setHeader('Cache-Control', 'no-store');
+        let content = readFileSync(path, 'utf8');
+        if (extname(path) === '.html') {
+          content = content.replace(
+            /(src|href)="(\/[^"?]+\.(?:js|css))"/g,
+            `$1="$2?v=${assetVersion}"`,
+          );
+        } else if (extname(path) === '.js') {
+          content = content.replace(
+            /from\s*(['"])(\.\/[^'"?]+\.js)\1/g,
+            `from $1$2?v=${assetVersion}$1`,
+          );
+        }
+        res.end(content);
         return;
       }
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
