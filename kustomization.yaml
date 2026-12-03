@@ -14,6 +14,7 @@ configMapGenerator:
       [
         public/index.html,
         public/favicon.svg,
+        public/apple-touch-icon.png,
         public/share-preview-v1.png,
         public/app.js,
         public/stats.js,
