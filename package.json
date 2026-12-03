@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build:css": "tailwindcss -i styles/input.css -o public/style.css",
+    "build:font": "node scripts/package-font.js",
     "watch:css": "tailwindcss -i styles/input.css -o public/style.css --watch"
   },
   "devDependencies": {

@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1040" viewBox="0 0 960 1040">
+  <title>Pastel scattered 發、白板、紅中、八萬、一筒、一條 tiles</title>
+  <defs>
+    <g id="tile">
+      <rect x="-34" y="-40" width="68" height="90" rx="9" fill="#43554d" />
+      <rect
+        x="-34"
+        y="-47"
+        width="68"
+        height="88"
+        rx="9"
+        fill="#60617e"
+        stroke="#b1a3c6"
+        stroke-width="1.5"
+      />
+      <path d="M-27 43h54" fill="none" stroke="#6c8e7c" stroke-linecap="round" />
+    </g>
+    <g id="green-dragon">
+      <use href="#tile" />
+      <text
+        x="0"
+        y="13"
+        text-anchor="middle"
+        font-family="KaiTi, STKaiti, 'Noto Serif CJK TC', serif"
+        font-size="42"
+        font-weight="600"
+        fill="#b9e3c8"
+      >
+        發
+      </text>
+    </g>
+    <g id="white-dragon">
+      <use href="#tile" />
+      <rect
+        x="-23"
+        y="-34"
+        width="46"
+        height="62"
+        rx="4"
+        fill="none"
+        stroke="#c1c3ef"
+        stroke-width="2"
+      />
+      <rect
+        x="-19"
+        y="-30"
+        width="38"
+        height="54"
+        rx="2"
+        fill="none"
+        stroke="#c1c3ef"
+        stroke-width="0.7"
+      />
+    </g>
+    <g id="red-dragon">
+      <use href="#tile" />
+      <text
+        x="0"
+        y="13"
+        text-anchor="middle"
+        font-family="KaiTi, STKaiti, 'Noto Serif CJK TC', serif"
+        font-size="44"
+        fill="#f0b9cc"
+      >
+        中
+      </text>
+    </g>
+    <g id="eight-characters">
+      <use href="#tile" />
+      <g
+        text-anchor="middle"
+        font-family="KaiTi, STKaiti, 'Noto Serif CJK TC', serif"
+        font-size="29"
+        fill="#f0b9cc"
+      >
+        <text x="0" y="-7">八</text>
+        <text x="0" y="25">萬</text>
+      </g>
+    </g>
+    <g id="one-circle">
+      <use href="#tile" />
+      <g transform="translate(0 -4)" fill="none">
+        <circle r="23" stroke="#c1c3ef" stroke-width="2.5" />
+        <circle r="18" stroke="#c1c3ef" stroke-width="1" />
+        <g fill="#f0b9cc">
+          <circle cx="0" cy="-10" r="4" />
+          <circle cx="7" cy="-7" r="4" />
+          <circle cx="10" cy="0" r="4" />
+          <circle cx="7" cy="7" r="4" />
+          <circle cx="0" cy="10" r="4" />
+          <circle cx="-7" cy="7" r="4" />
+          <circle cx="-10" cy="0" r="4" />
+          <circle cx="-7" cy="-7" r="4" />
+        </g>
+        <circle r="5" fill="#b9e3c8" stroke="#60617e" stroke-width="2" />
+      </g>
+    </g>
+    <g id="one-bamboo">
+      <use href="#tile" />
+      <!-- The sparrow is the traditional one-bamboo motif. -->
+      <path
+        d="M-20 25 18 15M-14 26l4-8m3 6 3-8m5 6 3-8m5 6 3-8"
+        fill="none"
+        stroke="#b9e3c8"
+        stroke-width="2"
+        stroke-linecap="round"
+      />
+      <path d="M-12 14c-7-11-3-27 9-29 10-2 16 8 11 17-3 7-9 10-20 12Z" fill="#b9e3c8" />
+      <path d="M-9-2C-21 3-24 14-23 24c11-4 19-11 21-22Z" fill="#c1c3ef" />
+      <path
+        d="M-6 2C-16 9-22 18-23 24M-4 4c-4 7-8 13-15 17"
+        fill="none"
+        stroke="#60617e"
+        stroke-width="1"
+      />
+      <circle cx="7" cy="-18" r="9" fill="#b9e3c8" />
+      <path d="m14-20 9 4-9 3Z" fill="#f0b9cc" />
+      <circle cx="9" cy="-20" r="1.4" fill="#c2c7d6" />
+      <path
+        d="m-1 10 3 9m4-12 3 11"
+        fill="none"
+        stroke="#f0b9cc"
+        stroke-width="1.6"
+        stroke-linecap="round"
+      />
+    </g>
+  </defs>
+  <!-- A sparse, staggered repeat keeps the background calm behind the UI. -->
+  <g opacity="0.30">
+    <use href="#green-dragon" transform="translate(95 110) rotate(-16) scale(.9)" />
+    <use href="#white-dragon" transform="translate(430 80) rotate(12) scale(.82)" />
+    <use href="#red-dragon" transform="translate(790 170) rotate(-11) scale(.95)" />
+    <use href="#eight-characters" transform="translate(240 340) rotate(17) scale(.88)" />
+    <use href="#one-circle" transform="translate(640 390) rotate(15) scale(.94)" />
+    <use href="#one-bamboo" transform="translate(80 600) rotate(-12) scale(.88)" />
+    <use href="#white-dragon" transform="translate(460 680) rotate(-20) scale(.93)" />
+    <use href="#red-dragon" transform="translate(835 650) rotate(14) scale(.84)" />
+    <use href="#green-dragon" transform="translate(260 920) rotate(11) scale(.86)" />
+    <use href="#one-bamboo" transform="translate(660 950) rotate(-15) scale(.94)" />
+    <use href="#eight-characters" transform="translate(880 965) rotate(-8) scale(.82)" />
+    <use href="#one-circle" transform="translate(80 960) rotate(24) scale(.8)" />
+  </g>
+</svg>

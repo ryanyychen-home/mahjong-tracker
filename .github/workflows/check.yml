@@ -17,6 +17,8 @@ jobs:
       - run: npm ci
       - run: npm run build:css
       - run: git diff --exit-code -- public/style.css
+      - run: npm run build:font
+      - run: git diff --exit-code -- k8s/font
       - run: npm run format:check
       - run: npm test
       - run: kubectl kustomize . > /tmp/mahjong-manifests.yaml

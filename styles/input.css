@@ -4,11 +4,20 @@
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
+@font-face {
+  font-family: 'Huninn';
+  src: url('/Huninn-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* Semantic colors keep the same meaning in both appearance modes. */
 @theme inline {
-  --font-sans: system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
+  --font-sans: 'Huninn', system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
   --color-canvas: var(--canvas);
   --color-paper: var(--paper);
+  --color-card: var(--card);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
@@ -27,13 +36,15 @@
 @layer base {
   :root {
     color-scheme: light;
-    font-synthesis: none;
-    --canvas: #faf8fc;
-    --paper: #fffefd;
+    /* Reserve synthesized bold for larger display text. */
+    font-synthesis: weight;
+    --canvas: #d3e7dc;
+    --paper: #e5f4eb;
+    --card: #f6fbf8;
     --ink: #39423f;
     --muted: #66716e;
-    --line: #e2e3e9;
-    --mint: #e5f4eb;
+    --line: #bfd6c9;
+    --mint: #cee9da;
     --rose: #fce7eb;
     --lavender: #eee7f8;
     --lavender-hover: #e2d6f2;
@@ -43,6 +54,7 @@
     --win: #17603f;
     --loss: #ab2945;
     --focus: #8b70b0;
+    --tile-pattern: url('/mahjong-tiles-light.svg');
     --chart-1: #28734e;
     --chart-2: #a05832;
     --chart-3: #526caf;
@@ -55,35 +67,47 @@
 
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --canvas: #191b24;
-    --paper: #242733;
-    --ink: #e9e9ef;
-    --muted: #b3b8c5;
-    --line: #414553;
-    --mint: #253f36;
-    --rose: #482c38;
-    --lavender: #3b324f;
-    --lavender-hover: #4a3e63;
-    --lavender-ink: #dfc9fb;
-    --peach: #453a2c;
-    --peach-ink: #f2cf9c;
-    --win: #99e4b7;
-    --loss: #ffacbb;
-    --focus: #c7a4ed;
-    --chart-1: #99e4b7;
-    --chart-2: #efb58e;
-    --chart-3: #a9bcff;
-    --chart-4: #e9a4d2;
-    --chart-5: #ded68e;
-    --chart-6: #93d5df;
-    --chart-7: #dbb09b;
-    --chart-8: #cfb2f5;
+    /* Neutral slate surfaces leave color to the pastel accents. */
+    --canvas: #303340;
+    --paper: #3c4050;
+    --card: #484d60;
+    --ink: #f0f1f8;
+    --muted: #c6cadb;
+    --line: #72798f;
+    --mint: #3c5b51;
+    --rose: #68464f;
+    --lavender: #49465f;
+    --lavender-hover: #595573;
+    --lavender-ink: #e3d9ff;
+    --peach: #6b5946;
+    --peach-ink: #f1d2ae;
+    --win: #a4e8bd;
+    --loss: #ffb2c1;
+    --focus: #c9b5f2;
+    --tile-pattern: url('/mahjong-tiles-dark.svg');
+    --chart-1: #a4e8bd;
+    --chart-2: #f1c59c;
+    --chart-3: #acccff;
+    --chart-4: #efa9d1;
+    --chart-5: #e5d890;
+    --chart-6: #95dedc;
+    --chart-7: #e3b2a1;
+    --chart-8: #c9b5f2;
   }
 
   body {
-    @apply m-0 bg-canvas font-sans text-ink antialiased;
-    background-image: radial-gradient(ellipse at top left, var(--lavender), transparent 50%);
+    @apply m-0 bg-canvas font-sans leading-relaxed font-normal tracking-[0.02em] text-ink antialiased;
+    background-image: var(--tile-pattern);
+    background-size: 800px 867px;
+    background-repeat: repeat;
+    background-position: center top;
     background-attachment: fixed;
+  }
+
+  @media (max-width: 640px) {
+    body {
+      background-size: 480px 520px;
+    }
   }
 
   button,
@@ -98,7 +122,16 @@
     font: inherit;
   }
   button {
-    @apply min-h-11 cursor-pointer rounded-xl border border-line bg-paper px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-lavender disabled:cursor-wait disabled:opacity-50;
+    @apply min-h-11 cursor-pointer rounded-xl border border-line bg-paper px-4 py-2.5 text-sm font-normal text-ink transition-colors hover:bg-lavender disabled:cursor-wait disabled:opacity-50;
+  }
+  a[href],
+  [role='button']:not([aria-disabled='true']),
+  select:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  label:has(input[type='radio']:not(:disabled)),
+  label:has(input[type='checkbox']:not(:disabled)) {
+    @apply cursor-pointer;
   }
   a {
     @apply text-inherit no-underline;
@@ -116,7 +149,7 @@
     @apply mb-4 text-xl font-bold;
   }
   h3 {
-    @apply mb-2 text-lg font-semibold;
+    @apply mb-2 text-lg font-bold;
   }
   p {
     @apply my-2 leading-7;
@@ -138,7 +171,7 @@
     @apply w-full border-collapse text-left text-sm;
   }
   th {
-    @apply text-xs font-medium text-muted;
+    @apply text-xs font-normal text-muted;
   }
   td,
   th {
@@ -152,7 +185,7 @@
     @apply text-right;
   }
   dialog {
-    @apply fixed inset-0 m-auto max-h-[90dvh] w-[440px] max-w-[calc(100%-28px)] overflow-y-auto rounded-3xl border border-line bg-paper p-7 text-ink shadow-2xl;
+    @apply fixed inset-0 m-auto max-h-[90dvh] w-[440px] max-w-[calc(100%-28px)] overflow-y-auto rounded-3xl border border-line bg-card p-7 text-ink shadow-2xl;
   }
   dialog::backdrop {
     @apply bg-slate-950/45 backdrop-blur-sm;
@@ -161,6 +194,9 @@
 
 /* Reusable components are composed from Tailwind utilities. */
 @layer components {
+  .site-shell {
+    @apply mx-auto my-4 w-[calc(100%-1.5rem)] max-w-6xl rounded-3xl border border-line/80 bg-paper/90 shadow-xl shadow-lavender-ink/10 backdrop-blur-md sm:my-8 sm:w-[calc(100%-3rem)] sm:rounded-[2rem];
+  }
   header,
   footer {
     @apply mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6;
@@ -202,7 +238,7 @@
     @apply flex items-center gap-3 text-2xl font-extrabold tracking-[3px];
   }
   .brand small {
-    @apply mt-1 block text-[10px] font-medium tracking-[2px];
+    @apply mt-1 block text-xs font-normal tracking-[2px];
   }
   .tile {
     @apply rounded-lg border border-line border-b-4 bg-mint px-2.5 py-1 text-[27px] text-win;
@@ -211,7 +247,10 @@
     @apply mx-auto mt-4 mb-16 min-h-[70vh] max-w-6xl px-5 sm:mt-6 sm:px-7;
   }
   .eyebrow {
-    @apply text-[11px] font-semibold tracking-[3px] text-lavender-ink;
+    @apply text-[11px] font-bold tracking-[3px] text-lavender-ink;
+  }
+  .back-button {
+    @apply mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-lavender-hover bg-lavender px-4 py-2.5 text-sm font-normal text-lavender-ink shadow-xs transition-colors hover:bg-lavender-hover;
   }
   .muted {
     @apply text-muted;
@@ -228,6 +267,25 @@
   }
   .intro button {
     @apply shrink-0;
+  }
+  .welcome-heading {
+    @apply text-4xl leading-tight sm:text-5xl xl:text-[3.5rem] 2xl:text-6xl;
+  }
+  .welcome-intro .welcome-tagline {
+    @apply mt-4 text-xl leading-relaxed font-bold text-ink sm:text-2xl lg:text-[1.625rem] 2xl:text-3xl;
+  }
+  .welcome-tagline > span {
+    @apply inline-block whitespace-nowrap;
+  }
+  .tagline-win,
+  .tagline-loss {
+    @apply text-3xl font-extrabold sm:text-[2rem] lg:text-4xl 2xl:text-[2.5rem];
+  }
+  .tagline-win {
+    @apply text-win;
+  }
+  .tagline-loss {
+    @apply text-loss;
   }
   .stats {
     @apply my-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4;
@@ -251,7 +309,7 @@
     @apply my-2 block text-xl font-bold break-words sm:text-3xl;
   }
   .stat small {
-    @apply text-[10px] leading-5 sm:text-xs;
+    @apply text-xs leading-6;
   }
   .tabs {
     @apply my-7 flex gap-6 border-b border-line text-sm;
@@ -260,7 +318,7 @@
     @apply border-b-2 border-transparent px-0.5 pb-3.5 text-muted;
   }
   .tabs .selected {
-    @apply border-focus font-semibold text-lavender-ink;
+    @apply border-focus text-lavender-ink;
   }
   .section-head {
     @apply mt-7 mb-4 flex items-center justify-between gap-3;
@@ -269,13 +327,13 @@
     @apply m-0;
   }
   .card {
-    @apply my-4 rounded-3xl border border-line bg-paper p-5 shadow-xs sm:p-6;
+    @apply my-4 rounded-3xl border border-line bg-card p-5 shadow-xs sm:p-6;
   }
   .card-top {
     @apply flex items-start justify-between gap-3;
   }
   .badge {
-    @apply inline-block shrink-0 rounded-full bg-mint px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-win;
+    @apply inline-block shrink-0 rounded-full bg-mint px-3 py-1.5 text-xs font-normal whitespace-nowrap text-win;
   }
   .badge.settled {
     @apply bg-lavender text-lavender-ink;
@@ -308,10 +366,10 @@
     @apply my-4 rounded-2xl border border-peach-ink/15 bg-peach p-4 text-sm leading-7 text-peach-ink;
   }
   .positive {
-    @apply font-semibold text-win;
+    @apply font-bold text-win;
   }
   .negative {
-    @apply font-semibold text-loss;
+    @apply font-bold text-loss;
   }
   .neutral {
     @apply text-muted;
@@ -374,7 +432,7 @@
     @apply wrap-anywhere;
   }
   footer {
-    @apply border-t border-line text-[11px] text-muted;
+    @apply border-t border-line text-xs text-muted;
   }
   footer button {
     @apply bg-transparent px-3 py-2 text-xs;
@@ -422,7 +480,7 @@
     @apply absolute size-px min-h-0 opacity-0;
   }
   .outcome span {
-    @apply block rounded-xl border border-line bg-canvas p-3 text-center font-semibold text-muted transition-colors;
+    @apply block rounded-xl border border-line bg-canvas p-3 text-center font-normal text-muted transition-colors;
   }
   .outcome input[value='win']:checked + span {
     @apply border-win/40 bg-mint text-win;
@@ -437,10 +495,10 @@
     @apply outline-2 outline-offset-2 outline-focus;
   }
   form:has(input[value='win']:checked) input[name='magnitude'] {
-    @apply font-semibold text-win;
+    @apply font-bold text-win;
   }
   form:has(input[value='loss']:checked) input[name='magnitude'] {
-    @apply font-semibold text-loss;
+    @apply font-bold text-loss;
   }
   .result-fields,
   .result-summary {

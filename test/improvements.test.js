@@ -69,6 +69,11 @@ test('configurable scoring, result deletion tombstones, and concurrent session r
   const source = await script.text();
   assert.ok(source.includes(`./session-ui.js?v=${entry[2]}`));
   assert.ok(source.includes(`./money.js?v=${entry[2]}`));
+  const cssResponse = await fetch(new URL(`/style.css?v=${entry[2]}`, base));
+  const css = await cssResponse.text();
+  assert.ok(css.includes(`/mahjong-tiles-light.svg?v=${entry[2]}`));
+  const tileResponse = await fetch(new URL(`/mahjong-tiles-light.svg?v=${entry[2]}`, base));
+  assert.equal(tileResponse.headers.get('content-type'), 'image/svg+xml');
   const client = () => {
     let cookie = '';
     return async (path, body, status = 200) => {
@@ -158,6 +163,6 @@ test('migration preserves existing players, sessions and results', async (t) => 
   assert.equal(app.db.prepare('SELECT points FROM results').get().points, 0);
   app.db.close();
   app = createApp({ dbPath: file, password: 'migration-password' });
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 2);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 3);
   app.db.close();
 });

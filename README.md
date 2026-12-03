@@ -11,6 +11,7 @@ The original repository contained only a README. This implementation uses Node.j
 - Result entry uses 贏／輸／持平 selectors and an unsigned numeric amount. Participation games appear alongside points directly on each player's card. The selected player's card appears first. Admins edit total games and scoring settings directly on the session page. Settled settings require reopening first.
 - Admins can remove ongoing or settled sessions, and clear individual active-session results. Session deletion is soft: it hides the session and excludes it from rankings, histories, trends, and money totals, while retaining records for operator recovery. Clearing a result preserves its version and requires it to be resubmitted before settlement. Deletion rejects stale confirmations, including new joins or result edits made after the confirmation opened.
 - Players select profiles without verification. Names and optional Zelle phone/email are public. An HttpOnly device cookie remembers their selection for a year.
+- New player names must be unique after Unicode NFKC normalization, case folding, trimming, and collapsing repeated whitespace. Both the profile form and server reject duplicates. Migration `003_unique_player_names.sql` reserves normalized names with a unique index while preserving any existing duplicate profiles and their history.
 - Admin passwords exist only in server configuration / Kubernetes Secret. Login rotates the opaque device token; only its hash is stored in SQLite. Production cookies use `__Host-`, Secure, HttpOnly and SameSite=Strict. Admin authorization lasts 30 days, survives restarts, and is independent of player selection. Logout revokes it server-side.
 - Login attempts are limited to ten per 15 minutes per connecting address. Behind the tunnel/Traefik setup that address can be shared. Forwarded client IP headers are intentionally not trusted.
 - Every administrative action checks server-side permissions. Cross-origin writes are rejected and JSON is required.
@@ -35,6 +36,8 @@ For development, run `npm ci` once, then `npm run format` to format source, temp
 
 ### Styling and appearance
 
+Huninn (粉圓) is self-hosted under the SIL Open Font License; the license is in `public/Huninn-OFL.txt`. Body text and controls use the natural regular weight for clear Chinese strokes, with bold reserved for headings and emphasis. Light mode uses a pale mint #E5F4EB shell; dark mode uses neutral slate surfaces and pastel accents. Scattered mahjong tiles sit behind a translucent page card.
+
 Tailwind CSS v4 compiles the human-readable `styles/input.css` into `public/style.css`. Components use Tailwind utilities and `@apply`, with semantic pastel palette tokens for light and dark modes. Run `npm run build:css` after changing styles or templates, or `npm run watch:css` while developing. Commit the generated CSS because Argo CD mounts ready-to-serve assets. CI rebuilds it and rejects stale generated output. The Dockerfile serves this same committed output. No browser CDN or runtime CSS compiler is used.
 
 The header offers sun / computer / moon icon buttons for 淺色模式 / 跟隨系統 / 深色模式, with tooltips, accessible names, and pressed states. A shared highlight slides between buttons over 200ms, respecting reduced-motion preferences. Follow system is the default and responds to live system changes. Manual choices persist in browser local storage and synchronize across tabs. `theme.js` runs before the stylesheet to avoid flashing the wrong appearance. Wins use green and losses use red in points, money, previews, and selectors, with explicit 贏/輸 labels and signs retained. Pastel surfaces have darker text in light mode and brighter text in dark mode.
@@ -44,6 +47,8 @@ The header offers sun / computer / moon icon buttons for 淺色模式 / 跟隨�
 `k3s-server/apps/mahjong-tracker.yaml` registers this private repository with the existing apps root. It uses the existing automated sync, Traefik, and wildcard Cloudflare Tunnel conventions. No new tunnel is needed for `mahjong.uuchen.dev`.
 
 The root Kustomization packages this small dependency-free source in hashed ConfigMaps and uses the official `node:24-alpine` image. Code changes change ConfigMap names and roll the Deployment. This avoids a private image-registry credential. A Dockerfile is also provided and built in CI as an alternative packaging check.
+
+The full Huninn font exceeds a single ConfigMap's size limit. `npm run build:font` compresses it into four binary parts, each under the limit. An unprivileged init container copies the public assets and reconstructs the checksum-verified font into an ephemeral shared volume before the app starts. No external font download is required at startup. Commit the generated `k8s/font` parts when changing the font; CI checks they match the source font. The database and backup volumes remain persistent and separate from these static assets.
 
 1. Create namespace `mahjong-tracker`.
 2. Create Secret `mahjong-admin` there with a `password` key (at least 12 characters). The operator supplies this; never commit it.

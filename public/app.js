@@ -1,6 +1,7 @@
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import { renderSession, scoringFields, pointsFromForm } from './session-ui.js';
 import { settledSessions, playerTotals, comparePlayers } from './stats.js';
+import { playerNameKey } from './player-name.js';
 let state,
   chartPlayers = new Set(),
   initializedChart = false;
@@ -86,13 +87,32 @@ function profileModal() {
     <h3>建立新玩家</h3>
     <form id="profile-form">
       <label for="name">姓名 *</label>
-      <input id="name" name="name" required maxlength="60" autocomplete="name" />
+      <input
+        id="name"
+        name="name"
+        required
+        maxlength="60"
+        autocomplete="name"
+        aria-describedby="name-feedback"
+      />
+      <p id="name-feedback" class="subtle" role="status">姓名不可與現有玩家重複。</p>
       <label for="zelle">Zelle（選填）</label>
       <input id="zelle" name="zelle" placeholder="電話號碼或電子郵件" maxlength="254" />
       <button class="primary">建立並使用此玩家</button>
     </form>
   `);
   bindForm('#profile-form', (data) => api('players', Object.fromEntries(data)));
+  $('#name').addEventListener('input', (event) => {
+    const input = event.target;
+    const duplicate = state.players.some(
+      (player) => playerNameKey(player.name) === playerNameKey(input.value),
+    );
+    const message = duplicate ? '此姓名已被使用，請在上方選擇現有玩家。' : '';
+    input.setCustomValidity(message);
+    input.setAttribute('aria-invalid', String(duplicate));
+    $('#name-feedback').textContent = message || '姓名不可與現有玩家重複。';
+    $('#name-feedback').classList.toggle('negative', duplicate);
+  });
 }
 function nav(active) {
   return /* HTML */ `
@@ -164,12 +184,15 @@ function home() {
     history = settled().slice().reverse(),
     me = state.players.find((p) => p.id === state.playerId),
     t = me && totals(me);
+  const tagline =
+    '<span>有<strong class="tagline-win">胡</strong>同享、</span>' +
+    '<span>有<strong class="tagline-loss">槍</strong>同擔</span>';
   return /* HTML */ `
-    <div class="intro">
+    <div class="intro welcome-intro">
       <div>
         <div class="eyebrow">THE MAHJONG JOURNAL</div>
-        <h1>${me ? `${esc(me.name)}，上桌了。` : '好牌局，慢慢記。'}</h1>
-        <p>記下每一將，也記下和朋友相聚的時光。</p>
+        <h1 class="welcome-heading">${me ? `${esc(me.name)}，上桌了。` : '好牌局，慢慢記。'}</h1>
+        <p class="welcome-tagline">${tagline}</p>
       </div>
       ${state.admin ? '<button class="primary" data-action="create">＋ 建立牌局</button>' : ''}
     </div>

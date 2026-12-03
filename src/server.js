@@ -4,6 +4,7 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypt
 import { readFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { playerNameKey } from '../public/player-name.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -29,7 +30,7 @@ export function createApp({
     throw new Error('ADMIN_PASSWORD must contain at least 12 characters');
   const assetVersion = hash(
     readdirSync(resolve(root, 'public'))
-      .filter((file) => /\.(html|js|css)$/.test(file))
+      .filter((file) => /\.(html|js|css|svg)$/.test(file))
       .sort()
       .map((file) => readFileSync(resolve(root, 'public', file), 'utf8'))
       .join('\n'),
@@ -47,6 +48,18 @@ export function createApp({
     db.exec('BEGIN IMMEDIATE');
     try {
       db.exec(readFileSync(resolve(root, 'migrations', file), 'utf8'));
+      if (name === '003_unique_player_names') {
+        const claim = db.prepare(`
+          UPDATE players SET name_key = ? WHERE id = ?
+          AND NOT EXISTS (SELECT 1 FROM players WHERE name_key = ?)
+        `);
+        for (const player of db
+          .prepare('SELECT id, name FROM players ORDER BY created_at, id')
+          .all()) {
+          const key = playerNameKey(player.name);
+          claim.run(key, player.id, key);
+        }
+      }
       db.prepare('INSERT INTO migrations VALUES (?)').run(name);
       db.exec('COMMIT');
     } catch (e) {
@@ -92,12 +105,20 @@ export function createApp({
         if (!existsSync(path)) fail(404, '找不到頁面。');
         res.setHeader(
           'Content-Type',
-          { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript' }[
-            extname(path)
-          ] || 'application/octet-stream',
+          {
+            '.html': 'text/html; charset=utf-8',
+            '.css': 'text/css',
+            '.js': 'text/javascript',
+            '.svg': 'image/svg+xml',
+            '.ttf': 'font/ttf',
+            '.txt': 'text/plain; charset=utf-8',
+          }[extname(path)] || 'application/octet-stream',
         );
         res.setHeader('Cache-Control', 'no-store');
-        let content = readFileSync(path, 'utf8');
+        let content = readFileSync(path);
+        if (['.html', '.js', '.css'].includes(extname(path))) {
+          content = content.toString('utf8');
+        }
         if (extname(path) === '.html') {
           content = content.replace(
             /(src|href)="(\/[^"?]+\.(?:js|css))"/g,
@@ -107,6 +128,11 @@ export function createApp({
           content = content.replace(
             /from\s*(['"])(\.\/[^'"?]+\.js)\1/g,
             `from $1$2?v=${assetVersion}$1`,
+          );
+        } else if (extname(path) === '.css') {
+          content = content.replace(
+            /url\((['"]?)(\/[^'"()\s?]+\.svg)\1\)/g,
+            `url($1$2?v=${assetVersion}$1)`,
           );
         }
         res.end(content);
@@ -201,7 +227,7 @@ export function createApp({
         result = {
           playerId: device.player_id,
           admin: device.admin_until > now,
-          players: all('SELECT * FROM players ORDER BY created_at,id'),
+          players: all('SELECT id,name,zelle,created_at FROM players ORDER BY created_at,id'),
           sessions: all(
             'SELECT * FROM sessions WHERE deleted_at IS NULL ORDER BY date,created_at,id',
           ).map((s) => ({
@@ -223,7 +249,11 @@ export function createApp({
           fail(400, 'Zelle 請填寫電話號碼或電子郵件。');
         transaction(() => {
           const id = randomUUID();
-          run('INSERT INTO players(id,name,zelle) VALUES (?,?,?)', id, name, zelle);
+          const key = playerNameKey(name);
+          if (get('SELECT 1 FROM players WHERE name_key=?', key)) {
+            fail(409, '此姓名已被使用，請選擇現有玩家或使用其他姓名。');
+          }
+          run('INSERT INTO players(id,name,zelle,name_key) VALUES (?,?,?,?)', id, name, zelle, key);
           run('UPDATE devices SET player_id=? WHERE token_hash=?', id, hash(token));
         });
       } else if (req.method === 'POST' && url.pathname === '/api/profile') {
