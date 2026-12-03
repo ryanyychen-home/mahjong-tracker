@@ -39,7 +39,6 @@
     --radius-3xl: 1.5rem;
     --ease-out: cubic-bezier(0, 0, 0.2, 1);
     --blur-sm: 8px;
-    --blur-md: 12px;
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     --default-font-family: 'Huninn', system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
@@ -487,8 +486,8 @@
 @layer components {
   .site-shell {
     margin-inline: auto;
-    margin-block: calc(var(--spacing) * 4);
-    width: calc(100% - 1.5rem);
+    margin-block: calc(var(--spacing) * 6);
+    width: calc(100% - 2rem);
     max-width: var(--container-6xl);
     border-radius: var(--radius-3xl);
     border-style: var(--tw-border-style);
@@ -499,7 +498,7 @@
     }
     background-color: var(--paper);
     @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--paper) 90%, transparent);
+      background-color: color-mix(in oklab, var(--paper) 65%, transparent);
     }
     --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -507,9 +506,6 @@
     @supports (color: color-mix(in lab, red, red)) {
       --tw-shadow-color: color-mix(in oklab, color-mix(in oklab, var(--lavender-ink) 10%, transparent) var(--tw-shadow-alpha), transparent);
     }
-    --tw-backdrop-blur: blur(var(--blur-md));
-    -webkit-backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
-    backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
     @media (width >= 40rem) {
       margin-block: calc(var(--spacing) * 8);
     }
@@ -527,7 +523,7 @@
     align-items: center;
     justify-content: space-between;
     gap: calc(var(--spacing) * 4);
-    padding-inline: calc(var(--spacing) * 5);
+    padding-inline: calc(var(--spacing) * 4);
     padding-block: calc(var(--spacing) * 5);
     @media (width >= 40rem) {
       padding-inline: calc(var(--spacing) * 7);
@@ -675,7 +671,7 @@
     margin-bottom: calc(var(--spacing) * 16);
     min-height: 70vh;
     max-width: var(--container-6xl);
-    padding-inline: calc(var(--spacing) * 5);
+    padding-inline: calc(var(--spacing) * 4);
     @media (width >= 40rem) {
       margin-top: calc(var(--spacing) * 6);
     }

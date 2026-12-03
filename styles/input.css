@@ -195,11 +195,11 @@
 /* Reusable components are composed from Tailwind utilities. */
 @layer components {
   .site-shell {
-    @apply mx-auto my-4 w-[calc(100%-1.5rem)] max-w-6xl rounded-3xl border border-line/80 bg-paper/90 shadow-xl shadow-lavender-ink/10 backdrop-blur-md sm:my-8 sm:w-[calc(100%-3rem)] sm:rounded-[2rem];
+    @apply mx-auto my-6 w-[calc(100%-2rem)] max-w-6xl rounded-3xl border border-line/80 bg-paper/65 shadow-xl shadow-lavender-ink/10 sm:my-8 sm:w-[calc(100%-3rem)] sm:rounded-[2rem];
   }
   header,
   footer {
-    @apply mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6;
+    @apply mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-5 sm:px-7 sm:py-6;
   }
   header {
     @apply flex-wrap;
@@ -244,7 +244,7 @@
     @apply rounded-lg border border-line border-b-4 bg-mint px-2.5 py-1 text-[27px] text-win;
   }
   main {
-    @apply mx-auto mt-4 mb-16 min-h-[70vh] max-w-6xl px-5 sm:mt-6 sm:px-7;
+    @apply mx-auto mt-4 mb-16 min-h-[70vh] max-w-6xl px-4 sm:mt-6 sm:px-7;
   }
   .eyebrow {
     @apply text-[11px] font-bold tracking-[3px] text-lavender-ink;
