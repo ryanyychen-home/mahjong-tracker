@@ -254,10 +254,10 @@
     @apply max-w-60 truncate text-xs sm:max-w-72;
   }
   .brand {
-    @apply flex items-center gap-3 text-2xl font-extrabold tracking-[3px];
+    @apply flex items-center gap-5 text-[32px] font-extrabold tracking-[3px];
   }
   .brand small {
-    @apply mt-1 block text-xs font-normal tracking-[2px];
+    @apply mt-1 block text-sm font-normal tracking-[2px];
   }
   .tile {
     @apply rounded-lg border border-line border-b-4 bg-mint px-2.5 py-1 text-[27px] text-win;
@@ -802,13 +802,13 @@
       @apply grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 py-3;
     }
     .brand {
-      @apply col-start-1 row-start-1 min-w-0 gap-1 overflow-hidden text-sm tracking-normal;
+      @apply col-start-1 row-start-1 min-w-0 gap-2 overflow-hidden text-lg tracking-normal;
     }
     .brand > span:last-child {
       @apply min-w-0 truncate;
     }
     .brand small {
-      @apply mt-0.5 block text-[10px] tracking-[1px];
+      @apply mt-0.5 block text-xs tracking-[1px];
     }
     .brand .tile {
       @apply shrink-0 border-b-2 px-1.5 py-0.5 text-lg;

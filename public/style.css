@@ -664,9 +664,8 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: calc(var(--spacing) * 3);
-    font-size: var(--text-2xl);
-    line-height: var(--tw-leading, var(--text-2xl--line-height));
+    gap: calc(var(--spacing) * 5);
+    font-size: 32px;
     --tw-font-weight: var(--font-weight-extrabold);
     font-weight: var(--font-weight-extrabold);
     --tw-tracking: 3px;
@@ -675,8 +674,8 @@
   .brand small {
     margin-top: var(--spacing);
     display: block;
-    font-size: var(--text-xs);
-    line-height: var(--tw-leading, var(--text-xs--line-height));
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
     --tw-font-weight: var(--font-weight-normal);
     font-weight: var(--font-weight-normal);
     --tw-tracking: 2px;
@@ -1936,10 +1935,10 @@
       grid-column-start: 1;
       grid-row-start: 1;
       min-width: 0px;
-      gap: var(--spacing);
+      gap: calc(var(--spacing) * 2);
       overflow: hidden;
-      font-size: var(--text-sm);
-      line-height: var(--tw-leading, var(--text-sm--line-height));
+      font-size: var(--text-lg);
+      line-height: var(--tw-leading, var(--text-lg--line-height));
       --tw-tracking: var(--tracking-normal);
       letter-spacing: var(--tracking-normal);
     }
@@ -1952,7 +1951,8 @@
     .brand small {
       margin-top: calc(var(--spacing) * 0.5);
       display: block;
-      font-size: 10px;
+      font-size: var(--text-xs);
+      line-height: var(--tw-leading, var(--text-xs--line-height));
       --tw-tracking: 1px;
       letter-spacing: 1px;
     }

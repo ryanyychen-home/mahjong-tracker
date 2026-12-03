@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="3" y="5" width="58" height="57" rx="12" fill="#bfd6c9" />
+  <rect
+    x="3"
+    y="2"
+    width="58"
+    height="56"
+    rx="12"
+    fill="#cee9da"
+    stroke="#bfd6c9"
+    stroke-width="2"
+  />
+  <text
+    x="32"
+    y="43"
+    text-anchor="middle"
+    font-family="Microsoft JhengHei, PingFang TC, sans-serif"
+    font-size="42"
+    font-weight="700"
+    fill="#17603f"
+  >
+    發
+  </text>
+</svg>

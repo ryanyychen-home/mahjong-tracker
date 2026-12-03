@@ -13,6 +13,7 @@ configMapGenerator:
     files:
       [
         public/index.html,
+        public/favicon.svg,
         public/app.js,
         public/stats.js,
         public/money.js,
