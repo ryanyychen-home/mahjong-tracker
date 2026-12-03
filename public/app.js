@@ -68,50 +68,111 @@ function bindForm(id, fn) {
   });
 }
 function profileModal() {
-  modal(/* HTML */ `
-    <div class="eyebrow">歡迎來到 1132 麻將館</div>
-    <h2>今天，你是哪位玩家？</h2>
-    <p class="muted">選擇後，這個瀏覽器會記住你。玩家姓名與 Zelle 資訊皆公開。</p>
-    <h3>選擇現有玩家</h3>
-    ${state.players
+  const choices = (players) =>
+    players
       .map(
         (p) => /* HTML */ `
-          <button class="choice" data-select="${p.id}">
+          <button type="button" class="choice" data-select="${p.id}">
             ${esc(p.name)}
             <small>${esc(p.zelle || '尚未填寫 Zelle')}</small>
           </button>
         `,
       )
-      .join('') || '<p class="muted">還沒有玩家，成為第一位吧。</p>'}
-    <hr class="divider" />
-    <h3>建立新玩家</h3>
-    <form id="profile-form">
-      <label for="name">姓名 *</label>
-      <input
-        id="name"
-        name="name"
-        required
-        maxlength="60"
-        autocomplete="name"
-        aria-describedby="name-feedback"
-      />
-      <p id="name-feedback" class="subtle" role="status">姓名不可與現有玩家重複。</p>
-      <label for="zelle">Zelle（選填）</label>
-      <input id="zelle" name="zelle" placeholder="電話號碼或電子郵件" maxlength="254" />
-      <button class="primary">建立並使用此玩家</button>
-    </form>
+      .join('');
+  modal(/* HTML */ `
+    <div class="eyebrow">歡迎來到 Pei了U來 麻將館</div>
+    <h2>今天，你是哪位玩家？</h2>
+    <p class="muted">選擇後，這個瀏覽器會記住你。玩家姓名與 Zelle 資訊皆公開。</p>
+    <div class="profile-modes" role="group" aria-label="玩家身分">
+      <button
+        type="button"
+        data-profile-mode="existing"
+        aria-pressed="true"
+        aria-controls="existing-profiles"
+      >
+        選擇現有玩家
+      </button>
+      <button
+        type="button"
+        data-profile-mode="new"
+        aria-pressed="false"
+        aria-controls="new-profile"
+      >
+        建立新玩家
+      </button>
+    </div>
+    <section id="existing-profiles" aria-label="選擇現有玩家">
+      <label for="player-search">搜尋玩家姓名</label>
+      <input id="player-search" type="search" placeholder="先找找自己的名字" autocomplete="off" />
+      <p id="player-search-status" class="subtle" role="status">
+        共 ${state.players.length} 位玩家；建立過的玩家請直接選擇。
+      </p>
+      <div
+        id="player-choices"
+        class="profile-list"
+        role="region"
+        aria-label="現有玩家名單"
+        tabindex="0"
+      >
+        ${choices(state.players) || '<p class="muted">還沒有玩家，點選上方「建立新玩家」開始。</p>'}
+      </div>
+    </section>
+    <section id="new-profile" aria-label="建立新玩家" hidden>
+      <p class="subtle">以前建立過玩家嗎？請先到「選擇現有玩家」搜尋，避免重複建立。</p>
+      <form id="profile-form">
+        <label for="name">姓名 *</label>
+        <input
+          id="name"
+          name="name"
+          required
+          maxlength="60"
+          autocomplete="name"
+          aria-describedby="name-feedback"
+        />
+        <p id="name-feedback" class="subtle" role="status">姓名不可與現有玩家重複。</p>
+        <div id="matching-profiles" hidden>
+          <p class="subtle">找到相似姓名，看看有沒有你：</p>
+          <div id="matching-profile-choices" class="profile-list"></div>
+        </div>
+        <label for="zelle">Zelle（選填）</label>
+        <input id="zelle" name="zelle" placeholder="電話號碼或電子郵件" maxlength="254" />
+        <button class="primary">建立並使用此玩家</button>
+      </form>
+    </section>
   `);
+  document.querySelectorAll('[data-profile-mode]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const existing = button.dataset.profileMode === 'existing';
+      $('#existing-profiles').hidden = !existing;
+      $('#new-profile').hidden = existing;
+      document.querySelectorAll('[data-profile-mode]').forEach((choice) => {
+        choice.setAttribute('aria-pressed', String(choice === button));
+      });
+      $('#modal').scrollTop = 0;
+    });
+  });
+  $('#player-search').addEventListener('input', (event) => {
+    const query = playerNameKey(event.target.value);
+    const matches = state.players.filter((player) => playerNameKey(player.name).includes(query));
+    $('#player-choices').innerHTML =
+      choices(matches) || '<p class="muted">找不到符合的玩家，可點選上方「建立新玩家」。</p>';
+    $('#player-search-status').textContent = `找到 ${matches.length} 位玩家`;
+  });
   bindForm('#profile-form', (data) => api('players', Object.fromEntries(data)));
   $('#name').addEventListener('input', (event) => {
     const input = event.target;
-    const duplicate = state.players.some(
-      (player) => playerNameKey(player.name) === playerNameKey(input.value),
-    );
+    const key = playerNameKey(input.value);
+    const matches = key
+      ? state.players.filter((player) => playerNameKey(player.name).includes(key))
+      : [];
+    const duplicate = matches.some((player) => playerNameKey(player.name) === key);
     const message = duplicate ? '此姓名已被使用，請在上方選擇現有玩家。' : '';
     input.setCustomValidity(message);
     input.setAttribute('aria-invalid', String(duplicate));
     $('#name-feedback').textContent = message || '姓名不可與現有玩家重複。';
     $('#name-feedback').classList.toggle('negative', duplicate);
+    $('#matching-profiles').hidden = matches.length === 0;
+    $('#matching-profile-choices').innerHTML = choices(matches);
   });
 }
 function nav(active) {
@@ -538,6 +599,32 @@ function render() {
 }
 $('#identity').onclick = profileModal;
 $('.close').onclick = close;
+// Dismiss only a gesture that starts and finishes outside the popup.
+// Padding inside the dialog and drags from a form field must stay interactive.
+const popup = $('#modal');
+let startedOutsidePopup = false;
+function outsidePopup(event) {
+  const bounds = popup.getBoundingClientRect();
+  return (
+    event.clientX < bounds.left ||
+    event.clientX > bounds.right ||
+    event.clientY < bounds.top ||
+    event.clientY > bounds.bottom
+  );
+}
+popup.addEventListener('pointerdown', (event) => {
+  startedOutsidePopup = event.target === popup && outsidePopup(event);
+});
+popup.addEventListener('pointercancel', () => {
+  startedOutsidePopup = false;
+});
+popup.addEventListener('close', () => {
+  startedOutsidePopup = false;
+});
+popup.addEventListener('click', (event) => {
+  if (startedOutsidePopup && event.target === popup && outsidePopup(event)) close();
+  startedOutsidePopup = false;
+});
 $('#admin').onclick = async () => {
   if (state.admin) {
     try {
@@ -671,7 +758,7 @@ document.addEventListener('click', async (e) => {
         </p>
         <form id="confirm-form">
           ${action === 'settle' && warning
-            ? '<label class="checkbox-label warning"><input name="ack" type="checkbox" required>我已檢查參與將數與總將數 × 4 的差異，確認可結算。</label>'
+            ? '<label class="checkbox-label warning"><input name="ack" type="checkbox" required>我已確認這是三人牌局或其他輪替情況，參與將數正確，同意結算。</label>'
             : ''}
           <button class="primary">確認${action === 'settle' ? '結算' : '重新開放'}</button>
         </form>

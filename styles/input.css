@@ -106,7 +106,7 @@
 
   @media (max-width: 640px) {
     body {
-      background-size: 480px 520px;
+      background-size: 360px 390px;
     }
   }
 
@@ -195,7 +195,7 @@
 /* Reusable components are composed from Tailwind utilities. */
 @layer components {
   .site-shell {
-    @apply mx-auto my-6 w-[calc(100%-2rem)] max-w-6xl rounded-3xl border border-line/80 bg-paper/65 shadow-xl shadow-lavender-ink/10 sm:my-8 sm:w-[calc(100%-3rem)] sm:rounded-[2rem];
+    @apply mx-auto my-6 w-[calc(100%-2rem)] max-w-6xl rounded-3xl border border-line/80 bg-paper/50 shadow-xl shadow-lavender-ink/10 sm:my-8 sm:w-[calc(100%-3rem)] sm:rounded-[2rem] dark:bg-paper/65;
   }
   header,
   footer {
@@ -406,6 +406,19 @@
   }
   .choice small {
     @apply mt-1 block font-normal;
+  }
+  .profile-modes {
+    @apply my-5 grid grid-cols-2 gap-2;
+  }
+  .profile-modes [aria-pressed='true'] {
+    @apply border-focus bg-lavender text-lavender-ink;
+  }
+  .profile-list {
+    @apply max-h-[min(32dvh,18rem)] overflow-y-auto overscroll-contain rounded-xl pr-1;
+    scrollbar-gutter: stable;
+  }
+  .profile-list:focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
   }
   .divider {
     @apply my-6 border-0 border-t border-line;

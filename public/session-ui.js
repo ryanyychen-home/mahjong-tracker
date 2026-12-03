@@ -203,7 +203,7 @@ export function renderSession(s, state, { amount, number }) {
       ? /* HTML */ `
           <div class="warning">
             參與將數合計 ${rounds}，與總將數 ×
-            4（${s.total_rounds * 4}）不符，請管理員確認輪替情況。
+            4（${s.total_rounds * 4}）不同。三人牌局或其他輪替情況可由管理員確認後結算。
           </div>
         `
       : ''}

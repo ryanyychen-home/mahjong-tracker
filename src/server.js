@@ -415,7 +415,10 @@ export function createApp({
               rows.reduce((sum, r) => sum + r.rounds, 0) !== s.total_rounds * 4 &&
               !body.acknowledgeWarning
             )
-              fail(400, '參與將數合計與總將數 × 4 不符，請確認輪替情況後再結算。');
+              fail(
+                400,
+                '參與將數合計與四人牌局預期不同；三人牌局或其他輪替情況可由管理員確認後結算。',
+              );
             run("UPDATE sessions SET status='settled',version=version+1 WHERE id=?", id);
           }
         });

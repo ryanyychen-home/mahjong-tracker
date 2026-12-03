@@ -200,6 +200,9 @@
   .block {
     display: block;
   }
+  .hidden {
+    display: none;
+  }
   .table {
     display: table;
   }
@@ -290,7 +293,7 @@
   }
   @media (max-width: 640px) {
     body {
-      background-size: 480px 520px;
+      background-size: 360px 390px;
     }
   }
   button, input, select, a {
@@ -498,7 +501,7 @@
     }
     background-color: var(--paper);
     @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--paper) 65%, transparent);
+      background-color: color-mix(in oklab, var(--paper) 50%, transparent);
     }
     --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -514,6 +517,12 @@
     }
     @media (width >= 40rem) {
       border-radius: 2rem;
+    }
+    &:where([data-theme='dark'], [data-theme='dark'] *) {
+      background-color: var(--paper);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--paper) 65%, transparent);
+      }
     }
   }
   header, footer {
@@ -1117,6 +1126,31 @@
     display: block;
     --tw-font-weight: var(--font-weight-normal);
     font-weight: var(--font-weight-normal);
+  }
+  .profile-modes {
+    margin-block: calc(var(--spacing) * 5);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(var(--spacing) * 2);
+  }
+  .profile-modes [aria-pressed='true'] {
+    border-color: var(--focus);
+    background-color: var(--lavender);
+    color: var(--lavender-ink);
+  }
+  .profile-list {
+    max-height: min(32dvh, 18rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--radius-xl);
+    padding-right: var(--spacing);
+    scrollbar-gutter: stable;
+  }
+  .profile-list:focus-visible {
+    outline-style: var(--tw-outline-style);
+    outline-width: 2px;
+    outline-offset: 2px;
+    outline-color: var(--focus);
   }
   .divider {
     margin-block: calc(var(--spacing) * 6);

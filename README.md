@@ -1,4 +1,4 @@
-# 1132 麻將館 · Mahjong tracker
+# Pei了U來 麻將館 · Mahjong tracker
 
 Mobile-friendly Traditional Chinese mahjong results, rotating participation, settlement, player history, rankings, and cumulative trends. Hostname: **https://mahjong.uuchen.dev**.
 
@@ -73,6 +73,12 @@ The backup PVC protects against application mistakes, not host/disk loss. Copy s
 Restore procedure: scale the Deployment to zero, suspend the CronJob, mount both PVCs in a temporary maintenance Pod, preserve the current database plus WAL/SHM files, copy the chosen verified snapshot to `/data/mahjong.sqlite`, and remove only the old WAL/SHM files after preserving them. Run an integrity check before scaling back to one. Unsuspend backups and verify rankings. Never restore over a live writer. Revoke admin sessions after an older snapshot restore if logout revocations may have been rolled back.
 
 ## Operations
+
+### Confirmed 2026 historical import
+
+`imports/legacy-2026.csv` preserves the 78 original USD transfers. `scripts/import-legacy-2026.js` aggregates them into 25 settled sessions, merging Uu → UU and brian → Brian while retaining Grace and Grace Y separately. All sessions use 3/1 and a 0.25 USD multiplier. Counts are operator-confirmed: two 將 per session and participant, except Oct 22 (one 將 for all three players) and Oct 25 (two 將 for Pei, UU, Alx; one for Matt and Grace). Settlement records finalized scores and does not imply payment.
+
+Run from the application directory with `DB_PATH` pointing to the intended database. Use `node scripts/import-legacy-2026.js --dry-run` first; it rolls back every write. `--apply` commits the entire batch in one transaction. The importer reuses unambiguous existing profiles without changing Zelle, creates missing profiles with blank Zelle, and uses stable session IDs. Identical reruns skip records; conflicting dates, ambiguous profiles, or changed imported results abort without overwriting records. Always back up the live database before importing.
 
 CI runs Node tests, renders Kustomize, and builds the alternative Docker image. Argo CD observes main directly; run local tests before pushing. For rollback, revert in Git, checking schema compatibility and backing up first. Do not downgrade across schema changes without a migration plan.
 
