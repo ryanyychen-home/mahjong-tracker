@@ -50,7 +50,7 @@ function modal(html) {
 function close() {
   $('#modal').close();
 }
-function bindForm(id, fn) {
+function bindForm(id, fn, successMessage = '已儲存。') {
   $(id).addEventListener('submit', async (e) => {
     e.preventDefault();
     const button = e.submitter;
@@ -59,7 +59,7 @@ function bindForm(id, fn) {
       await fn(new FormData(e.target));
       close();
       await refresh();
-      toast('已儲存。');
+      toast(successMessage);
     } catch (err) {
       toast(err.message);
     } finally {
@@ -652,17 +652,26 @@ document.addEventListener('change', (e) => {
 document.addEventListener('click', async (e) => {
   const select = e.target.closest('[data-select]');
   if (select) {
-    select.disabled = true;
-    try {
-      await api('profile', { playerId: select.dataset.select });
-      close();
-      await refresh();
-      toast('已切換玩家。');
-    } catch (err) {
-      toast(err.message);
-    } finally {
-      select.disabled = false;
-    }
+    const player = state.players.find((p) => p.id === select.dataset.select);
+    if (!player) return;
+    modal(/* HTML */ `
+      <h2>確認選擇玩家</h2>
+      <p>你確定要以這位玩家的身分使用嗎？</p>
+      <div class="balance profile-zelle">
+        <h3>${esc(player.name)}</h3>
+        <p class="subtle">Zelle：${esc(player.zelle || '尚未填寫')}</p>
+      </div>
+      <form id="confirm-profile-form">
+        <button class="primary" type="submit">確認，這是我</button>
+        <button id="profile-back" class="choice" type="button">返回玩家名單</button>
+      </form>
+    `);
+    $('#profile-back').onclick = profileModal;
+    bindForm(
+      '#confirm-profile-form',
+      () => api('profile', { playerId: player.id }),
+      '已切換玩家。',
+    );
     return;
   }
   const b = e.target.closest('[data-action]');
