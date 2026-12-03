@@ -68,7 +68,7 @@ function bindForm(id, fn) {
 }
 function profileModal() {
   modal(/* HTML */ `
-    <div class="eyebrow">WELCOME TO 雀簿</div>
+    <div class="eyebrow">歡迎來到 1132 麻將館</div>
     <h2>今天，你是哪位玩家？</h2>
     <p class="muted">選擇後，這個瀏覽器會記住你。玩家姓名與 Zelle 資訊皆公開。</p>
     <h3>選擇現有玩家</h3>

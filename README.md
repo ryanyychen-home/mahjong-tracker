@@ -1,4 +1,4 @@
-# 雀簿 · Mahjong tracker
+# 1132 麻將館 · Mahjong tracker
 
 Mobile-friendly Traditional Chinese mahjong results, rotating participation, settlement, player history, rankings, and cumulative trends. Hostname: **https://mahjong.uuchen.dev**.
 
