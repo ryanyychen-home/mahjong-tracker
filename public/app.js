@@ -771,7 +771,11 @@ function render() {
       : route.page === 'rankings'
         ? rankings()
         : route.page === 'payments'
-          ? renderPayments(paymentView, state, { loading: paymentLoading, error: paymentError })
+          ? renderPayments(paymentView, state, {
+              loading: paymentLoading,
+              error: paymentError,
+              view: location.hash.slice(1),
+            })
           : route.page === 'session'
             ? sessionPage(route.id)
             : route.page === 'player'
@@ -798,9 +802,9 @@ function scrollToPage() {
   window.scrollTo(0, 0);
 }
 document.addEventListener('keydown', (event) => {
-  const tab = event.target.closest('[data-ranking-view]');
+  const tab = event.target.closest('[data-ranking-view],[data-payment-view]');
   if (!tab) return;
-  const tabs = [...document.querySelectorAll('[data-ranking-view]')];
+  const tabs = [...tab.closest('[role=tablist]').querySelectorAll('[role=tab]')];
   const index = tabs.indexOf(tab);
   const next =
     event.key === 'ArrowRight'
@@ -974,6 +978,16 @@ document.addEventListener('click', async (e) => {
       },
       action === 'mark-payment' ? '已標記付款。' : '已撤銷付款標記。',
     );
+    return;
+  }
+  const paymentTab = e.target.closest('[data-payment-view]');
+  if (paymentTab) {
+    const view = paymentTab.dataset.paymentView;
+    if (paymentTab.getAttribute('aria-selected') !== 'true') {
+      history.pushState({}, '', `/payments#${view}`);
+      render();
+      $(`#payment-tab-${view}`).focus({ preventScroll: true });
+    }
     return;
   }
   const rankingTab = e.target.closest('[data-ranking-view]');

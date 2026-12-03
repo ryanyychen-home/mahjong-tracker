@@ -342,6 +342,22 @@
   .ranking-tabs {
     @apply my-5 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-paper/60 p-1;
   }
+  .payment-tabs {
+    @apply grid-cols-2;
+  }
+  .payment-balances {
+    @apply w-full;
+  }
+  .payment-balances th:not(:first-child),
+  .payment-balances td {
+    @apply text-right tabular-nums whitespace-nowrap;
+  }
+  .payment-balances tbody th {
+    @apply text-sm text-ink wrap-anywhere;
+  }
+  .payment-balances a {
+    @apply text-lavender-ink hover:underline;
+  }
   .ranking-summary {
     @apply my-5 rounded-2xl border border-ranking-strip-line bg-ranking-strip px-4 py-3;
   }
@@ -366,13 +382,17 @@
   .ranking-tabs [aria-selected='true'] {
     @apply border-lavender-ink bg-lavender-ink text-paper;
   }
-  #ranking-panel:focus-visible {
+  #ranking-panel:focus-visible,
+  #payment-panel:focus-visible {
     @apply rounded-2xl outline-2 outline-offset-4 outline-focus;
   }
-  #ranking-panel th {
+  #ranking-panel th,
+  #payment-panel thead th {
     @apply text-ranking-control leading-6;
   }
-  #ranking-panel td {
+  #ranking-panel td,
+  #payment-panel tbody th,
+  #payment-panel td {
     @apply text-ranking-body leading-7;
   }
   .section-head {
@@ -571,33 +591,48 @@
     @apply bg-transparent px-3 py-2 text-xs;
   }
   .payment-grid {
-    @apply grid grid-cols-1 gap-4 lg:grid-cols-2;
+    @apply grid grid-cols-1 gap-2 lg:grid-cols-2;
   }
   .payment-card {
-    @apply w-full min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-5;
+    @apply w-full min-w-0 rounded-2xl border border-line bg-card px-3 py-2.5 sm:px-4 sm:py-3;
   }
   .payment-mine {
     @apply border-ranking-strip-line bg-ranking-strip;
   }
   .payment-card-top {
-    @apply flex flex-wrap items-center justify-between gap-3;
+    @apply flex items-start justify-between gap-2;
   }
   .payment-amount {
-    @apply text-ranking-value wrap-anywhere;
+    @apply shrink-0 text-base tabular-nums;
   }
   .payment-parties {
-    @apply my-4 flex flex-wrap items-center gap-3 text-ranking-body wrap-anywhere;
+    @apply m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-sm leading-6 wrap-anywhere;
   }
   .payment-parties a {
     @apply text-lavender-ink hover:underline;
   }
   .payment-card > button {
-    @apply mt-3 w-full;
+    @apply mt-1 min-h-9 px-3 py-1 text-xs;
+  }
+  .payment-card > p {
+    @apply my-1 text-xs leading-5;
+  }
+  .payment-card-footer {
+    @apply mt-1 grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1;
+  }
+  .payment-card-footer > p {
+    @apply col-span-2 row-start-1 m-0 text-xs leading-5;
+  }
+  .payment-card-footer > .badge {
+    @apply col-start-1 row-start-2 justify-self-start;
+  }
+  .payment-card-footer > button {
+    @apply col-start-2 row-start-2 min-h-9 px-3 py-1 text-xs;
   }
   .payment-overview {
     @apply my-5 rounded-2xl border border-ranking-strip-line bg-ranking-strip p-4;
   }
-  .payment-overview span,
+  .payment-overview > div > span,
   .payment-overview small {
     @apply block text-ranking-label text-muted;
   }
@@ -830,10 +865,13 @@
     }
     .ranking-tabs button,
     #ranking-panel th,
+    #payment-panel thead th,
     .legend label {
       @apply text-[13px];
     }
-    #ranking-panel td {
+    #ranking-panel td,
+    #payment-panel tbody th,
+    #payment-panel td {
       @apply text-sm leading-6;
     }
     .payment-amount,
@@ -841,10 +879,10 @@
       @apply text-base;
     }
     .payment-parties {
-      @apply my-3 text-sm;
+      @apply m-0 text-sm;
     }
     .payment-grid {
-      @apply gap-3;
+      @apply gap-2;
     }
   }
 }

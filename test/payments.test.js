@@ -5,6 +5,54 @@ import { minimumTransfers } from '../src/payment-plan.js';
 import { createApp } from '../src/server.js';
 import { renderPayments } from '../public/payments-ui.js';
 
+test('payments order outstanding USD balances from positive to negative and separate the payment plan', () => {
+  const data = {
+    players: [
+      { id: 'b', name: 'Bob' },
+      { id: 'a', name: 'Alice' },
+      { id: 'c', name: 'Claire' },
+    ],
+    balances: [
+      { id: 'a', earnedMicros: '-20000000', remainingMicros: '-16750000' },
+      { id: 'b', earnedMicros: '20000000', remainingMicros: '16750000' },
+      { id: 'c', earnedMicros: '0', remainingMicros: '0' },
+    ],
+    records: [],
+    transfers: [],
+  };
+  const state = { playerId: 'a', admin: false };
+  const html = renderPayments(data, state);
+  assert.match(html, /data-payment-view="balances" aria-selected="true"/);
+  assert.match(html, /待結金額（USD）/);
+  assert.match(html, /我的待結金額/);
+  assert.doesNotMatch(html, /我的待付金額|我的待收金額/);
+  const rows = [...html.matchAll(/<tr class="[^"]*">(.*?)<\/tr>/g)].map((m) => m[1]);
+  assert.match(rows[0], /Bob.*positive" aria-label="待收 \$16.75">\$16.75/);
+  assert.match(rows[1], /Alice.*negative" aria-label="待付 −\$16.75">−\$16.75/);
+  assert.match(rows[2], /Claire.*neutral" aria-label="已結清 \$0.00">\$0.00/);
+  const tables = [...html.matchAll(/<tbody>(.*?)<\/tbody>/g)].map((m) => m[1]);
+  assert.equal(tables.length, 2);
+  assert.match(tables[0], /Bob.*Alice/);
+  assert.doesNotMatch(tables[0], /Claire/);
+  assert.match(tables[1], /Claire/);
+  assert.doesNotMatch(tables[1], /Alice|Bob/);
+  assert.match(
+    html,
+    /<strong><span class="negative" aria-label="待付 −\$16.75">−\$16.75<\/span><\/strong>/,
+  );
+  assert.ok(rows.every((row) => (row.match(/<td>/g) || []).length === 1));
+  assert.doesNotMatch(html, /付款紀錄|由付款人標記付款狀態|此處只記錄付款狀態/);
+  const plan = renderPayments(data, state, { view: 'plan' });
+  assert.match(plan, /data-payment-view="plan" aria-selected="true"/);
+  assert.match(plan, /付款紀錄/);
+  assert.doesNotMatch(plan, /<table>|由付款人標記付款狀態|此處只記錄付款狀態/);
+  assert.match(renderPayments({ ...data, players: [], balances: [] }, state), /尚無玩家/);
+  assert.match(
+    renderPayments(data, state, { view: 'unknown' }),
+    /data-payment-view="balances" aria-selected="true"/,
+  );
+});
+
 test('payment UI only offers sender/admin actions and hides counters and page headings', () => {
   const data = {
     players: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, zelle: '' })),
@@ -19,18 +67,21 @@ test('payment UI only offers sender/admin actions and hides counters and page he
     ],
   };
   const buttons = (id, admin = false) =>
-    (renderPayments(data, { playerId: id, admin }).match(/data-action="mark-payment"/g) || [])
-      .length;
+    (
+      renderPayments(data, { playerId: id, admin }, { view: 'plan' }).match(
+        /data-action="mark-payment"/g,
+      ) || []
+    ).length;
   assert.equal(buttons('a'), 1);
   assert.equal(buttons('b'), 0);
   assert.equal(buttons(null), 0);
   assert.equal(buttons('b', true), 2);
-  const html = renderPayments(data, { playerId: 'a', admin: false });
+  const html = renderPayments(data, { playerId: 'a', admin: false }, { view: 'plan' });
   assert.doesNotMatch(html, /SETTLE UP|refresh-payments|筆待處理|最少付款筆數/);
   assert.ok(html.indexOf('與我有關') < html.indexOf('其他待付款項'));
   assert.doesNotMatch(html, /data-action="record-payment"/);
   assert.match(
-    renderPayments(data, { playerId: null, admin: true }),
+    renderPayments(data, { playerId: null, admin: true }, { view: 'plan' }),
     /data-action="record-payment"/,
   );
   data.records.push({
@@ -40,7 +91,7 @@ test('payment UI only offers sender/admin actions and hides counters and page he
     amount_micros: '987650000',
     voided_at: '2026-12-02 12:00:00',
   });
-  const cancelled = renderPayments(data, { playerId: 'a', admin: true });
+  const cancelled = renderPayments(data, { playerId: 'a', admin: true }, { view: 'plan' });
   assert.doesNotMatch(cancelled, /987.65|已撤銷|data-payment="cancelled"/);
   assert.match(cancelled, /還沒有已標記的付款紀錄/);
 });

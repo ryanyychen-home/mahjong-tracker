@@ -935,6 +935,32 @@
     }
     padding: var(--spacing);
   }
+  .payment-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .payment-balances {
+    width: 100%;
+  }
+  .payment-balances th:not(:first-child), .payment-balances td {
+    text-align: right;
+    white-space: nowrap;
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+  .payment-balances tbody th {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+    overflow-wrap: anywhere;
+    color: var(--ink);
+  }
+  .payment-balances a {
+    color: var(--lavender-ink);
+    &:hover {
+      @media (hover: hover) {
+        text-decoration-line: underline;
+      }
+    }
+  }
   .ranking-summary {
     margin-block: calc(var(--spacing) * 5);
     border-radius: var(--radius-2xl);
@@ -992,19 +1018,19 @@
     background-color: var(--lavender-ink);
     color: var(--paper);
   }
-  #ranking-panel:focus-visible {
+  #ranking-panel:focus-visible, #payment-panel:focus-visible {
     border-radius: var(--radius-2xl);
     outline-style: var(--tw-outline-style);
     outline-width: 2px;
     outline-offset: 4px;
     outline-color: var(--focus);
   }
-  #ranking-panel th {
+  #ranking-panel th, #payment-panel thead th {
     font-size: clamp(0.875rem, 0.8125rem + 0.2vw, 1rem);
     --tw-leading: calc(var(--spacing) * 6);
     line-height: calc(var(--spacing) * 6);
   }
-  #ranking-panel td {
+  #ranking-panel td, #payment-panel tbody th, #payment-panel td {
     font-size: clamp(1rem, 0.875rem + 0.3vw, 1.125rem);
     --tw-leading: calc(var(--spacing) * 7);
     line-height: calc(var(--spacing) * 7);
@@ -1494,7 +1520,7 @@
   .payment-grid {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: calc(var(--spacing) * 4);
+    gap: calc(var(--spacing) * 2);
     @media (width >= 64rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -1507,9 +1533,13 @@
     border-width: 1px;
     border-color: var(--line);
     background-color: var(--card);
-    padding: calc(var(--spacing) * 4);
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 2.5);
     @media (width >= 40rem) {
-      padding: calc(var(--spacing) * 5);
+      padding-inline: calc(var(--spacing) * 4);
+    }
+    @media (width >= 40rem) {
+      padding-block: calc(var(--spacing) * 3);
     }
   }
   .payment-mine {
@@ -1518,22 +1548,29 @@
   }
   .payment-card-top {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: calc(var(--spacing) * 3);
+    gap: calc(var(--spacing) * 2);
   }
   .payment-amount {
-    font-size: clamp(1.125rem, 1rem + 0.35vw, 1.375rem);
-    overflow-wrap: anywhere;
+    flex-shrink: 0;
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
   }
   .payment-parties {
-    margin-block: calc(var(--spacing) * 4);
+    margin: 0px;
     display: flex;
+    min-width: 0px;
     flex-wrap: wrap;
     align-items: center;
-    gap: calc(var(--spacing) * 3);
-    font-size: clamp(1rem, 0.875rem + 0.3vw, 1.125rem);
+    column-gap: calc(var(--spacing) * 2);
+    row-gap: 0px;
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+    --tw-leading: calc(var(--spacing) * 6);
+    line-height: calc(var(--spacing) * 6);
     overflow-wrap: anywhere;
   }
   .payment-parties a {
@@ -1545,8 +1582,50 @@
     }
   }
   .payment-card > button {
-    margin-top: calc(var(--spacing) * 3);
-    width: 100%;
+    margin-top: var(--spacing);
+    min-height: calc(var(--spacing) * 9);
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: var(--spacing);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+  }
+  .payment-card > p {
+    margin-block: var(--spacing);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    --tw-leading: calc(var(--spacing) * 5);
+    line-height: calc(var(--spacing) * 5);
+  }
+  .payment-card-footer {
+    margin-top: var(--spacing);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: calc(var(--spacing) * 2);
+    row-gap: var(--spacing);
+  }
+  .payment-card-footer > p {
+    grid-column: span 2 / span 2;
+    grid-row-start: 1;
+    margin: 0px;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    --tw-leading: calc(var(--spacing) * 5);
+    line-height: calc(var(--spacing) * 5);
+  }
+  .payment-card-footer > .badge {
+    grid-column-start: 1;
+    grid-row-start: 2;
+    justify-self: flex-start;
+  }
+  .payment-card-footer > button {
+    grid-column-start: 2;
+    grid-row-start: 2;
+    min-height: calc(var(--spacing) * 9);
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: var(--spacing);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
   }
   .payment-overview {
     margin-block: calc(var(--spacing) * 5);
@@ -1557,7 +1636,7 @@
     background-color: var(--ranking-strip);
     padding: calc(var(--spacing) * 4);
   }
-  .payment-overview span, .payment-overview small {
+  .payment-overview > div > span, .payment-overview small {
     display: block;
     font-size: clamp(0.8125rem, 0.75rem + 0.2vw, 0.9375rem);
     color: var(--muted);
@@ -1964,10 +2043,10 @@
       --tw-leading: calc(var(--spacing) * 6);
       line-height: calc(var(--spacing) * 6);
     }
-    .ranking-tabs button, #ranking-panel th, .legend label {
+    .ranking-tabs button, #ranking-panel th, #payment-panel thead th, .legend label {
       font-size: 13px;
     }
-    #ranking-panel td {
+    #ranking-panel td, #payment-panel tbody th, #payment-panel td {
       font-size: var(--text-sm);
       line-height: var(--tw-leading, var(--text-sm--line-height));
       --tw-leading: calc(var(--spacing) * 6);
@@ -1978,12 +2057,12 @@
       line-height: var(--tw-leading, var(--text-base--line-height));
     }
     .payment-parties {
-      margin-block: calc(var(--spacing) * 3);
+      margin: 0px;
       font-size: var(--text-sm);
       line-height: var(--tw-leading, var(--text-sm--line-height));
     }
     .payment-grid {
-      gap: calc(var(--spacing) * 3);
+      gap: calc(var(--spacing) * 2);
     }
   }
 }
@@ -2133,6 +2212,26 @@
   inherits: false;
   initial-value: 0;
 }
+@property --tw-ordinal {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-slashed-zero {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-figure {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-spacing {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-fraction {
+  syntax: "*";
+  inherits: false;
+}
 @layer properties {
   @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
     *, ::before, ::after, ::backdrop {
@@ -2169,6 +2268,11 @@
       --tw-translate-x: 0;
       --tw-translate-y: 0;
       --tw-translate-z: 0;
+      --tw-ordinal: initial;
+      --tw-slashed-zero: initial;
+      --tw-numeric-figure: initial;
+      --tw-numeric-spacing: initial;
+      --tw-numeric-fraction: initial;
     }
   }
 }
