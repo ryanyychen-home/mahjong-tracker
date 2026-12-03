@@ -1,6 +1,12 @@
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import { renderSession, sessionHeading, scoringFields, pointsFromForm } from './session-ui.js';
-import { settledSessions, playerTotals, comparePlayers } from './stats.js';
+import {
+  settledSessions,
+  playerTotals,
+  comparePlayers,
+  trendTimeline,
+  trendPointDetails,
+} from './stats.js';
 import { playerNameKey, comparePlayerNames } from './player-name.js';
 import { resolveRoute, isAppPath, legacyDestination } from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
@@ -11,7 +17,8 @@ let paymentView = null,
   paymentRequest = 0;
 let state,
   chartPlayers = new Set(),
-  chartPlayerId;
+  chartPlayerId,
+  chartSelection = null;
 const $ = (s) => document.querySelector(s),
   esc = (v) =>
     String(v ?? '').replace(
@@ -439,7 +446,7 @@ function rankings() {
                     .sort(comparePlayers(average))
                     .map(
                       (p, i) => /* HTML */ `
-                        <tr>
+                        <tr class="${p.id === state.playerId ? 'current-player-row' : ''}">
                           <td>
                             ${i + 1}　
                             <a href="/players/${p.id}">${esc(p.name)}</a>
@@ -585,14 +592,32 @@ const colors = [
 ];
 // Ten solid colors, then the same ten colors with round dotted lines.
 const chartDash = (index) => (Math.floor(index / colors.length) % 2 ? '1 5' : 'none');
+function showChartPoint(target) {
+  const playerId = target.dataset.player;
+  const sessionId = target.dataset.chartPoint;
+  if (!trendPointDetails(settled(), playerId, sessionId)) return;
+  chartSelection = { playerId, sessionId };
+  render();
+  [...document.querySelectorAll('[data-chart-point]')]
+    .find((point) => point.dataset.player === playerId && point.dataset.chartPoint === sessionId)
+    ?.focus({ preventScroll: true });
+}
+
 function trend() {
   const players = state.players.map(totals).filter((p) => p.count);
   if (chartPlayerId !== state.playerId) {
     chartPlayers = new Set(state.playerId ? [state.playerId] : []);
     chartPlayerId = state.playerId;
+    chartSelection = null;
   }
   const sessions = settled();
+  const timeline = trendTimeline(sessions);
   const selected = players.filter((p) => chartPlayers.has(p.id));
+  const detail =
+    chartSelection && chartPlayers.has(chartSelection.playerId)
+      ? trendPointDetails(sessions, chartSelection.playerId, chartSelection.sessionId)
+      : null;
+  if (!detail) chartSelection = null;
   let series = selected.map((p) => {
     let sum = 0;
     return {
@@ -610,7 +635,7 @@ function trend() {
     min = Math.min(0, ...values),
     max = Math.max(100, ...values),
     range = max - min || 100,
-    x = (i) => 55 + (i * 680) / Math.max(1, sessions.length),
+    x = timeline.x,
     y = (v) => 220 - ((v - min) * 180) / range;
   return /* HTML */ `
     <section id="trend" aria-labelledby="trend-heading">
@@ -619,6 +644,22 @@ function trend() {
       <div class="card">
         <h2>累計淨輸贏</h2>
         <div class="legend">
+          <label>
+            <span class="chart-choice">
+              <input
+                type="checkbox"
+                data-chart-all
+                aria-label="全選玩家"
+                ${players.length && selected.length === players.length ? 'checked' : ''}
+                ${players.length ? '' : 'disabled'}
+              />
+              <svg viewBox="0 0 18 18" aria-hidden="true">
+                <path class="all-check" d="m4 9 3 3 7-7" />
+                <path class="all-mixed" d="M4 9h10" />
+              </svg>
+            </span>
+            全選
+          </label>
           ${players
             .map(
               (p, i) => /* HTML */ `
@@ -654,10 +695,16 @@ function trend() {
           ? /* HTML */ `
               <svg
                 class="chart"
-                viewBox="0 0 780 275"
-                role="img"
+                viewBox="0 0 780 295"
+                role="group"
                 aria-label="所選玩家的累計淨輸贏走勢"
               >
+                ${timeline.guides
+                  .map(
+                    (guide) =>
+                      `<line class="time-guide" x1="${guide.x}" x2="${guide.x}" y1="40" y2="220" />`,
+                  )
+                  .join('')}
                 <line
                   x1="55"
                   x2="745"
@@ -666,8 +713,12 @@ function trend() {
                   class="zero-line"
                   stroke-dasharray="4 4"
                 />
-                <text x="5" y="43">${number(max / 100)}</text>
-                <text x="5" y="225">${number(min / 100)}</text>
+                ${[...new Set([max, 0, min])]
+                  .map(
+                    (value) =>
+                      `<text x="47" y="${y(value) + 4}" text-anchor="end" class="${value === 0 ? 'zero-label' : ''}">${number(value / 100)}</text>`,
+                  )
+                  .join('')}
                 ${series
                   .map(({ p, values }) => {
                     const i = players.findIndex((v) => v.id === p.id);
@@ -681,20 +732,19 @@ function trend() {
                         stroke-dasharray="${chartDash(i)}"
                       />
                       ${values
-                        .map(
-                          (v, n) => /* HTML */ `
-                            <circle
-                              cx="${x(n)}"
-                              cy="${y(v)}"
-                              r="3"
-                              fill="${colors[i % colors.length]}"
-                            >
-                              <title>
-                                ${esc(p.name)} · ${n ? sessions[n - 1].date : '起點'} · ${points(v)}
-                              </title>
-                            </circle>
-                          `,
-                        )
+                        .map((v, n) => {
+                          if (!n)
+                            return `<circle cx="${x(n)}" cy="${y(v)}" r="3" fill="${colors[i % colors.length]}"><title>${sessions[0]?.date || ''} · 初始累計 0</title></circle>`;
+                          const session = sessions[n - 1];
+                          const result = session.participants.find((r) => r.id === p.id);
+                          if (!result) return '';
+                          const label = `${p.name} · ${session.date} · 本局 ${points(result.points, false)} 點`;
+                          return `<g class="chart-point" role="button" tabindex="0" data-chart-point="${esc(session.id)}" data-player="${esc(p.id)}" aria-pressed="${chartSelection?.sessionId === session.id && chartSelection?.playerId === p.id}" aria-label="${esc(label)}">
+                          <title>${esc(label)}</title>
+                          <circle class="point-target" cx="${x(n)}" cy="${y(v)}" r="11" fill="transparent" />
+                          <circle class="point-dot" cx="${x(n)}" cy="${y(v)}" r="3" fill="${colors[i % colors.length]}" />
+                        </g>`;
+                        })
                         .join('')}
                       <text x="${x(values.length - 1) + 6}" y="${y(values.at(-1)) + 4}">
                         ${i + 1}
@@ -702,10 +752,35 @@ function trend() {
                     `;
                   })
                   .join('')}
-                <text x="55" y="260">起點</text>
-                <text x="735" y="260" text-anchor="end">${sessions.at(-1)?.date || ''}</text>
+                ${detail
+                  ? `<line class="chart-selection-line" x1="${x(sessions.findIndex((s) => s.id === detail.session.id) + 1)}" x2="${x(sessions.findIndex((s) => s.id === detail.session.id) + 1)}" y1="40" y2="220" />
+                  <text class="chart-selection-date" x="${x(sessions.findIndex((s) => s.id === detail.session.id) + 1)}" y="24" text-anchor="middle">${detail.session.date}</text>`
+                  : ''}
+                <text class="chart-boundary-date" x="55" y="282">${sessions[0]?.date || ''}</text>
+                ${timeline.guides
+                  .map(
+                    (guide) =>
+                      `<text x="${guide.x}" y="260" text-anchor="middle">${guide.label}</text>`,
+                  )
+                  .join('')}
+                <text class="chart-boundary-date" x="735" y="282" text-anchor="end">
+                  ${sessions.at(-1)?.date || ''}
+                </text>
               </svg>
-              <p class="chart-note">線尾編號對應玩家編號；下表提供每場精確數值。</p>
+              ${detail
+                ? `<section class="chart-details" aria-label="所選牌局成績" aria-live="polite">
+                <div class="chart-details-heading"><h3>${detail.session.date}</h3><a href="/sessions/${esc(detail.session.id)}">${esc(detail.session.title || '日常牌局')}</a></div>
+                <p class="subtle">本局淨輸贏（點）</p>
+                <dl>${detail.session.participants
+                  .slice()
+                  .sort(comparePlayerNames)
+                  .map(
+                    (p) =>
+                      `<div class="${p.id === chartSelection.playerId ? 'chart-selected-player' : ''}"><dt>${esc(p.name)}</dt><dd>${amount(p.points, false)}</dd></div>`,
+                  )
+                  .join('')}</dl>
+              </section>`
+                : ''}
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -782,6 +857,12 @@ function render() {
               ? playerPage(route.id)
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局紀錄</a>';
   $('#app').innerHTML = nav(route.section) + content;
+  const selectAll = $('[data-chart-all]');
+  if (selectAll) {
+    const choices = [...document.querySelectorAll('[data-chart]')];
+    const count = choices.filter((input) => input.checked).length;
+    selectAll.indeterminate = count > 0 && count < choices.length;
+  }
   document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局紀錄'} · Pei了U來 麻將館`;
   if (route.page === 'payments' && !paymentView && !paymentLoading && !paymentError)
     void loadPayments();
@@ -802,6 +883,12 @@ function scrollToPage() {
   window.scrollTo(0, 0);
 }
 document.addEventListener('keydown', (event) => {
+  const point = event.target.closest('[data-chart-point]');
+  if (point && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    showChartPoint(point);
+    return;
+  }
   const tab = event.target.closest('[data-ranking-view],[data-payment-view]');
   if (!tab) return;
   const tabs = [...tab.closest('[role=tablist]').querySelectorAll('[role=tab]')];
@@ -841,6 +928,16 @@ $('#admin').onclick = async () => {
   bindForm('#admin-form', (data) => api('admin/login', { password: data.get('password') }));
 };
 document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-chart-all]')) {
+    chartPlayers = new Set(
+      e.target.checked
+        ? [...document.querySelectorAll('[data-chart]')].map((input) => input.dataset.chart)
+        : [],
+    );
+    render();
+    $('[data-chart-all]').focus({ preventScroll: true });
+    return;
+  }
   if (e.target.dataset.chart) {
     e.target.checked
       ? chartPlayers.add(e.target.dataset.chart)
@@ -849,6 +946,11 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const chartPoint = e.target.closest('[data-chart-point]');
+  if (chartPoint) {
+    showChartPoint(chartPoint);
+    return;
+  }
   const paymentAction = e.target.closest('[data-action]');
   if (
     paymentAction &&
@@ -1124,6 +1226,32 @@ document.addEventListener('click', async (e) => {
       await api(`sessions/${id}/join`, {});
       await refresh();
       toast('已加入牌局。');
+    }
+    if (action === 'leave') {
+      const playerId = state.playerId;
+      modal(`<h2>退出牌局？</h2>
+        <p>${esc(s.title || '日常牌局')} · ${esc(s.date)}</p>
+        <p>退出後會從參與玩家中移除，之後仍可重新加入。</p>
+        <form id="leave-form"><button class="primary" type="submit">確認退出</button></form>`);
+      bindForm(
+        '#leave-form',
+        async () => {
+          try {
+            await api(`sessions/${id}/leave`, {
+              playerId,
+              version: s.version,
+              revision: s.revision,
+            });
+          } catch (error) {
+            if (error.status === 409) {
+              close();
+              await refresh();
+            }
+            throw error;
+          }
+        },
+        '已退出牌局。',
+      );
     }
     if (action === 'delete' || action === 'delete-result') {
       const p = s.participants.find((p) => p.id === player);

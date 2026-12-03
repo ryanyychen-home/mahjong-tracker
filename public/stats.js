@@ -1,6 +1,57 @@
 import { moneyMicros } from './money.js';
 export const settledSessions = (state) =>
   state.sessions.filter((s) => s.status === 'settled' && !s.deleted_at);
+
+// Session dates are calendar dates; UTC avoids daylight-saving changes in axis spacing.
+export function trendTimeline(sessions) {
+  const times = sessions.map((s) => Date.parse(`${s.date}T00:00:00Z`));
+  const start = times[0] ?? 0;
+  const end = times.at(-1) ?? start;
+  const span = end - start;
+  const guides = [];
+  if (sessions.length) {
+    const month = new Date(start);
+    month.setUTCDate(1);
+    if (month.getTime() < start) month.setUTCMonth(month.getUTCMonth() + 1);
+    while (month.getTime() <= end) {
+      guides.push({
+        x: span ? 55 + ((month.getTime() - start) * 680) / span : 55,
+        time: month.getTime(),
+        label:
+          month.getUTCMonth() === 0
+            ? String(month.getUTCFullYear())
+            : `${month.getUTCMonth() + 1}月`,
+      });
+      month.setUTCMonth(month.getUTCMonth() + 1);
+    }
+  }
+  return {
+    x: (index) =>
+      span
+        ? 55 + (((index ? times[index - 1] : start) - start) * 680) / span
+        : 55 + (index * 680) / Math.max(1, sessions.length),
+    guides,
+    span,
+  };
+}
+
+export function trendPointDetails(sessions, playerId, sessionId) {
+  const index = sessions.findIndex((s) => s.id === sessionId);
+  const session = sessions[index];
+  const result = session?.participants.find((p) => p.id === playerId);
+  if (!result) return null;
+  const day = sessions.filter(
+    (s) => s.date === session.date && s.participants.some((p) => p.id === playerId),
+  );
+  const points = (s) => s.participants.find((p) => p.id === playerId)?.points ?? 0;
+  return {
+    session,
+    points: result.points,
+    dayPoints: day.reduce((sum, s) => sum + points(s), 0),
+    daySessions: day.length,
+    cumulative: sessions.slice(0, index + 1).reduce((sum, s) => sum + points(s), 0),
+  };
+}
 export function playerTotals(state, player) {
   const entries = settledSessions(state).flatMap((s) =>
     s.participants.filter((r) => r.id === player.id),

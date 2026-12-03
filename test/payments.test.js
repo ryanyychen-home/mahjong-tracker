@@ -191,7 +191,9 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   ).run();
   const values = [-5, -4, -3, 7, 5];
   values.forEach((value, i) => {
-    db.prepare("INSERT INTO participation VALUES ('paid-test',?)").run(ids[i]);
+    db.prepare("INSERT INTO participation(session_id,player_id) VALUES ('paid-test',?)").run(
+      ids[i],
+    );
     db.prepare(
       "INSERT INTO results(session_id,player_id,points,rounds) VALUES ('paid-test',?,?,1)",
     ).run(ids[i], value * 400);

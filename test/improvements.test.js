@@ -113,7 +113,7 @@ test('configurable scoring, result deletion tombstones, and concurrent session r
   await admin(path + '/settings', { version: 1, multiplier: '0.00001' }, 400);
   await admin(path + '/settings', { version: 1, base: '-1' }, 400);
   await player(path + '/result', { points: '100', rounds: 1, version: 0 });
-  await player(path + '/delete-result', { playerId: pid, version: 1 }, 403);
+  await player(path + '/delete-result', { playerId: pid, version: 0 }, 409);
   await admin(path + '/delete-result', { playerId: pid, version: 0 }, 409);
   await admin(path + '/delete-result', { playerId: pid, version: 1 });
   s = (await admin('state')).sessions[0];
@@ -163,6 +163,6 @@ test('migration preserves existing players, sessions and results', async (t) => 
   assert.equal(app.db.prepare('SELECT points FROM results').get().points, 0);
   app.db.close();
   app = createApp({ dbPath: file, password: 'migration-password' });
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 5);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 6);
   app.db.close();
 });

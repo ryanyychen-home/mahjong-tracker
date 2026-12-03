@@ -130,7 +130,10 @@ export function sessionStatus(s) {
   return `<span class="badge session-status ${settled ? 'settled' : ''}"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg>${settled ? '已結算' : '進行中'}</span>`;
 }
 
-export function sessionHeading(s, { detail = false, admin = false, canJoin = false } = {}) {
+export function sessionHeading(
+  s,
+  { detail = false, admin = false, canJoin = false, canLeave = false } = {},
+) {
   const title = esc(s.title || '日常牌局');
   const pencil = (action, label) =>
     detail && admin
@@ -140,6 +143,7 @@ export function sessionHeading(s, { detail = false, admin = false, canJoin = fal
   return `<div class="card-top"><p class="eyebrow session-date">${esc(s.date)}${pencil('date', '更改牌局日期')}</p>${sessionStatus(s)}</div>
     <div class="session-title-row">${detail ? `<h1><span class="session-name" title="${title}">${title}</span>${rename}</h1>` : `<h3><a href="/sessions/${esc(s.id)}">${title}</a></h3>`}
       ${canJoin ? `<button class="primary" data-action="join" data-id="${esc(s.id)}">加入牌局</button>` : ''}
+      ${canLeave ? `<button data-action="leave" data-id="${esc(s.id)}">退出牌局</button>` : ''}
     </div>`;
 }
 
@@ -206,7 +210,13 @@ export function renderSession(s, state, { amount, number }) {
   return /* HTML */ `
     <a href="/sessions" class="back-button">← 返回主頁面</a>
     <section class="card session-detail-card">
-      ${sessionHeading(s, { detail: true, admin: state.admin, canJoin: active && !joined })}
+      ${sessionHeading(s, {
+        detail: true,
+        admin: state.admin,
+        canJoin: active && !joined,
+        canLeave:
+          active && joined && s.participants.find((p) => p.id === state.playerId).points === null,
+      })}
       <div class="session-detail-settings">
         ${settings}
         <p class="subtle">實際金額 = 淨輸贏（點）× 倍率，單位為美元（USD）。</p>
@@ -252,7 +262,7 @@ export function renderSession(s, state, { amount, number }) {
                       ${resultFields(s, p, p.id)}
                       <div class="entry-actions">
                         <button class="primary" type="submit">儲存成績</button>
-                        ${state.admin && p.points !== null
+                        ${p.points !== null
                           ? /* HTML */ `
                               <button
                                 class="danger-text"

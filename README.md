@@ -11,6 +11,8 @@ A mobile-friendly mahjong tracker in Traditional Chinese for recording results, 
 - **付款與收款** — View outstanding USD balances and a payment plan that minimizes transfers. Zero balances appear in a separate table.
 - Remembered player profiles, editable names and Zelle details, and light/system/dark themes.
 
+Players can remove their own results before settlement and leave a session once they have no result recorded. They can rejoin later.
+
 Players select a profile without verification. Profile information is public. Admin access is separate and stays with the browser when switching players.
 
 ## Results and payments

@@ -486,6 +486,24 @@
   .table-wrap {
     @apply overflow-x-auto;
   }
+  .table-wrap:has(.current-player-row) {
+    @apply -mx-2.5 px-2.5;
+  }
+  .current-player-row > th,
+  .current-player-row > td {
+    @apply relative isolate;
+  }
+  .current-player-row > th::before,
+  .current-player-row > td::before {
+    content: '';
+    @apply pointer-events-none absolute inset-x-0 inset-y-1.5 -z-10 border-y border-ranking-strip-line bg-ranking-strip;
+  }
+  .current-player-row > :first-child::before {
+    @apply -left-2 rounded-l-xl border-l;
+  }
+  .current-player-row > :last-child::before {
+    @apply -right-2 rounded-r-xl border-r;
+  }
   .actions {
     @apply my-5 flex flex-wrap gap-3;
   }
@@ -548,7 +566,71 @@
     @apply fill-muted text-[13px];
   }
   .chart .zero-line {
-    @apply stroke-line;
+    @apply stroke-muted;
+    stroke-width: 1.5;
+  }
+  .chart .zero-label {
+    @apply fill-ink font-bold;
+  }
+  .chart .chart-boundary-date {
+    @apply text-[11px];
+  }
+  .chart .time-guide {
+    @apply stroke-line opacity-35;
+    stroke-dasharray: 1 5;
+    stroke-linecap: round;
+  }
+  .chart-point {
+    @apply cursor-pointer;
+  }
+  .chart-point .point-target {
+    stroke: transparent;
+    stroke-width: 14;
+    vector-effect: non-scaling-stroke;
+  }
+  .chart-point:hover .point-dot,
+  .chart-point:focus-visible .point-dot {
+    @apply stroke-ink;
+    stroke-width: 2;
+    r: 5;
+  }
+  .chart .chart-selection-line {
+    @apply pointer-events-none stroke-lavender-ink;
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+  }
+  .chart .chart-selection-date {
+    @apply pointer-events-none fill-lavender-ink font-bold;
+  }
+  .chart-details {
+    @apply my-4 rounded-2xl border border-ranking-strip-line bg-ranking-strip p-3 sm:p-4;
+  }
+  .chart-details-heading {
+    @apply flex flex-wrap items-center justify-between gap-2;
+  }
+  .chart-details-heading h3 {
+    @apply m-0;
+  }
+  .chart-details-heading a {
+    @apply text-sm text-lavender-ink hover:underline;
+  }
+  .chart-details > p {
+    @apply my-2;
+  }
+  .chart-details dl {
+    @apply m-0 grid grid-cols-2 gap-2 sm:grid-cols-4;
+  }
+  .chart-details dl > div {
+    @apply min-w-0 rounded-xl border border-transparent bg-paper/50 px-3 py-2;
+  }
+  .chart-details .chart-selected-player {
+    @apply border-lavender-ink;
+  }
+  .chart-details dt {
+    @apply text-sm wrap-anywhere;
+  }
+  .chart-details dd {
+    @apply m-0 mt-1 tabular-nums;
   }
   .legend {
     @apply my-4 flex flex-wrap gap-3;
@@ -565,7 +647,8 @@
   .chart-choice input {
     @apply m-0 size-full min-h-0 appearance-none rounded border-2 border-solid border-lavender-ink p-0;
   }
-  .chart-choice input:checked {
+  .chart-choice input:checked,
+  .chart-choice input:indeterminate {
     @apply bg-lavender-ink;
     background-clip: padding-box;
   }
@@ -575,8 +658,16 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .chart-choice input:checked + svg {
+  .chart-choice input:checked + svg,
+  .chart-choice input:indeterminate + svg {
     @apply opacity-100;
+  }
+  .chart-choice .all-mixed,
+  .chart-choice input:indeterminate + svg .all-check {
+    @apply hidden;
+  }
+  .chart-choice input:indeterminate + svg .all-mixed {
+    @apply block;
   }
   .legend-line {
     @apply h-3 w-10 shrink-0;

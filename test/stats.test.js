@@ -1,6 +1,56 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { playerTotals, comparePlayers, settledSessions } from '../public/stats.js';
+import {
+  playerTotals,
+  comparePlayers,
+  settledSessions,
+  trendTimeline,
+  trendPointDetails,
+} from '../public/stats.js';
+
+test('chart positions follow actual dates and guides mark month starts with January year labels', () => {
+  const sessions = ['2026-09-01', '2026-09-02', '2026-09-11'].map((date) => ({ date }));
+  const timeline = trendTimeline(sessions);
+  assert.equal(timeline.x(0), 55);
+  assert.equal(timeline.x(1), 55);
+  assert.equal(timeline.x(2), 123);
+  assert.equal(timeline.x(3), 735);
+  assert.deepEqual(
+    timeline.guides.map((g) => g.label),
+    ['9月'],
+  );
+  const months = trendTimeline([{ date: '2026-11-01' }, { date: '2027-02-15' }]).guides;
+  assert.deepEqual(
+    months.map((g) => g.label),
+    ['11月', '12月', '2027', '2月'],
+  );
+  assert.ok(months.every((g) => new Date(g.time).getUTCDate() === 1));
+  assert.deepEqual(
+    trendTimeline([{ date: '2026-11-23' }, { date: '2026-12-02' }]).guides.map((g) => g.label),
+    ['12月'],
+  );
+  assert.deepEqual(trendTimeline([]).guides, []);
+  assert.ok(Number.isFinite(trendTimeline([]).x(0)));
+  assert.ok(Number.isFinite(trendTimeline([{ date: '2026-09-01' }]).x(1)));
+});
+
+test('chart point details distinguish daily changes, individual sessions, and cumulative points', () => {
+  const sessions = [
+    { id: 'first', date: '2026-09-01', participants: [{ id: 'a', points: 1000 }] },
+    { id: 'second', date: '2026-09-02', participants: [{ id: 'a', points: 200 }] },
+    { id: 'third', date: '2026-09-02', participants: [{ id: 'a', points: -500 }] },
+    { id: 'zero', date: '2026-09-03', participants: [{ id: 'a', points: 0 }] },
+  ];
+  const point = trendPointDetails(sessions, 'a', 'second');
+  assert.equal(point.session.date, '2026-09-02');
+  assert.equal(point.points, 200);
+  assert.equal(point.dayPoints, -300);
+  assert.equal(point.daySessions, 2);
+  assert.equal(point.cumulative, 1200);
+  assert.equal(trendPointDetails(sessions, 'a', 'third').cumulative, 700);
+  assert.equal(trendPointDetails(sessions, 'a', 'zero').dayPoints, 0);
+  assert.equal(trendPointDetails(sessions, 'b', 'second'), null);
+});
 test('rankings use total participation denominator, exclude reopened sessions, and retain explicit zero', () => {
   const a = { id: 'a', name: '甲' },
     b = { id: 'b', name: '乙' },

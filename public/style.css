@@ -1269,6 +1269,40 @@
   .table-wrap {
     overflow-x: auto;
   }
+  .table-wrap:has(.current-player-row) {
+    margin-inline: calc(var(--spacing) * -2.5);
+    padding-inline: calc(var(--spacing) * 2.5);
+  }
+  .current-player-row > th, .current-player-row > td {
+    position: relative;
+    isolation: isolate;
+  }
+  .current-player-row > th::before, .current-player-row > td::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0px;
+    inset-block: calc(var(--spacing) * 1.5);
+    z-index: calc(10 * -1);
+    border-block-style: var(--tw-border-style);
+    border-block-width: 1px;
+    border-color: var(--ranking-strip-line);
+    background-color: var(--ranking-strip);
+  }
+  .current-player-row > :first-child::before {
+    left: calc(var(--spacing) * -2);
+    border-top-left-radius: var(--radius-xl);
+    border-bottom-left-radius: var(--radius-xl);
+    border-left-style: var(--tw-border-style);
+    border-left-width: 1px;
+  }
+  .current-player-row > :last-child::before {
+    right: calc(var(--spacing) * -2);
+    border-top-right-radius: var(--radius-xl);
+    border-bottom-right-radius: var(--radius-xl);
+    border-right-style: var(--tw-border-style);
+    border-right-width: 1px;
+  }
   .actions {
     margin-block: calc(var(--spacing) * 5);
     display: flex;
@@ -1422,7 +1456,118 @@
     font-size: 13px;
   }
   .chart .zero-line {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+  }
+  .chart .zero-label {
+    fill: var(--ink);
+    --tw-font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-bold);
+  }
+  .chart .chart-boundary-date {
+    font-size: 11px;
+  }
+  .chart .time-guide {
     stroke: var(--line);
+    opacity: 35%;
+    stroke-dasharray: 1 5;
+    stroke-linecap: round;
+  }
+  .chart-point {
+    cursor: pointer;
+  }
+  .chart-point .point-target {
+    stroke: transparent;
+    stroke-width: 14;
+    vector-effect: non-scaling-stroke;
+  }
+  .chart-point:hover .point-dot, .chart-point:focus-visible .point-dot {
+    stroke: var(--ink);
+    stroke-width: 2;
+    r: 5;
+  }
+  .chart .chart-selection-line {
+    pointer-events: none;
+    stroke: var(--lavender-ink);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+  }
+  .chart .chart-selection-date {
+    pointer-events: none;
+    fill: var(--lavender-ink);
+    --tw-font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-bold);
+  }
+  .chart-details {
+    margin-block: calc(var(--spacing) * 4);
+    border-radius: var(--radius-2xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: var(--ranking-strip-line);
+    background-color: var(--ranking-strip);
+    padding: calc(var(--spacing) * 3);
+    @media (width >= 40rem) {
+      padding: calc(var(--spacing) * 4);
+    }
+  }
+  .chart-details-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--spacing) * 2);
+  }
+  .chart-details-heading h3 {
+    margin: 0px;
+  }
+  .chart-details-heading a {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+    color: var(--lavender-ink);
+    &:hover {
+      @media (hover: hover) {
+        text-decoration-line: underline;
+      }
+    }
+  }
+  .chart-details > p {
+    margin-block: calc(var(--spacing) * 2);
+  }
+  .chart-details dl {
+    margin: 0px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(var(--spacing) * 2);
+    @media (width >= 40rem) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .chart-details dl > div {
+    min-width: 0px;
+    border-radius: var(--radius-xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: transparent;
+    background-color: var(--paper);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--paper) 50%, transparent);
+    }
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 2);
+  }
+  .chart-details .chart-selected-player {
+    border-color: var(--lavender-ink);
+  }
+  .chart-details dt {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+    overflow-wrap: anywhere;
+  }
+  .chart-details dd {
+    margin: 0px;
+    margin-top: var(--spacing);
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
   }
   .legend {
     margin-block: calc(var(--spacing) * 4);
@@ -1473,7 +1618,7 @@
     border-color: var(--lavender-ink);
     padding: 0px;
   }
-  .chart-choice input:checked {
+  .chart-choice input:checked, .chart-choice input:indeterminate {
     background-color: var(--lavender-ink);
     background-clip: padding-box;
   }
@@ -1490,8 +1635,14 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .chart-choice input:checked + svg {
+  .chart-choice input:checked + svg, .chart-choice input:indeterminate + svg {
     opacity: 100%;
+  }
+  .chart-choice .all-mixed, .chart-choice input:indeterminate + svg .all-check {
+    display: none;
+  }
+  .chart-choice input:indeterminate + svg .all-mixed {
+    display: block;
   }
   .legend-line {
     height: calc(var(--spacing) * 3);

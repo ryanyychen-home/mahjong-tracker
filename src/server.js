@@ -250,7 +250,7 @@ export function createApp({
           ).map((s) => ({
             ...s,
             participants: all(
-              'SELECT p.id,p.name,p.zelle,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? ORDER BY p.created_at,p.id',
+              'SELECT p.id,p.name,p.zelle,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? AND t.left_at IS NULL ORDER BY p.created_at,p.id',
               s.id,
             ),
           })),
@@ -358,7 +358,7 @@ export function createApp({
         );
       } else {
         const match = url.pathname.match(
-          /^\/api\/sessions\/([^/]+)\/(join|result|settings|settle|reopen|delete|delete-result|rename|date)$/,
+          /^\/api\/sessions\/([^/]+)\/(join|leave|result|settings|settle|reopen|delete|delete-result|rename|date)$/,
         );
         if (req.method !== 'POST' || !match) fail(404, '找不到操作。');
         const [, id, action] = match;
@@ -414,11 +414,37 @@ export function createApp({
           }
           if (s.status === 'settled') fail(409, '牌局已結算，請由管理員重新開放。');
           if (action === 'join') {
-            run('INSERT OR IGNORE INTO participation VALUES (?,?)', id, player());
+            run(
+              'INSERT INTO participation(session_id,player_id) VALUES (?,?) ON CONFLICT(session_id,player_id) DO UPDATE SET left_at=NULL WHERE participation.left_at IS NOT NULL',
+              id,
+              player(),
+            );
+            return;
+          }
+          if (action === 'leave') {
+            const pid = player();
+            if (body.playerId !== pid) fail(409, '目前玩家已切換，請重新確認。');
+            const member = get(
+              'SELECT left_at FROM participation WHERE session_id=? AND player_id=?',
+              id,
+              pid,
+            );
+            if (!member || member.left_at) return;
+            version(s);
+            if (body.revision !== s.revision) fail(409, '牌局資料已更新，請重新整理後再確認退出。');
+            if (
+              get('SELECT 1 FROM results WHERE session_id=? AND player_id=? AND deleted=0', id, pid)
+            )
+              fail(409, '請先刪除自己的成績，再退出牌局。');
+            run(
+              'UPDATE participation SET left_at=CURRENT_TIMESTAMP WHERE session_id=? AND player_id=?',
+              id,
+              pid,
+            );
             return;
           }
           if (action === 'delete-result') {
-            admin();
+            if (!device.player_id || body.playerId !== device.player_id) admin();
             const old = get(
               'SELECT * FROM results WHERE session_id=? AND player_id=?',
               id,
@@ -436,7 +462,13 @@ export function createApp({
           if (action === 'result') {
             const pid = body.playerId || player();
             if (pid !== device.player_id) admin();
-            if (!get('SELECT 1 FROM participation WHERE session_id=? AND player_id=?', id, pid))
+            if (
+              !get(
+                'SELECT 1 FROM participation WHERE session_id=? AND player_id=? AND left_at IS NULL',
+                id,
+                pid,
+              )
+            )
               fail(400, '請先加入牌局。');
             const old = get('SELECT * FROM results WHERE session_id=? AND player_id=?', id, pid);
             if (body.version !== (old?.version || 0)) fail(409, '成績已被更新，請重新整理後再試。');
@@ -479,7 +511,7 @@ export function createApp({
             );
           } else if (action === 'settle') {
             const rows = all(
-              'SELECT r.points,r.rounds FROM participation p LEFT JOIN results r ON r.session_id=p.session_id AND r.player_id=p.player_id AND r.deleted=0 WHERE p.session_id=?',
+              'SELECT r.points,r.rounds FROM participation p LEFT JOIN results r ON r.session_id=p.session_id AND r.player_id=p.player_id AND r.deleted=0 WHERE p.session_id=? AND p.left_at IS NULL',
               id,
             );
             if (!s.finalized || !s.total_rounds) fail(400, '請先確認總將數。');
