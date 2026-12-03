@@ -455,7 +455,7 @@
   td:first-child, th:first-child {
     padding-left: 0px;
   }
-  td:last-child {
+  td:last-child, th:last-child {
     text-align: right;
   }
   dialog {
@@ -1132,6 +1132,21 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: calc(var(--spacing) * 2);
+  }
+  .profile-back {
+    margin-inline: auto;
+    margin-top: calc(var(--spacing) * 3);
+    display: block;
+    width: calc(2 / 3 * 100%);
+    max-width: calc(var(--spacing) * 52);
+    border-color: transparent;
+    background-color: transparent;
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 2);
+    text-align: center;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--muted);
   }
   .profile-modes [aria-pressed='true'] {
     border-color: var(--focus);

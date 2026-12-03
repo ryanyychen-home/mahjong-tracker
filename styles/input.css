@@ -181,7 +181,8 @@
   th:first-child {
     @apply pl-0;
   }
-  td:last-child {
+  td:last-child,
+  th:last-child {
     @apply text-right;
   }
   dialog {
@@ -409,6 +410,9 @@
   }
   .profile-modes {
     @apply my-5 grid grid-cols-2 gap-2;
+  }
+  .profile-back {
+    @apply mx-auto mt-3 block w-2/3 max-w-52 border-transparent bg-transparent px-3 py-2 text-center text-xs text-muted;
   }
   .profile-modes [aria-pressed='true'] {
     @apply border-focus bg-lavender text-lavender-ink;

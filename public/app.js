@@ -12,9 +12,10 @@ const $ = (s) => document.querySelector(s),
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
 const number = (v) => new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 }).format(v);
-const points = (v) => `${v > 0 ? '贏 +' : v < 0 ? '輸 −' : '持平 '}${number(Math.abs(v) / 100)}`;
-const amount = (v) => /* HTML */ `
-  <span class="${v > 0 ? 'positive' : v < 0 ? 'negative' : ''}">${points(v)}</span>
+const points = (v, showLabel = true) =>
+  `${showLabel ? (v > 0 ? '贏 ' : v < 0 ? '輸 ' : '持平 ') : ''}${v > 0 ? '+' : v < 0 ? '−' : ''}${number(Math.abs(v) / 100)}`;
+const amount = (v, showLabel = true) => /* HTML */ `
+  <span class="${v > 0 ? 'positive' : v < 0 ? 'negative' : ''}">${points(v, showLabel)}</span>
 `;
 const settled = () => settledSessions(state);
 const totals = (p) => playerTotals(state, p);
@@ -332,9 +333,9 @@ function rankings() {
                             ${i + 1}　
                             <a href="#player/${p.id}">${esc(p.name)}</a>
                           </td>
-                          <td>${amount(average ? p.points / p.rounds : p.points)}</td>
+                          <td>${amount(average ? p.points / p.rounds : p.points, false)}</td>
                           <td>${p.rounds} 將</td>
-                          <td>${moneyMarkup(p.money)}</td>
+                          <td>${moneyMarkup(p.money, false)}</td>
                         </tr>
                       `,
                     )
@@ -663,7 +664,7 @@ document.addEventListener('click', async (e) => {
       </div>
       <form id="confirm-profile-form">
         <button class="primary" type="submit">確認，這是我</button>
-        <button id="profile-back" class="choice" type="button">返回玩家名單</button>
+        <button id="profile-back" class="profile-back" type="button">返回玩家名單</button>
       </form>
     `);
     $('#profile-back').onclick = profileModal;
