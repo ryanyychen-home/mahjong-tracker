@@ -15,6 +15,11 @@
 /* Semantic colors keep the same meaning in both appearance modes. */
 @theme inline {
   --font-sans: 'Huninn', system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
+  --text-ranking-label: clamp(0.8125rem, 0.75rem + 0.2vw, 0.9375rem);
+  --text-ranking-value: clamp(1.125rem, 1rem + 0.35vw, 1.375rem);
+  --text-ranking-body: clamp(1rem, 0.875rem + 0.3vw, 1.125rem);
+  --text-ranking-control: clamp(0.875rem, 0.8125rem + 0.2vw, 1rem);
+  --text-welcome-heading: clamp(2.25rem, 1.5rem + 2.5vw, 3.75rem);
   --color-canvas: var(--canvas);
   --color-paper: var(--paper);
   --color-card: var(--card);
@@ -31,6 +36,8 @@
   --color-win: var(--win);
   --color-loss: var(--loss);
   --color-focus: var(--focus);
+  --color-ranking-strip: var(--ranking-strip);
+  --color-ranking-strip-line: var(--ranking-strip-line);
 }
 
 @layer base {
@@ -54,15 +61,19 @@
     --win: #17603f;
     --loss: #ab2945;
     --focus: #8b70b0;
+    --ranking-strip: #e0ecff;
+    --ranking-strip-line: #acc7ef;
     --tile-pattern: url('/mahjong-tiles-light.svg');
-    --chart-1: #28734e;
-    --chart-2: #a05832;
-    --chart-3: #526caf;
-    --chart-4: #a34f82;
-    --chart-5: #82702c;
-    --chart-6: #377d87;
-    --chart-7: #8a5a49;
-    --chart-8: #7653a3;
+    --chart-1: #2563eb;
+    --chart-2: #dc2626;
+    --chart-3: #15803d;
+    --chart-4: #c25b0b;
+    --chart-5: #7c3aed;
+    --chart-6: #087f8c;
+    --chart-7: #c02687;
+    --chart-8: #927000;
+    --chart-9: #855239;
+    --chart-10: #475569;
   }
 
   :root[data-theme='dark'] {
@@ -84,15 +95,19 @@
     --win: #a4e8bd;
     --loss: #ffb2c1;
     --focus: #c9b5f2;
+    --ranking-strip: #3d5475;
+    --ranking-strip-line: #7899c5;
     --tile-pattern: url('/mahjong-tiles-dark.svg');
-    --chart-1: #a4e8bd;
-    --chart-2: #f1c59c;
-    --chart-3: #acccff;
-    --chart-4: #efa9d1;
-    --chart-5: #e5d890;
-    --chart-6: #95dedc;
-    --chart-7: #e3b2a1;
-    --chart-8: #c9b5f2;
+    --chart-1: #87b5ff;
+    --chart-2: #ff9898;
+    --chart-3: #83d9a0;
+    --chart-4: #f4b16b;
+    --chart-5: #c2a0ff;
+    --chart-6: #76d9e5;
+    --chart-7: #f29bd3;
+    --chart-8: #e2d477;
+    --chart-9: #c79f85;
+    --chart-10: #ccd2e0;
   }
 
   body {
@@ -270,7 +285,7 @@
     @apply shrink-0;
   }
   .welcome-heading {
-    @apply text-4xl leading-tight sm:text-5xl xl:text-[3.5rem] 2xl:text-6xl;
+    @apply text-welcome-heading leading-tight;
   }
   .welcome-intro .welcome-tagline {
     @apply mt-4 text-xl leading-relaxed font-bold text-ink sm:text-2xl lg:text-[1.625rem] 2xl:text-3xl;
@@ -319,7 +334,43 @@
     @apply border-b-2 border-transparent px-0.5 pb-3.5 text-muted;
   }
   .tabs .selected {
-    @apply border-focus text-lavender-ink;
+    @apply border-lavender-ink text-lavender-ink;
+  }
+  .ranking-tabs {
+    @apply my-5 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-paper/60 p-1;
+  }
+  .ranking-summary {
+    @apply my-5 rounded-2xl border border-ranking-strip-line bg-ranking-strip px-4 py-3;
+  }
+  .ranking-summary dl {
+    @apply m-0 grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-5;
+  }
+  .ranking-summary dl > div {
+    @apply min-w-0;
+  }
+  .ranking-summary dt {
+    @apply text-ranking-label leading-6 text-muted;
+  }
+  .ranking-summary dd {
+    @apply m-0 mt-1 text-ranking-value leading-7 wrap-anywhere;
+  }
+  .ranking-summary a {
+    @apply text-lavender-ink hover:underline;
+  }
+  .ranking-tabs button {
+    @apply border-transparent bg-transparent px-2 text-ranking-control text-muted;
+  }
+  .ranking-tabs [aria-selected='true'] {
+    @apply border-lavender-ink bg-lavender-ink text-paper;
+  }
+  #ranking-panel:focus-visible {
+    @apply rounded-2xl outline-2 outline-offset-4 outline-focus;
+  }
+  #ranking-panel th {
+    @apply text-ranking-control leading-6;
+  }
+  #ranking-panel td {
+    @apply text-ranking-body leading-7;
   }
   .section-head {
     @apply mt-7 mb-4 flex items-center justify-between gap-3;
@@ -414,6 +465,9 @@
   .profile-back {
     @apply mx-auto mt-3 block w-2/3 max-w-52 border-transparent bg-transparent px-3 py-2 text-center text-xs text-muted;
   }
+  .profile-switch {
+    @apply text-center text-lavender-ink;
+  }
   .profile-modes [aria-pressed='true'] {
     @apply border-focus bg-lavender text-lavender-ink;
   }
@@ -434,7 +488,7 @@
     @apply h-auto w-full overflow-visible;
   }
   .chart text {
-    @apply fill-muted text-[11px];
+    @apply fill-muted text-[13px];
   }
   .chart .zero-line {
     @apply stroke-line;
@@ -443,7 +497,32 @@
     @apply my-4 flex flex-wrap gap-3;
   }
   .legend label {
-    @apply m-0 rounded-xl bg-lavender px-3 py-2 text-xs;
+    @apply m-0 flex min-h-11 items-center gap-2 rounded-xl border border-line bg-paper/50 px-3 py-2 text-ranking-control;
+  }
+  .legend label:has(input:checked) {
+    @apply border-lavender-ink bg-card;
+  }
+  .chart-choice {
+    @apply relative inline-grid size-[18px] shrink-0;
+  }
+  .chart-choice input {
+    @apply m-0 size-full min-h-0 appearance-none rounded border-2 border-solid border-lavender-ink p-0;
+  }
+  .chart-choice input:checked {
+    @apply bg-lavender-ink;
+    background-clip: padding-box;
+  }
+  .chart-choice svg {
+    @apply pointer-events-none absolute inset-0 size-full fill-none stroke-paper opacity-0;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .chart-choice input:checked + svg {
+    @apply opacity-100;
+  }
+  .legend-line {
+    @apply h-3 w-10 shrink-0;
   }
   .profile-zelle {
     @apply wrap-anywhere;

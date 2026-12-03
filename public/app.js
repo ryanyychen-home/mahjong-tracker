@@ -1,10 +1,11 @@
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import { renderSession, scoringFields, pointsFromForm } from './session-ui.js';
 import { settledSessions, playerTotals, comparePlayers } from './stats.js';
-import { playerNameKey } from './player-name.js';
+import { playerNameKey, comparePlayerNames } from './player-name.js';
+import { resolveRoute, isAppPath, legacyDestination } from './router.js';
 let state,
   chartPlayers = new Set(),
-  initializedChart = false;
+  chartPlayerId;
 const $ = (s) => document.querySelector(s),
   esc = (v) =>
     String(v ?? '').replace(
@@ -42,6 +43,7 @@ async function api(path, body) {
 }
 async function refresh() {
   state = await api('state');
+  state.players.sort(comparePlayerNames);
   render();
 }
 function modal(html) {
@@ -67,6 +69,62 @@ function bindForm(id, fn, successMessage = '已儲存。') {
       if (button) button.disabled = false;
     }
   });
+}
+function currentProfileModal() {
+  const player = state.players.find((p) => p.id === state.playerId);
+  if (!player) return profileModal();
+  modal(/* HTML */ `
+    <h2>我的玩家資料</h2>
+    <p class="subtle">姓名與 Zelle 資訊皆公開。修改後會同步顯示於牌局紀錄與排行榜。</p>
+    <form id="edit-profile-form">
+      <label for="edit-name">姓名 *</label>
+      <input
+        id="edit-name"
+        name="name"
+        value="${esc(player.name)}"
+        required
+        maxlength="60"
+        autocomplete="name"
+        aria-describedby="edit-name-feedback"
+      />
+      <p id="edit-name-feedback" class="subtle" role="status">姓名不可與其他玩家重複。</p>
+      <label for="edit-zelle">Zelle（選填）</label>
+      <input
+        id="edit-zelle"
+        name="zelle"
+        value="${esc(player.zelle)}"
+        maxlength="254"
+        placeholder="電話號碼或電子郵件"
+      />
+      <button class="primary" type="submit">儲存個人資料</button>
+    </form>
+    <hr class="divider" />
+    <button id="switch-profile" class="choice profile-switch" type="button">切換玩家</button>
+  `);
+  $('#edit-name').addEventListener('input', (event) => {
+    const input = event.target;
+    const key = playerNameKey(input.value);
+    const duplicate =
+      key !== playerNameKey(player.name) &&
+      state.players.some((p) => p.id !== player.id && playerNameKey(p.name) === key);
+    const message = duplicate ? '此姓名已被使用，請使用其他姓名。' : '';
+    input.setCustomValidity(message);
+    input.setAttribute('aria-invalid', String(duplicate));
+    $('#edit-name-feedback').textContent = message || '姓名不可與其他玩家重複。';
+    $('#edit-name-feedback').classList.toggle('negative', duplicate);
+  });
+  bindForm(
+    '#edit-profile-form',
+    (data) =>
+      api('profile/update', {
+        name: data.get('name'),
+        zelle: data.get('zelle'),
+        playerId: player.id,
+        version: player.version,
+      }),
+    '個人資料已更新。',
+  );
+  $('#switch-profile').onclick = profileModal;
 }
 function profileModal() {
   const choices = (players) =>
@@ -178,10 +236,21 @@ function profileModal() {
 }
 function nav(active) {
   return /* HTML */ `
-    <nav class="tabs">
-      <a href="#home" class="${active === 'home' ? 'selected' : ''}">牌局紀錄</a>
-      <a href="#rankings" class="${active === 'rankings' ? 'selected' : ''}">輸贏排行</a>
-      <a href="#trend" class="${active === 'trend' ? 'selected' : ''}">輸贏走勢</a>
+    <nav class="tabs" aria-label="主要導覽">
+      <a
+        href="/sessions"
+        class="${active === 'sessions' ? 'selected' : ''}"
+        ${active === 'sessions' ? 'aria-current="page"' : ''}
+      >
+        牌局紀錄
+      </a>
+      <a
+        href="/rankings"
+        class="${active === 'rankings' ? 'selected' : ''}"
+        ${active === 'rankings' ? 'aria-current="page"' : ''}
+      >
+        排行與走勢
+      </a>
     </nav>
   `;
 }
@@ -193,7 +262,7 @@ function sessionCard(s) {
       <div class="card-top">
         <div>
           <p class="eyebrow">${esc(s.date)}</p>
-          <h3><a href="#session/${s.id}">${esc(s.title || '日常牌局')}</a></h3>
+          <h3><a href="/sessions/${s.id}">${esc(s.title || '日常牌局')}</a></h3>
         </div>
         <span class="badge ${s.status}">${s.status === 'settled' ? '已結算' : '進行中'}</span>
       </div>
@@ -234,7 +303,7 @@ function sessionCard(s) {
               `
             : ''}
         </div>
-        <a href="#session/${s.id}">
+        <a href="/sessions/${s.id}">
           <button>${s.status === 'settled' ? '查看紀錄' : '進入牌局'} ↗</button>
         </a>
       </div>
@@ -281,7 +350,6 @@ function home() {
         <small>隨時加入，一起開桌</small>
       </div>
     </div>
-    ${nav('home')}
     <div class="section-head">
       <h2>進行中的牌局</h2>
       <span class="subtle">${active.length} 場牌局</span>
@@ -306,7 +374,22 @@ function sessionPage(id) {
   );
 }
 function rankings() {
+  const views = [
+    ['total', '累計輸贏'],
+    ['average', '平均每將'],
+    ['trend', '輸贏走勢'],
+  ];
+  const requested = location.hash.slice(1);
+  const view = views.some(([key]) => key === requested) ? requested : 'total';
   const rows = state.players.map(totals).filter((p) => p.rounds > 0);
+  const me = state.players.find((p) => p.id === state.playerId);
+  const mine = me && rows.find((p) => p.id === me.id);
+  const myRank = mine
+    ? rows
+        .slice()
+        .sort(comparePlayers(false))
+        .findIndex((p) => p.id === me.id) + 1
+    : null;
   const table = (average) => /* HTML */ `
     <div class="card">
       <h2>${average ? '平均每將輸贏排行' : '累計輸贏排行'}</h2>
@@ -317,9 +400,8 @@ function rankings() {
                 <thead>
                   <tr>
                     <th>名次／玩家</th>
-                    <th>${average ? '每將淨輸贏' : '累計淨輸贏'}</th>
+                    <th>${average ? '每將淨輸贏（點）' : '累計淨輸贏（點）'}</th>
                     <th>參與將數</th>
-                    <th>累計金額（USD）</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -331,11 +413,10 @@ function rankings() {
                         <tr>
                           <td>
                             ${i + 1}　
-                            <a href="#player/${p.id}">${esc(p.name)}</a>
+                            <a href="/players/${p.id}">${esc(p.name)}</a>
                           </td>
                           <td>${amount(average ? p.points / p.rounds : p.points, false)}</td>
                           <td>${p.rounds} 將</td>
-                          <td>${moneyMarkup(p.money, false)}</td>
                         </tr>
                       `,
                     )
@@ -348,10 +429,61 @@ function rankings() {
     </div>
   `;
   return /* HTML */ `
-    <div class="eyebrow">A LITTLE FRIENDLY COMPETITION</div>
-    <h1>輸贏排行</h1>
-    <p class="muted">只看已結算牌局，每一將都算數。平均值顯示至小數點後兩位。</p>
-    ${nav('rankings')}${table(false)}${table(true)}
+    <div class="intro welcome-intro">
+      <div>
+        <div class="eyebrow">A LITTLE FRIENDLY COMPETITION</div>
+        <h1 class="welcome-heading">輸贏排行</h1>
+      </div>
+    </div>
+    <section class="ranking-summary" aria-label="我的排行摘要">
+      <dl>
+        <div>
+          <dt>累計名次</dt>
+          <dd>${myRank ? `第 ${myRank} 名` : '—'}</dd>
+        </div>
+        <div>
+          <dt>姓名</dt>
+          <dd>${me ? `<a href="/players/${me.id}">${esc(me.name)}</a>` : '尚未選擇'}</dd>
+        </div>
+        <div>
+          <dt>累計淨輸贏（點）</dt>
+          <dd>${mine ? amount(mine.points, false) : '—'}</dd>
+        </div>
+        <div>
+          <dt>參與將數</dt>
+          <dd>${mine ? `${mine.rounds} 將` : '—'}</dd>
+        </div>
+        <div>
+          <dt>平均每將（點）</dt>
+          <dd>${mine ? amount(mine.points / mine.rounds, false) : '—'}</dd>
+        </div>
+      </dl>
+      ${!mine
+        ? `<p class="subtle">${me ? '尚無已結算的參與紀錄。' : '選擇玩家後查看你的排行與成績。'}</p>`
+        : ''}
+    </section>
+    <div class="ranking-tabs" role="tablist" aria-label="排行檢視">
+      ${views
+        .map(
+          ([key, label]) => /* HTML */ `
+            <button
+              type="button"
+              role="tab"
+              id="ranking-tab-${key}"
+              data-ranking-view="${key}"
+              aria-selected="${key === view}"
+              aria-controls="ranking-panel"
+              tabindex="${key === view ? '0' : '-1'}"
+            >
+              ${label}
+            </button>
+          `,
+        )
+        .join('')}
+    </div>
+    <div id="ranking-panel" role="tabpanel" aria-labelledby="ranking-tab-${view}" tabindex="0">
+      ${view === 'trend' ? trend() : table(view === 'average')}
+    </div>
   `;
 }
 function playerPage(id) {
@@ -362,7 +494,7 @@ function playerPage(id) {
       .filter((s) => s.participants.some((r) => r.id === id))
       .reverse();
   return /* HTML */ `
-    <a href="#rankings" class="subtle">← 返回排行榜</a>
+    <a href="/rankings" class="subtle">← 返回排行榜</a>
     <h1>${esc(p.name)}</h1>
     <p class="profile-zelle">Zelle：${esc(p.zelle || '尚未填寫')}</p>
     <div class="stats">
@@ -390,7 +522,7 @@ function playerPage(id) {
           .map((s) => {
             const r = s.participants.find((r) => r.id === id);
             return /* HTML */ `
-              <a href="#session/${s.id}">
+              <a href="/sessions/${s.id}">
                 <article class="card">
                   <div class="card-top">
                     <div>
@@ -424,12 +556,16 @@ const colors = [
   'var(--chart-6)',
   'var(--chart-7)',
   'var(--chart-8)',
+  'var(--chart-9)',
+  'var(--chart-10)',
 ];
+// Ten solid colors, then the same ten colors with round dotted lines.
+const chartDash = (index) => (Math.floor(index / colors.length) % 2 ? '1 5' : 'none');
 function trend() {
   const players = state.players.map(totals).filter((p) => p.count);
-  if (!initializedChart && players.length) {
-    players.slice(0, 4).forEach((p) => chartPlayers.add(p.id));
-    initializedChart = true;
+  if (chartPlayerId !== state.playerId) {
+    chartPlayers = new Set(state.playerId ? [state.playerId] : []);
+    chartPlayerId = state.playerId;
   }
   const sessions = settled();
   const selected = players.filter((p) => chartPlayers.has(p.id));
@@ -453,152 +589,204 @@ function trend() {
     x = (i) => 55 + (i * 680) / Math.max(1, sessions.length),
     y = (v) => 220 - ((v - min) * 180) / range;
   return /* HTML */ `
-    <div class="eyebrow">EVERY SESSION TELLS A STORY</div>
-    <h1>輸贏走勢</h1>
-    <p class="muted">已結算牌局後的累計點數。依日期、建立時間、牌局編號固定排序。</p>
-    ${nav('trend')}
-    <div class="card">
-      <h2>累計淨輸贏</h2>
-      <div class="legend">
-        ${players
-          .map(
-            (p, i) => /* HTML */ `
-              <label>
-                <input
-                  type="checkbox"
-                  data-chart="${p.id}"
-                  ${chartPlayers.has(p.id) ? 'checked' : ''}
-                />
-                ${esc(p.name)} · ${i + 1}
-              </label>
-            `,
-          )
-          .join('')}
-      </div>
-      ${players.length && selected.length
-        ? /* HTML */ `
-            <svg
-              class="chart"
-              viewBox="0 0 780 275"
-              role="img"
-              aria-label="所選玩家的累計淨輸贏走勢"
-            >
-              <line
-                x1="55"
-                x2="745"
-                y1="${y(0)}"
-                y2="${y(0)}"
-                class="zero-line"
-                stroke-dasharray="4 4"
-              />
-              <text x="5" y="43">${number(max / 100)}</text>
-              <text x="5" y="225">${number(min / 100)}</text>
-              ${series
-                .map(({ p, values }) => {
-                  const i = players.findIndex((v) => v.id === p.id);
-                  return /* HTML */ `
-                    <polyline
-                      points="${values.map((v, n) => `${x(n)},${y(v)}`).join(' ')}"
-                      fill="none"
+    <section id="trend" aria-labelledby="trend-heading">
+      <div class="section-head"><h2 id="trend-heading">輸贏走勢</h2></div>
+      <p class="muted">已結算牌局後的累計點數。依日期、建立時間、牌局編號固定排序。</p>
+      <div class="card">
+        <h2>累計淨輸贏</h2>
+        <div class="legend">
+          ${players
+            .map(
+              (p, i) => /* HTML */ `
+                <label>
+                  <span class="chart-choice">
+                    <input
+                      type="checkbox"
+                      data-chart="${p.id}"
+                      ${chartPlayers.has(p.id) ? 'checked' : ''}
+                    />
+                    <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 9 3 3 7-7" /></svg>
+                  </span>
+                  <svg class="legend-line" viewBox="0 0 40 12" aria-hidden="true">
+                    <line
+                      x1="1"
+                      x2="39"
+                      y1="6"
+                      y2="6"
                       stroke="${colors[i % colors.length]}"
                       stroke-width="2.5"
-                      stroke-dasharray="${i % 2 ? '6 3' : 'none'}"
+                      stroke-linecap="round"
+                      stroke-dasharray="${chartDash(i)}"
                     />
-                    ${values
+                    <circle cx="20" cy="6" r="2.5" fill="${colors[i % colors.length]}" />
+                  </svg>
+                  ${esc(p.name)} · ${i + 1}
+                </label>
+              `,
+            )
+            .join('')}
+        </div>
+        ${players.length && selected.length
+          ? /* HTML */ `
+              <svg
+                class="chart"
+                viewBox="0 0 780 275"
+                role="img"
+                aria-label="所選玩家的累計淨輸贏走勢"
+              >
+                <line
+                  x1="55"
+                  x2="745"
+                  y1="${y(0)}"
+                  y2="${y(0)}"
+                  class="zero-line"
+                  stroke-dasharray="4 4"
+                />
+                <text x="5" y="43">${number(max / 100)}</text>
+                <text x="5" y="225">${number(min / 100)}</text>
+                ${series
+                  .map(({ p, values }) => {
+                    const i = players.findIndex((v) => v.id === p.id);
+                    return /* HTML */ `
+                      <polyline
+                        points="${values.map((v, n) => `${x(n)},${y(v)}`).join(' ')}"
+                        fill="none"
+                        stroke="${colors[i % colors.length]}"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-dasharray="${chartDash(i)}"
+                      />
+                      ${values
+                        .map(
+                          (v, n) => /* HTML */ `
+                            <circle
+                              cx="${x(n)}"
+                              cy="${y(v)}"
+                              r="3"
+                              fill="${colors[i % colors.length]}"
+                            >
+                              <title>
+                                ${esc(p.name)} · ${n ? sessions[n - 1].date : '起點'} · ${points(v)}
+                              </title>
+                            </circle>
+                          `,
+                        )
+                        .join('')}
+                      <text x="${x(values.length - 1) + 6}" y="${y(values.at(-1)) + 4}">
+                        ${i + 1}
+                      </text>
+                    `;
+                  })
+                  .join('')}
+                <text x="55" y="260">起點</text>
+                <text x="735" y="260" text-anchor="end">${sessions.at(-1)?.date || ''}</text>
+              </svg>
+              <p class="chart-note">線尾編號對應玩家編號；下表提供每場精確數值。</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>牌局</th>
+                      ${selected
+                        .map(
+                          (p) => /* HTML */ `
+                            <th>${esc(p.name)}</th>
+                          `,
+                        )
+                        .join('')}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${sessions
                       .map(
-                        (v, n) => /* HTML */ `
-                          <circle
-                            cx="${x(n)}"
-                            cy="${y(v)}"
-                            r="3"
-                            fill="${colors[i % colors.length]}"
-                          >
-                            <title>
-                              ${esc(p.name)} · ${n ? sessions[n - 1].date : '起點'} · ${points(v)}
-                            </title>
-                          </circle>
+                        (s, i) => /* HTML */ `
+                          <tr>
+                            <td>
+                              <a href="/sessions/${s.id}">
+                                ${s.date}
+                                <br />
+                                ${esc(s.title || '日常牌局')}
+                              </a>
+                            </td>
+                            ${series
+                              .map(
+                                (v) => /* HTML */ `
+                                  <td>${amount(v.values[i + 1], false)}</td>
+                                `,
+                              )
+                              .join('')}
+                          </tr>
                         `,
                       )
                       .join('')}
-                    <text x="${x(values.length - 1) + 6}" y="${y(values.at(-1)) + 4}">
-                      ${i + 1}
-                    </text>
-                  `;
-                })
-                .join('')}
-              <text x="55" y="260">起點</text>
-              <text x="735" y="260" text-anchor="end">${sessions.at(-1)?.date || ''}</text>
-            </svg>
-            <p class="chart-note">線尾編號對應玩家編號；下表提供每場精確數值。</p>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>牌局</th>
-                    ${selected
-                      .map(
-                        (p) => /* HTML */ `
-                          <th>${esc(p.name)}</th>
-                        `,
-                      )
-                      .join('')}
-                  </tr>
-                </thead>
-                <tbody>
-                  ${sessions
-                    .map(
-                      (s, i) => /* HTML */ `
-                        <tr>
-                          <td>
-                            <a href="#session/${s.id}">
-                              ${s.date}
-                              <br />
-                              ${esc(s.title || '日常牌局')}
-                            </a>
-                          </td>
-                          ${series
-                            .map(
-                              (v) => /* HTML */ `
-                                <td>${amount(v.values[i + 1])}</td>
-                              `,
-                            )
-                            .join('')}
-                        </tr>
-                      `,
-                    )
-                    .join('')}
-                </tbody>
-              </table>
-            </div>
-          `
-        : /* HTML */ `
-            <div class="empty">
-              ${players.length ? '請選擇想查看的玩家。' : '結算第一場牌局後，就能查看輸贏走勢。'}
-            </div>
-          `}
-    </div>
+                  </tbody>
+                </table>
+              </div>
+            `
+          : /* HTML */ `
+              <div class="empty">
+                ${players.length ? '請選擇想查看的玩家。' : '結算第一場牌局後，就能查看輸贏走勢。'}
+              </div>
+            `}
+      </div>
+    </section>
   `;
 }
 function render() {
-  const path = location.hash.slice(1) || 'home';
+  const route = resolveRoute(location.pathname);
   $('#identity').textContent =
     (state.players.find((p) => p.id === state.playerId)?.name || '選擇玩家') +
-    (state.playerId ? ' · 切換玩家' : '');
+    (state.playerId ? ' · 個人資料' : '');
   $('#admin').textContent = state.admin ? '退出管理員模式' : '管理員登入';
-  $('#app').innerHTML =
-    path === 'home'
+  const content =
+    route.page === 'sessions'
       ? home()
-      : path === 'rankings'
+      : route.page === 'rankings'
         ? rankings()
-        : path === 'trend'
-          ? trend()
-          : path.startsWith('session/')
-            ? sessionPage(path.split('/')[1])
-            : path.startsWith('player/')
-              ? playerPage(path.split('/')[1])
-              : home();
+        : route.page === 'session'
+          ? sessionPage(route.id)
+          : route.page === 'player'
+            ? playerPage(route.id)
+            : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局紀錄</a>';
+  $('#app').innerHTML = nav(route.section) + content;
+  document.title = `${route.section === 'rankings' ? '排行與走勢' : '牌局紀錄'} · Pei了U來 麻將館`;
 }
-$('#identity').onclick = profileModal;
+function navigate(destination, replace = false) {
+  history[replace ? 'replaceState' : 'pushState']({}, '', destination);
+  if (state) {
+    render();
+    scrollToPage();
+    const heading = $('#app h1');
+    if (heading && !location.hash) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
+}
+function scrollToPage() {
+  window.scrollTo(0, 0);
+}
+document.addEventListener('keydown', (event) => {
+  const tab = event.target.closest('[data-ranking-view]');
+  if (!tab) return;
+  const tabs = [...document.querySelectorAll('[data-ranking-view]')];
+  const index = tabs.indexOf(tab);
+  const next =
+    event.key === 'ArrowRight'
+      ? (index + 1) % tabs.length
+      : event.key === 'ArrowLeft'
+        ? (index + tabs.length - 1) % tabs.length
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? tabs.length - 1
+            : null;
+  if (next !== null) {
+    event.preventDefault();
+    tabs[next].click();
+  }
+});
+$('#identity').onclick = currentProfileModal;
 $('.close').onclick = close;
 // Dismiss only a gesture that starts and finishes outside the popup.
 // Padding inside the dialog and drags from a form field must stay interactive.
@@ -651,6 +839,35 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const rankingTab = e.target.closest('[data-ranking-view]');
+  if (rankingTab) {
+    const view = rankingTab.dataset.rankingView;
+    if (rankingTab.getAttribute('aria-selected') !== 'true') {
+      history.pushState({}, '', `/rankings#${view}`);
+      render();
+      $(`#ranking-tab-${view}`).focus({ preventScroll: true });
+    }
+    return;
+  }
+  const link = e.target.closest('a[href]');
+  if (
+    link &&
+    !e.defaultPrevented &&
+    e.button === 0 &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.shiftKey &&
+    !e.altKey &&
+    !link.hasAttribute('download') &&
+    (!link.target || link.target === '_self')
+  ) {
+    const url = new URL(link.href);
+    if (url.origin === location.origin && isAppPath(url.pathname)) {
+      e.preventDefault();
+      navigate(url.pathname + url.search + url.hash);
+      return;
+    }
+  }
   const select = e.target.closest('[data-select]');
   if (select) {
     const player = state.players.find((p) => p.id === select.dataset.select);
@@ -752,7 +969,7 @@ document.addEventListener('click', async (e) => {
             ? { version: s.version, revision: s.revision }
             : { playerId: player, version: p.result_version },
         );
-        if (action === 'delete') location.hash = 'home';
+        if (action === 'delete') history.replaceState({}, '', '/sessions');
       });
     }
     if (action === 'settle' || action === 'reopen') {
@@ -873,12 +1090,22 @@ function updateResultPreview(e) {
     display.classList.remove('positive', 'negative');
   }
 }
-window.addEventListener('hashchange', () => {
+window.addEventListener('popstate', () => {
   render();
-  window.scrollTo(0, 0);
+  scrollToPage();
+});
+window.addEventListener('hashchange', () => {
+  if (location.pathname === '/') {
+    const destination = legacyDestination(location.hash);
+    if (destination) navigate(destination, true);
+  }
 });
 try {
+  if (location.pathname === '/') {
+    navigate(legacyDestination(location.hash) || '/sessions', true);
+  }
   await refresh();
+  scrollToPage();
   if (!state.playerId) profileModal();
 } catch (e) {
   $('#app').innerHTML = '<div class="empty">暫時無法載入資料，請重新整理再試。</div>';

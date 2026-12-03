@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playerNameKey } from '../public/player-name.js';
+import { isAppPath } from '../public/router.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -20,6 +21,17 @@ export function parsePoints(value) {
   const units = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
   if (units > 100000000000) fail(400, '點數超出範圍。');
   return v.startsWith('-') ? -units : units;
+}
+function profileFields(body) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const zelle = typeof body.zelle === 'string' ? body.zelle.trim() : '';
+  if (!name || name.length > 60) fail(400, '請填寫姓名（最多 60 字）。');
+  if (
+    zelle.length > 254 ||
+    (zelle && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelle) && !/^\+?[\d ()-]{7,25}$/.test(zelle))
+  )
+    fail(400, 'Zelle 請填寫電話號碼或電子郵件。');
+  return { name, zelle };
 }
 export function createApp({
   dbPath = process.env.DB_PATH || resolve(root, 'data/mahjong.sqlite'),
@@ -95,7 +107,7 @@ export function createApp({
         const path = resolve(
           root,
           'public',
-          url.pathname === '/' ? 'index.html' : '.' + url.pathname,
+          isAppPath(url.pathname) ? 'index.html' : '.' + url.pathname,
         );
         if (
           !path.startsWith(resolve(root, 'public') + '\\') &&
@@ -227,7 +239,9 @@ export function createApp({
         result = {
           playerId: device.player_id,
           admin: device.admin_until > now,
-          players: all('SELECT id,name,zelle,created_at FROM players ORDER BY created_at,id'),
+          players: all(
+            'SELECT id,name,zelle,created_at,version FROM players ORDER BY created_at,id',
+          ),
           sessions: all(
             'SELECT * FROM sessions WHERE deleted_at IS NULL ORDER BY date,created_at,id',
           ).map((s) => ({
@@ -239,18 +253,11 @@ export function createApp({
           })),
         };
       } else if (req.method === 'POST' && url.pathname === '/api/players') {
-        const name = typeof body.name === 'string' ? body.name.trim() : '';
-        const zelle = typeof body.zelle === 'string' ? body.zelle.trim() : '';
-        if (!name || name.length > 60) fail(400, '請填寫姓名（最多 60 字）。');
-        if (
-          zelle.length > 254 ||
-          (zelle && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelle) && !/^\+?[\d ()-]{7,25}$/.test(zelle))
-        )
-          fail(400, 'Zelle 請填寫電話號碼或電子郵件。');
+        const { name, zelle } = profileFields(body);
         transaction(() => {
           const id = randomUUID();
           const key = playerNameKey(name);
-          if (get('SELECT 1 FROM players WHERE name_key=?', key)) {
+          if (all('SELECT name FROM players').some((p) => playerNameKey(p.name) === key)) {
             fail(409, '此姓名已被使用，請選擇現有玩家或使用其他姓名。');
           }
           run('INSERT INTO players(id,name,zelle,name_key) VALUES (?,?,?,?)', id, name, zelle, key);
@@ -259,6 +266,31 @@ export function createApp({
       } else if (req.method === 'POST' && url.pathname === '/api/profile') {
         if (!get('SELECT 1 FROM players WHERE id=?', body.playerId)) fail(400, '請選擇現有玩家。');
         run('UPDATE devices SET player_id=? WHERE token_hash=?', body.playerId, hash(token));
+      } else if (req.method === 'POST' && url.pathname === '/api/profile/update') {
+        transaction(() => {
+          const id = player();
+          if (body.playerId !== id) fail(409, '目前玩家已切換，請重新開啟個人資料。');
+          const current = get('SELECT * FROM players WHERE id=?', id);
+          version(current);
+          const { name, zelle } = profileFields(body);
+          const key = playerNameKey(name);
+          const renamed = key !== playerNameKey(current.name);
+          if (
+            renamed &&
+            all('SELECT name FROM players WHERE id<>?', id).some(
+              (p) => playerNameKey(p.name) === key,
+            )
+          ) {
+            fail(409, '此姓名已被使用，請使用其他姓名。');
+          }
+          run(
+            'UPDATE players SET name=?,zelle=?,name_key=?,version=version+1 WHERE id=?',
+            name,
+            zelle,
+            renamed ? key : current.name_key,
+            id,
+          );
+        });
       } else if (req.method === 'POST' && url.pathname === '/api/admin/login') {
         const key = hash(req.socket.remoteAddress || 'unknown');
         const attempt = get('SELECT * FROM login_attempts WHERE key=?', key);

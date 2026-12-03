@@ -183,7 +183,7 @@ export function renderSession(s, state, { amount, number }) {
           </p>
         `;
   return /* HTML */ `
-    <a href="#home" class="back-button">← 返回牌局紀錄</a>
+    <a href="/sessions" class="back-button">← 返回牌局紀錄</a>
     <div class="intro">
       <div>
         <p class="eyebrow">${esc(s.date)} · ${active ? '進行中' : '已結算'}</p>
@@ -221,7 +221,7 @@ export function renderSession(s, state, { amount, number }) {
             <article class="card participant">
               <div class="card-top">
                 <h3>
-                  <a href="#player/${p.id}">${esc(p.name)}</a>
+                  <a href="/players/${p.id}">${esc(p.name)}</a>
                   ${p.id === state.playerId ? ' <small>你</small>' : ''}
                 </h3>
                 ${p.points === null

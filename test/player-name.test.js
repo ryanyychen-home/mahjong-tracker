@@ -1,11 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
-import { playerNameKey } from '../public/player-name.js';
+import { playerNameKey, comparePlayerNames } from '../public/player-name.js';
 
 test('name comparison normalizes case, whitespace, and full-width characters', () => {
   assert.equal(playerNameKey('  ＡＬＩＣＥ  Chen '), 'alice chen');
   assert.equal(playerNameKey('小明'), playerNameKey(' 小明 '));
+});
+
+test('profile choices sort alphabetically regardless of case, spacing, or full-width letters', () => {
+  const players = ['UU', 'Pei', 'Grace Y', 'Grace', 'brian', ' Ａｌｘ '].map((name, index) => ({
+    name,
+    id: String(index),
+  }));
+  assert.deepEqual(
+    players.sort(comparePlayerNames).map((p) => p.name),
+    [' Ａｌｘ ', 'brian', 'Grace', 'Grace Y', 'Pei', 'UU'],
+  );
 });
 
 test('duplicate names are rejected without changing identity, including simultaneous requests', async (t) => {

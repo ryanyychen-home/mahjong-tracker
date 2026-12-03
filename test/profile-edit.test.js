@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../src/server.js';
+
+test('profile edits validate names and Zelle, retain identity/history/admin, and reject stale or wrong-profile writes', async (t) => {
+  const password = 'profile-edit-test-password';
+  const { server, db } = createApp({ dbPath: ':memory:', password, secure: false });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.close();
+    db.close();
+  });
+  const origin = `http://127.0.0.1:${server.address().port}/api/`;
+  const client = () => {
+    let cookie = '';
+    return async (path, body, status = 200) => {
+      const response = await fetch(origin + path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (response.headers.has('set-cookie'))
+        cookie = response.headers.get('set-cookie').split(';')[0];
+      const value = await response.json();
+      if (Array.isArray(status)) {
+        assert.ok(status.includes(response.status), JSON.stringify(value));
+        return { status: response.status, value };
+      }
+      assert.equal(response.status, status, JSON.stringify(value));
+      return value;
+    };
+  };
+  const alice = client(),
+    bob = client(),
+    another = client();
+  await alice('players', { name: 'Alice', zelle: 'alice@example.com' });
+  const aliceId = (await alice('state')).playerId;
+  await bob('players', { name: 'Bob' });
+  const bobId = (await bob('state')).playerId;
+  await another('profile/update', { playerId: aliceId, name: 'Alice', zelle: '', version: 1 }, 400);
+  await alice('admin/login', { password });
+  await alice('sessions', { date: '2026-12-02', title: 'Profile history', totalRounds: 1 });
+  const session = (await alice('state')).sessions[0];
+  const path = `sessions/${session.id}`;
+  await alice(path + '/join', {});
+  await alice(path + '/result', { points: '0', rounds: 1, version: 0 });
+  await alice(path + '/settings', { totalRounds: 1, finalized: true, version: 0 });
+  await alice(path + '/settle', { version: 1, acknowledgeWarning: true });
+  const edit = { playerId: aliceId, name: 'Alice Chen', zelle: '555-123-4567', version: 1 };
+  await bob('profile/update', edit, 409);
+  await alice('profile/update', { ...edit, name: ' ＢＯＢ ' }, 409);
+  await alice('profile/update', { ...edit, name: '' }, 400);
+  await alice('profile/update', { ...edit, zelle: 'invalid' }, 400);
+  await alice('profile/update', edit);
+  let state = await alice('state');
+  assert.equal(state.playerId, aliceId);
+  assert.equal(state.admin, true);
+  assert.equal(state.players.find((p) => p.id === aliceId).name, 'Alice Chen');
+  assert.equal(state.players.find((p) => p.id === aliceId).version, 2);
+  assert.equal(state.sessions[0].participants[0].id, aliceId);
+  assert.equal(state.sessions[0].participants[0].name, 'Alice Chen');
+  assert.equal(state.sessions[0].participants[0].zelle, '555-123-4567');
+  await another('profile', { playerId: aliceId });
+  await another('profile/update', edit, 409);
+  // Both browsers have version 2; exactly one may update it.
+  const responses = await Promise.all([
+    alice('profile/update', { ...edit, zelle: 'new@example.com', version: 2 }, [200, 409]),
+    another('profile/update', { ...edit, zelle: 'second@example.com', version: 2 }, [200, 409]),
+  ]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+  await alice('profile', { playerId: bobId });
+  await alice('profile/update', { ...edit, version: 3 }, 409);
+  assert.equal((await alice('state')).admin, true);
+  await another('profile/update', { ...edit, zelle: '', version: 3 });
+  state = await another('state');
+  assert.equal(state.players.find((p) => p.id === aliceId).zelle, '');
+  assert.equal(state.players.length, 2);
+});
