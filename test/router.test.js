@@ -69,4 +69,22 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   const module = await fetch(origin + '/router.js');
   assert.equal(module.status, 200);
   assert.match(module.headers.get('content-type'), /javascript/);
+  // Link-preview crawlers must see metadata and the raster image without JavaScript or login.
+  const crawler = await fetch(origin + '/', {
+    headers: { 'User-Agent': 'facebookexternalhit/1.1' },
+  });
+  assert.equal(crawler.status, 200);
+  const html = await crawler.text();
+  assert.match(html, /property="og:title" content="Pei了U來 麻將館"/);
+  assert.match(html, /property="og:description"/);
+  assert.match(html, /property="og:url" content="https:\/\/mahjong.uuchen.dev\/"/);
+  const imageUrl = html.match(/property="og:image" content="([^"]+)"/)[1];
+  assert.equal(new URL(imageUrl).origin, 'https://mahjong.uuchen.dev');
+  const image = await fetch(origin + new URL(imageUrl).pathname);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  const png = Buffer.from(await image.arrayBuffer());
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
 });

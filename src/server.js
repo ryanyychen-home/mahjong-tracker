@@ -124,6 +124,7 @@ export function createApp({
             '.css': 'text/css',
             '.js': 'text/javascript',
             '.svg': 'image/svg+xml',
+            '.png': 'image/png',
             '.ttf': 'font/ttf',
             '.txt': 'text/plain; charset=utf-8',
           }[extname(path)] || 'application/octet-stream',
