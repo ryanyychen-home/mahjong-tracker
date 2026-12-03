@@ -24,6 +24,7 @@ configMapGenerator:
         public/router.js,
         public/payments-ui.js,
         public/dialog.js,
+        public/note-preview.js,
         public/style.css,
         public/mahjong-tiles-light.svg,
         public/mahjong-tiles-dark.svg,

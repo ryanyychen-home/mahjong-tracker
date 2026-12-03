@@ -469,6 +469,54 @@
   .session-foot {
     @apply flex items-center justify-between gap-3 border-t border-line pt-4 text-xs;
   }
+  .session-results-preview {
+    @apply mb-3 border-t border-line pt-2;
+  }
+  .session-results-preview > p {
+    @apply mt-0 mb-2;
+  }
+  .session-results-preview dl {
+    @apply m-0 grid grid-cols-2 gap-x-4 gap-y-2;
+  }
+  .session-results-preview dl > div {
+    @apply grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1;
+  }
+  .session-results-preview dt {
+    @apply flex min-w-0 items-baseline gap-1 text-sm;
+  }
+  .session-results-preview dt a {
+    @apply min-w-0 truncate hover:underline;
+  }
+  .session-results-preview dt small {
+    @apply shrink-0 text-[10px];
+  }
+  .session-results-preview dd {
+    @apply m-0 shrink-0 text-sm tabular-nums;
+  }
+  .session-results-preview .session-preview-note {
+    @apply col-span-2 min-w-0 text-xs leading-5 text-muted;
+  }
+  [data-note-preview] {
+    @apply flex min-w-0 items-start gap-1;
+  }
+  .note-preview-text {
+    @apply min-w-0 flex-1 truncate;
+  }
+  [data-note-preview][data-expanded='true'] .note-preview-text {
+    @apply overflow-visible whitespace-pre-wrap wrap-anywhere;
+  }
+  .note-preview-toggle {
+    @apply grid size-6 min-h-6 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 text-lavender-ink hover:bg-lavender;
+  }
+  .note-preview-toggle[hidden] {
+    display: none;
+  }
+  .note-preview-toggle svg {
+    @apply size-4 transition-transform duration-150 motion-reduce:transition-none;
+  }
+  [data-note-preview][data-expanded='true'] .note-preview-toggle svg {
+    @apply rotate-180;
+  }
   .avatars {
     @apply flex flex-wrap gap-1.5;
   }

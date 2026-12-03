@@ -28,11 +28,19 @@ export function trendTimeline(sessions) {
   return {
     x: (index) =>
       span
-        ? 55 + (((index ? times[index - 1] : start) - start) * 680) / span
-        : 55 + (index * 680) / Math.max(1, sessions.length),
+        ? 55 + ((times[index] - start) * 680) / span
+        : 55 + (index * 680) / Math.max(1, sessions.length - 1),
     guides,
     span,
   };
+}
+
+export function trendValues(sessions, playerId) {
+  let total = 0;
+  return sessions.map((session) => {
+    total += session.participants.find((player) => player.id === playerId)?.points ?? 0;
+    return total;
+  });
 }
 
 export function trendPointDetails(sessions, playerId, sessionId) {

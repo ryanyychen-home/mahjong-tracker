@@ -6,11 +6,13 @@ import {
   comparePlayers,
   trendTimeline,
   trendPointDetails,
+  trendValues,
 } from './stats.js';
 import { playerNameKey, comparePlayerNames } from './player-name.js';
 import { resolveRoute, isAppPath, legacyDestination } from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
 import { enableLightDismiss } from './dialog.js';
+import { enableNotePreviews } from './note-preview.js';
 let paymentView = null,
   paymentLoading = false,
   paymentError = '',
@@ -19,6 +21,7 @@ let state,
   chartPlayers = new Set(),
   chartPlayerId,
   chartSelection = null;
+const recordOrder = new Map();
 const $ = (s) => document.querySelector(s),
   esc = (v) =>
     String(v ?? '').replace(
@@ -33,6 +36,13 @@ const amount = (v, showLabel = true) => /* HTML */ `
 `;
 const settled = () => settledSessions(state);
 const totals = (p) => playerTotals(state, p);
+function sortedRecords(records, key) {
+  return recordOrder.get(key) === 'oldest' ? records : records.slice().reverse();
+}
+function recordSortButton(key) {
+  const oldest = recordOrder.get(key) === 'oldest';
+  return `<button type="button" data-record-sort="${esc(key)}" title="切換為${oldest ? '由新到舊' : '由舊到新'}" aria-label="牌局紀錄排序，目前${oldest ? '由舊到新' : '由新到舊'}，點選切換">${oldest ? '由舊到新 ↑' : '由新到舊 ↓'}</button>`;
+}
 function toast(message) {
   $('#toast').textContent = message;
   $('#toast').style.display = 'block';
@@ -324,6 +334,29 @@ function sessionCard(s) {
           <strong>${number(sum / 100)}</strong>
         </span>
       </div>
+      ${s.status === 'settled'
+        ? `<div class="session-results-preview" aria-label="本局淨輸贏">
+        <p class="subtle">淨輸贏（點）</p>
+        <dl>${s.participants
+          .slice()
+          .sort(comparePlayerNames)
+          .map(
+            (p) => `<div>
+          <dt><a href="/players/${esc(p.id)}" title="${esc(p.name)}">${esc(p.name)}</a>${p.id === state.playerId ? ' <small>你</small>' : ''}</dt>
+          <dd>${p.points === null ? '尚未填寫' : amount(p.points, false)}</dd>
+          ${
+            p.points !== null && p.note
+              ? `<dd class="session-preview-note"><div data-note-preview>
+            <span class="note-preview-text" id="preview-note-${esc(s.id)}-${esc(p.id)}">${esc(p.note)}</span>
+            <button type="button" class="note-preview-toggle" data-note-toggle hidden aria-expanded="false" aria-controls="preview-note-${esc(s.id)}-${esc(p.id)}" aria-label="展開心得"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m4 6 4 4 4-4"/></svg></button>
+          </div></dd>`
+              : ''
+          }
+        </div>`,
+          )
+          .join('')}</dl>
+      </div>`
+        : ''}
       <div class="session-foot">
         <div class="avatars">
           ${s.participants
@@ -521,9 +554,10 @@ function playerPage(id) {
   const p = state.players.find((p) => p.id === id);
   if (!p) return '<p>找不到玩家。</p>';
   const t = totals(p),
-    history = settled()
-      .filter((s) => s.participants.some((r) => r.id === id))
-      .reverse();
+    history = sortedRecords(
+      settled().filter((s) => s.participants.some((r) => r.id === id)),
+      `player:${id}`,
+    );
   return /* HTML */ `
     <a href="/rankings" class="subtle">← 返回排行榜</a>
     <h1>${esc(p.name)}</h1>
@@ -547,7 +581,10 @@ function playerPage(id) {
         </strong>
       </div>
     </div>
-    <h2>牌局歷史</h2>
+    <div class="section-head">
+      <h2>牌局歷史</h2>
+      ${recordSortButton(`player:${id}`)}
+    </div>
     ${history.length
       ? history
           .map((s) => {
@@ -613,24 +650,18 @@ function trend() {
   const sessions = settled();
   const timeline = trendTimeline(sessions);
   const selected = players.filter((p) => chartPlayers.has(p.id));
+  const records = sortedRecords(
+    sessions.filter((s) =>
+      s.participants.some((p) => selected.some((player) => player.id === p.id)),
+    ),
+    'trend',
+  );
   const detail =
     chartSelection && chartPlayers.has(chartSelection.playerId)
       ? trendPointDetails(sessions, chartSelection.playerId, chartSelection.sessionId)
       : null;
   if (!detail) chartSelection = null;
-  let series = selected.map((p) => {
-    let sum = 0;
-    return {
-      p,
-      values: [
-        0,
-        ...sessions.map((s) => {
-          sum += s.participants.find((r) => r.id === p.id)?.points || 0;
-          return sum;
-        }),
-      ],
-    };
-  });
+  const series = selected.map((p) => ({ p, values: trendValues(sessions, p.id) }));
   const values = series.flatMap((s) => s.values),
     min = Math.min(0, ...values),
     max = Math.max(100, ...values),
@@ -733,9 +764,7 @@ function trend() {
                       />
                       ${values
                         .map((v, n) => {
-                          if (!n)
-                            return `<circle cx="${x(n)}" cy="${y(v)}" r="3" fill="${colors[i % colors.length]}"><title>${sessions[0]?.date || ''} · 初始累計 0</title></circle>`;
-                          const session = sessions[n - 1];
+                          const session = sessions[n];
                           const result = session.participants.find((r) => r.id === p.id);
                           if (!result) return '';
                           const label = `${p.name} · ${session.date} · 本局 ${points(result.points, false)} 點`;
@@ -753,8 +782,8 @@ function trend() {
                   })
                   .join('')}
                 ${detail
-                  ? `<line class="chart-selection-line" x1="${x(sessions.findIndex((s) => s.id === detail.session.id) + 1)}" x2="${x(sessions.findIndex((s) => s.id === detail.session.id) + 1)}" y1="40" y2="220" />
-                  <text class="chart-selection-date" x="${x(sessions.findIndex((s) => s.id === detail.session.id) + 1)}" y="24" text-anchor="middle">${detail.session.date}</text>`
+                  ? `<line class="chart-selection-line" x1="${x(sessions.findIndex((s) => s.id === detail.session.id))}" x2="${x(sessions.findIndex((s) => s.id === detail.session.id))}" y1="40" y2="220" />
+                  <text class="chart-selection-date" x="${x(sessions.findIndex((s) => s.id === detail.session.id))}" y="24" text-anchor="middle">${detail.session.date}</text>`
                   : ''}
                 <text class="chart-boundary-date" x="55" y="282">${sessions[0]?.date || ''}</text>
                 ${timeline.guides
@@ -781,11 +810,21 @@ function trend() {
                   .join('')}</dl>
               </section>`
                 : ''}
+              <div class="section-head">
+                <h3>本局淨輸贏（點）</h3>
+                ${recordSortButton('trend')}
+              </div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>牌局</th>
+                      <th
+                        aria-sort="${recordOrder.get('trend') === 'oldest'
+                          ? 'ascending'
+                          : 'descending'}"
+                      >
+                        牌局
+                      </th>
                       ${selected
                         .map(
                           (p) => /* HTML */ `
@@ -796,9 +835,9 @@ function trend() {
                     </tr>
                   </thead>
                   <tbody>
-                    ${sessions
+                    ${records
                       .map(
-                        (s, i) => /* HTML */ `
+                        (s) => /* HTML */ `
                           <tr>
                             <td>
                               <a href="/sessions/${s.id}">
@@ -807,12 +846,11 @@ function trend() {
                                 ${esc(s.title || '日常牌局')}
                               </a>
                             </td>
-                            ${series
-                              .map(
-                                (v) => /* HTML */ `
-                                  <td>${amount(v.values[i + 1], false)}</td>
-                                `,
-                              )
+                            ${selected
+                              .map((p) => {
+                                const result = s.participants.find((r) => r.id === p.id);
+                                return `<td>${result ? amount(result.points, false) : '—'}</td>`;
+                              })
                               .join('')}
                           </tr>
                         `,
@@ -857,6 +895,7 @@ function render() {
               ? playerPage(route.id)
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局紀錄</a>';
   $('#app').innerHTML = nav(route.section) + content;
+  enableNotePreviews($('#app'));
   const selectAll = $('[data-chart-all]');
   if (selectAll) {
     const choices = [...document.querySelectorAll('[data-chart]')];
@@ -946,6 +985,16 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const sortButton = e.target.closest('[data-record-sort]');
+  if (sortButton) {
+    const key = sortButton.dataset.recordSort;
+    recordOrder.set(key, recordOrder.get(key) === 'oldest' ? 'newest' : 'oldest');
+    render();
+    [...document.querySelectorAll('[data-record-sort]')]
+      .find((button) => button.dataset.recordSort === key)
+      ?.focus({ preventScroll: true });
+    return;
+  }
   const chartPoint = e.target.closest('[data-chart-point]');
   if (chartPoint) {
     showChartPoint(chartPoint);

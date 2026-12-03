@@ -6,15 +6,15 @@ import {
   settledSessions,
   trendTimeline,
   trendPointDetails,
+  trendValues,
 } from '../public/stats.js';
 
 test('chart positions follow actual dates and guides mark month starts with January year labels', () => {
   const sessions = ['2026-09-01', '2026-09-02', '2026-09-11'].map((date) => ({ date }));
   const timeline = trendTimeline(sessions);
   assert.equal(timeline.x(0), 55);
-  assert.equal(timeline.x(1), 55);
-  assert.equal(timeline.x(2), 123);
-  assert.equal(timeline.x(3), 735);
+  assert.equal(timeline.x(1), 123);
+  assert.equal(timeline.x(2), 735);
   assert.deepEqual(
     timeline.guides.map((g) => g.label),
     ['9月'],
@@ -31,7 +31,14 @@ test('chart positions follow actual dates and guides mark month starts with Janu
   );
   assert.deepEqual(trendTimeline([]).guides, []);
   assert.ok(Number.isFinite(trendTimeline([]).x(0)));
-  assert.ok(Number.isFinite(trendTimeline([{ date: '2026-09-01' }]).x(1)));
+  assert.ok(Number.isFinite(trendTimeline([{ date: '2026-09-01' }]).x(0)));
+});
+
+test('chart starts with the first session result rather than an artificial zero', () => {
+  const sessions = [400, -100, 0].map((points) => ({ participants: [{ id: 'a', points }] }));
+  assert.deepEqual(trendValues(sessions, 'a'), [400, 300, 300]);
+  assert.equal(trendValues(sessions, 'a').length, sessions.length);
+  assert.deepEqual(trendValues([{ participants: [{ id: 'a', points: 0 }] }], 'a'), [0]);
 });
 
 test('chart point details distinguish daily changes, individual sessions, and cumulative points', () => {
