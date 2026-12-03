@@ -697,6 +697,12 @@
     --tw-tracking: 2px;
     letter-spacing: 2px;
   }
+  .brand-logo {
+    width: calc(var(--spacing) * 16);
+    height: calc(var(--spacing) * 16);
+    flex-shrink: 0;
+    object-fit: contain;
+  }
   .tile {
     border-radius: var(--radius-lg);
     border-style: var(--tw-border-style);
@@ -2244,14 +2250,9 @@
       --tw-tracking: 1px;
       letter-spacing: 1px;
     }
-    .brand .tile {
-      flex-shrink: 0;
-      border-bottom-style: var(--tw-border-style);
-      border-bottom-width: 2px;
-      padding-inline: calc(var(--spacing) * 1.5);
-      padding-block: calc(var(--spacing) * 0.5);
-      font-size: var(--text-lg);
-      line-height: var(--tw-leading, var(--text-lg--line-height));
+    .brand-logo {
+      width: calc(var(--spacing) * 11);
+      height: calc(var(--spacing) * 11);
     }
     .header-actions {
       display: contents;
@@ -2351,6 +2352,24 @@
     }
     .payment-grid {
       gap: calc(var(--spacing) * 2);
+    }
+  }
+  @media (max-width: 380px) {
+    header {
+      gap: calc(var(--spacing) * 1.5);
+    }
+    .brand {
+      gap: calc(var(--spacing) * 1.5);
+      font-size: var(--text-base);
+      line-height: var(--tw-leading, var(--text-base--line-height));
+    }
+    .brand-logo {
+      width: calc(var(--spacing) * 10);
+      height: calc(var(--spacing) * 10);
+    }
+    #identity {
+      max-width: calc(var(--spacing) * 15);
+      padding-inline: calc(var(--spacing) * 1.5);
     }
   }
 }

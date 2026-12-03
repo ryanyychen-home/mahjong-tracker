@@ -272,6 +272,9 @@
   .brand small {
     @apply mt-1 block text-sm font-normal tracking-[2px];
   }
+  .brand-logo {
+    @apply size-16 shrink-0 object-contain;
+  }
   .tile {
     @apply rounded-lg border border-line border-b-4 bg-mint px-2.5 py-1 text-[27px] text-win;
   }
@@ -963,8 +966,8 @@
     .brand small {
       @apply mt-0.5 block text-xs tracking-[1px];
     }
-    .brand .tile {
-      @apply shrink-0 border-b-2 px-1.5 py-0.5 text-lg;
+    .brand-logo {
+      @apply size-11;
     }
     .header-actions {
       display: contents;
@@ -1036,6 +1039,20 @@
     }
     .payment-grid {
       @apply gap-2;
+    }
+  }
+  @media (max-width: 380px) {
+    header {
+      @apply gap-1.5;
+    }
+    .brand {
+      @apply gap-1.5 text-base;
+    }
+    .brand-logo {
+      @apply size-10;
+    }
+    #identity {
+      @apply max-w-15 px-1.5;
     }
   }
 }

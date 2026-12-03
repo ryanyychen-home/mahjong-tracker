@@ -13,7 +13,10 @@ configMapGenerator:
     files:
       [
         public/index.html,
-        public/favicon.svg,
+        public/logo.png,
+        public/favicon-16.png,
+        public/favicon-32.png,
+        public/favicon-64.png,
         public/apple-touch-icon.png,
         public/share-preview-v1.png,
         public/app.js,
