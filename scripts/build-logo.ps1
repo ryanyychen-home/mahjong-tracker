@@ -27,12 +27,23 @@ try {
         'favicon-32.png' = 32
         'favicon-64.png' = 64
         'apple-touch-icon.png' = 180
+        'apple-touch-icon-v2.png' = 180
     }
     foreach ($name in $exports.Keys) {
         $size = $exports[$name]
-        $image = [System.Drawing.Bitmap]::new($size, $size)
+        $isAppleIcon = $name.StartsWith('apple-touch-icon')
+        $format = if ($isAppleIcon) {
+            [System.Drawing.Imaging.PixelFormat]::Format24bppRgb
+        } else {
+            [System.Drawing.Imaging.PixelFormat]::Format32bppArgb
+        }
+        $image = [System.Drawing.Bitmap]::new($size, $size, $format)
         $graphics = [System.Drawing.Graphics]::FromImage($image)
         try {
+            # Apple applies the Home Screen mask; supply a fully opaque square.
+            if ($isAppleIcon) {
+                $graphics.Clear([System.Drawing.ColorTranslator]::FromHtml('#FFF7EC'))
+            }
             $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
             $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
             $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality

@@ -129,7 +129,12 @@ export function createApp({
             '.txt': 'text/plain; charset=utf-8',
           }[extname(path)] || 'application/octet-stream',
         );
-        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader(
+          'Cache-Control',
+          /^\/apple-touch-icon(?:-v\d+)?\.png$/.test(url.pathname)
+            ? 'public, max-age=86400'
+            : 'no-store',
+        );
         let content = readFileSync(path);
         if (['.html', '.js', '.css'].includes(extname(path))) {
           content = content.toString('utf8');
