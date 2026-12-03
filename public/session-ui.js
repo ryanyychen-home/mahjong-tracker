@@ -132,11 +132,12 @@ export function sessionStatus(s) {
 
 export function sessionHeading(s, { detail = false, admin = false, canJoin = false } = {}) {
   const title = esc(s.title || '日常牌局');
-  const rename =
+  const pencil = (action, label) =>
     detail && admin
-      ? `<button type="button" class="session-rename" data-action="rename" data-id="${esc(s.id)}" aria-label="更改牌局名稱" title="更改牌局名稱"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg></button>`
+      ? `<button type="button" class="session-rename" data-action="${action}" data-id="${esc(s.id)}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg></button>`
       : '';
-  return `<div class="card-top"><p class="eyebrow">${esc(s.date)}</p>${sessionStatus(s)}</div>
+  const rename = pencil('rename', '更改牌局名稱');
+  return `<div class="card-top"><p class="eyebrow session-date">${esc(s.date)}${pencil('date', '更改牌局日期')}</p>${sessionStatus(s)}</div>
     <div class="session-title-row">${detail ? `<h1><span class="session-name" title="${title}">${title}</span>${rename}</h1>` : `<h3><a href="/sessions/${esc(s.id)}">${title}</a></h3>`}
       ${canJoin ? `<button class="primary" data-action="join" data-id="${esc(s.id)}">加入牌局</button>` : ''}
     </div>`;

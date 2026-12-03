@@ -117,7 +117,6 @@
     background-repeat: repeat;
     background-position: center top;
     background-attachment: fixed;
-    overscroll-behavior-y: contain;
   }
 
   @media (max-width: 640px) {
@@ -416,6 +415,9 @@
   .session-name {
     @apply min-w-0 truncate;
   }
+  .session-date {
+    @apply flex items-center gap-1;
+  }
   .session-rename {
     @apply inline-flex size-6 min-h-6 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-lavender-ink hover:bg-lavender;
   }
@@ -518,15 +520,6 @@
   }
   #toast {
     @apply fixed bottom-6 left-1/2 z-50 hidden w-max max-w-[92%] -translate-x-1/2 rounded-2xl border border-line bg-ink px-5 py-3 text-sm text-paper shadow-xl;
-  }
-  .swipe-refresh {
-    @apply pointer-events-none fixed left-1/2 z-40 -translate-x-1/2 rounded-full border border-lavender-ink bg-paper px-4 py-2 text-sm text-lavender-ink shadow-lg;
-  }
-  .swipe-refresh[data-edge='top'] {
-    top: max(1rem, env(safe-area-inset-top));
-  }
-  .swipe-refresh[data-edge='bottom'] {
-    bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .chart {
     @apply h-auto w-full overflow-visible;

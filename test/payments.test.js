@@ -28,6 +28,21 @@ test('payment UI only offers sender/admin actions and hides counters and page he
   const html = renderPayments(data, { playerId: 'a', admin: false });
   assert.doesNotMatch(html, /SETTLE UP|refresh-payments|筆待處理|最少付款筆數/);
   assert.ok(html.indexOf('與我有關') < html.indexOf('其他待付款項'));
+  assert.doesNotMatch(html, /data-action="record-payment"/);
+  assert.match(
+    renderPayments(data, { playerId: null, admin: true }),
+    /data-action="record-payment"/,
+  );
+  data.records.push({
+    id: 'cancelled',
+    payer_id: 'a',
+    payee_id: 'b',
+    amount_micros: '987650000',
+    voided_at: '2026-12-02 12:00:00',
+  });
+  const cancelled = renderPayments(data, { playerId: 'a', admin: true });
+  assert.doesNotMatch(cancelled, /987.65|已撤銷|data-payment="cancelled"/);
+  assert.match(cancelled, /還沒有已標記的付款紀錄/);
 });
 
 function verifyPlan(values) {
@@ -198,6 +213,41 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
     JSON.stringify(db.prepare('SELECT * FROM results ORDER BY player_id').all()),
     scores,
   );
+  // Actual prior payments can differ from the algorithm's suggested pair/amount.
+  const manualBefore = await admin('payments');
+  const manual = {
+    payerId: ids[0],
+    payeeId: ids[3],
+    amountMicros: '1250000',
+    revision: manualBefore.revision,
+    requestId: randomUUID(),
+  };
+  await anonymous('payments/record', manual, 403);
+  await clients.get(ids[0])('payments/record', manual, 403);
+  for (const amountMicros of ['0', '-1', '1', '1.25', null])
+    await admin('payments/record', { ...manual, amountMicros }, 400);
+  await admin('payments/record', { ...manual, payeeId: manual.payerId }, 400);
+  await admin('payments/record', { ...manual, payeeId: 'missing' }, 400);
+  await Promise.all([admin('payments/record', manual), admin('payments/record', manual)]);
+  await admin('payments/record', { ...manual, requestId: randomUUID() }, 409);
+  const manualAfter = await admin('payments');
+  for (const [id, adjustment] of [
+    [ids[0], 1250000n],
+    [ids[3], -1250000n],
+  ]) {
+    assert.equal(
+      BigInt(manualAfter.balances.find((p) => p.id === id).remainingMicros),
+      BigInt(manualBefore.balances.find((p) => p.id === id).remainingMicros) + adjustment,
+    );
+  }
+  const recorded = manualAfter.records.find((p) => p.request_id === manual.requestId);
+  assert.ok(recorded);
+  await admin('payments/void', { paymentId: recorded.id, revision: manualAfter.revision });
+  assert.deepEqual((await admin('payments')).balances, manualBefore.balances);
+  assert.equal(
+    JSON.stringify(db.prepare('SELECT * FROM results ORDER BY player_id').all()),
+    scores,
+  );
   // Cosmetic renaming does not reopen settled scores or alter their rankings.
   await clients.get(ids[0])('sessions/paid-test/rename', { title: '越權更名', version: 0 }, 403);
   await admin('sessions/paid-test/rename', { title: 'x'.repeat(101), version: 0 }, 400);
@@ -206,10 +256,22 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   let renamed = (await admin('state')).sessions[0];
   assert.equal(renamed.title, '新牌局名稱');
   assert.equal(renamed.status, 'settled');
-  await admin('sessions/paid-test/reopen', { version: 1 });
-  await clients.get(ids[0])('sessions/paid-test/settings', { title: '越權更名', version: 2 }, 403);
-  await admin('sessions/paid-test/settings', { title: '新牌局名稱', version: 2 });
-  await admin('sessions/paid-test/settings', { title: '舊版本更名', version: 2 }, 409);
+  await clients.get(ids[0])('sessions/paid-test/date', { date: '2026-12-01', version: 1 }, 403);
+  for (const date of ['2026-02-30', 'invalid', '', null])
+    await admin('sessions/paid-test/date', { date, version: 1 }, 400);
+  await admin('sessions/paid-test/date', { date: '2026-12-01', version: 1 });
+  await admin('sessions/paid-test/date', { date: '2026-12-02', version: 1 }, 409);
+  const dated = (await admin('state')).sessions[0];
+  assert.equal(dated.date, '2026-12-01');
+  assert.equal(dated.status, 'settled');
+  assert.equal(
+    JSON.stringify(db.prepare('SELECT * FROM results ORDER BY player_id').all()),
+    scores,
+  );
+  await admin('sessions/paid-test/reopen', { version: 2 });
+  await clients.get(ids[0])('sessions/paid-test/settings', { title: '越權更名', version: 3 }, 403);
+  await admin('sessions/paid-test/settings', { title: '新牌局名稱', version: 3 });
+  await admin('sessions/paid-test/settings', { title: '舊版本更名', version: 3 }, 409);
   assert.equal((await admin('state')).sessions[0].title, '新牌局名稱');
   view = await anonymous('payments');
   assert.notEqual(view.transfers.length, 0);

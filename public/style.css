@@ -308,7 +308,6 @@
     background-repeat: repeat;
     background-position: center top;
     background-attachment: fixed;
-    overscroll-behavior-y: contain;
   }
   @media (max-width: 640px) {
     body {
@@ -1104,6 +1103,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .session-date {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
+  }
   .session-rename {
     display: inline-flex;
     width: calc(var(--spacing) * 6);
@@ -1382,32 +1386,6 @@
     color: var(--paper);
     --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-  .swipe-refresh {
-    pointer-events: none;
-    position: fixed;
-    left: calc(1 / 2 * 100%);
-    z-index: 40;
-    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
-    translate: var(--tw-translate-x) var(--tw-translate-y);
-    border-radius: calc(infinity * 1px);
-    border-style: var(--tw-border-style);
-    border-width: 1px;
-    border-color: var(--lavender-ink);
-    background-color: var(--paper);
-    padding-inline: calc(var(--spacing) * 4);
-    padding-block: calc(var(--spacing) * 2);
-    font-size: var(--text-sm);
-    line-height: var(--tw-leading, var(--text-sm--line-height));
-    color: var(--lavender-ink);
-    --tw-shadow: 0 10px 15px -3px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-  .swipe-refresh[data-edge='top'] {
-    top: max(1rem, env(safe-area-inset-top));
-  }
-  .swipe-refresh[data-edge='bottom'] {
-    bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .chart {
     height: auto;

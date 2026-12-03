@@ -72,12 +72,13 @@ export function paymentService(db) {
       transfers,
     };
   };
-  const mark = async (body, actor, isAdmin) => {
+  const mark = async (body, actor, isAdmin, manual = false) => {
+    if (manual && !isAdmin) reject(403, '需要管理員權限。');
     if (!actor && !isAdmin) reject(400, '請先選擇玩家。');
     if (typeof body.requestId !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(body.requestId))
       reject(400, '付款確認編號無效。');
     const data = snapshot();
-    const transfers = await planFor(data);
+    const transfers = manual ? [] : await planFor(data);
     db.exec('BEGIN IMMEDIATE');
     try {
       const existing = db.prepare('SELECT * FROM payments WHERE request_id=?').get(body.requestId);
@@ -96,12 +97,28 @@ export function paymentService(db) {
       }
       if (snapshot().revision !== data.revision || body.revision !== data.revision)
         reject(409, '付款方案已更新，請確認最新金額後再標記。');
-      const transfer = transfers.find(
-        (p) =>
-          p.payerId === body.payerId &&
-          p.payeeId === body.payeeId &&
-          p.amountMicros === body.amountMicros,
-      );
+      const transfer = manual
+        ? {
+            payerId: body.payerId,
+            payeeId: body.payeeId,
+            amountMicros: body.amountMicros,
+          }
+        : transfers.find(
+            (p) =>
+              p.payerId === body.payerId &&
+              p.payeeId === body.payeeId &&
+              p.amountMicros === body.amountMicros,
+          );
+      if (
+        manual &&
+        (!data.players.some((p) => p.id === body.payerId) ||
+          !data.players.some((p) => p.id === body.payeeId) ||
+          body.payerId === body.payeeId ||
+          typeof body.amountMicros !== 'string' ||
+          !/^[1-9]\d{0,23}$/.test(body.amountMicros) ||
+          BigInt(body.amountMicros) % 10000n !== 0n)
+      )
+        reject(400, '請選擇不同的付款人與收款人，並輸入大於零的美元金額（最多兩位小數）。');
       if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
       if (!isAdmin && actor !== transfer.payerId)
         reject(403, '只有付款人或管理員可以標記為已付款。');

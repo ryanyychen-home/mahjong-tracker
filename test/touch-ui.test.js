@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { enableLightDismiss } from '../public/dialog.js';
-import { enableSwipeRefresh } from '../public/swipe-refresh.js';
 
 const emit = (target, type, properties = {}) => {
   const event = new Event(type, { cancelable: true });
@@ -47,67 +46,4 @@ test('outside touch dismisses every reused popup; inside gestures and keyboard c
   dialog.open = true;
   emit(doc, 'click', { clientX: 0, clientY: 0, detail: 0 });
   assert.equal(dialog.open, true);
-});
-
-test('refresh gestures are touch-only, edge-only, and ignored in popups or editable controls', async (t) => {
-  const oldDocument = globalThis.document,
-    oldWindow = globalThis.window;
-  const doc = new EventTarget();
-  let modal = false;
-  const editable = { closest: () => true },
-    normal = { closest: () => null };
-  doc.querySelector = () => (modal ? {} : null);
-  doc.documentElement = { scrollHeight: 2000 };
-  doc.createElement = () => ({ dataset: {}, setAttribute() {}, hidden: true });
-  let indicator;
-  doc.body = {
-    append: (element) => {
-      indicator = element;
-    },
-  };
-  globalThis.document = doc;
-  globalThis.window = { scrollY: 0, innerHeight: 800 };
-  t.after(() => {
-    globalThis.document = oldDocument;
-    globalThis.window = oldWindow;
-  });
-  let refreshed = 0;
-  enableSwipeRefresh(async () => {
-    refreshed++;
-  });
-  const gesture = async (dy, target = normal) => {
-    const start = new Event('touchstart');
-    Object.defineProperty(start, 'target', { value: target });
-    start.touches = [{ clientX: 50, clientY: 200 }];
-    doc.dispatchEvent(start);
-    emit(doc, 'touchmove', { touches: [{ clientX: 50, clientY: 200 + dy }] });
-    emit(doc, 'touchend');
-    await new Promise(setImmediate);
-  };
-  await gesture(120);
-  assert.equal(refreshed, 1);
-  assert.equal(indicator.hidden, true);
-  window.scrollY = 1200;
-  await gesture(-120);
-  assert.equal(refreshed, 2);
-  window.scrollY = 500;
-  await gesture(-120);
-  assert.equal(refreshed, 2);
-  window.scrollY = 0;
-  await gesture(-120);
-  assert.equal(refreshed, 2);
-  await gesture(30);
-  assert.equal(refreshed, 2);
-  await gesture(120, editable);
-  assert.equal(refreshed, 2);
-  modal = true;
-  await gesture(120);
-  assert.equal(refreshed, 2);
-  modal = false;
-  emit(doc, 'pointerdown', { clientX: 50, clientY: 200, pointerType: 'mouse' });
-  emit(doc, 'pointerup', { clientX: 50, clientY: 400, pointerType: 'mouse' });
-  assert.equal(refreshed, 2);
-  doc.documentElement.scrollHeight = 800;
-  await gesture(-120);
-  assert.equal(refreshed, 3);
 });

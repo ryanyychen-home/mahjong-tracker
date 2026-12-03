@@ -31,10 +31,12 @@ export function renderPayments(data, state, { loading = false, error = '' } = {}
       ${canMark ? `<button class="primary" data-action="mark-payment" data-payer="${esc(p.payerId)}" data-payee="${esc(p.payeeId)}">${p.payerId === me ? '標記為已付款' : '管理員標記已付款'}</button>` : '<p class="subtle">等待付款人標記為已付款。</p>'}
     </article>`;
   };
-  const records = data.records.slice().sort((a, b) => {
-    const related = (p) => p.payer_id === me || p.payee_id === me;
-    return Number(related(b)) - Number(related(a));
-  });
+  const records = data.records
+    .filter((r) => !r.voided_at)
+    .sort((a, b) => {
+      const related = (p) => p.payer_id === me || p.payee_id === me;
+      return Number(related(b)) - Number(related(a));
+    });
   return (
     heading +
     `
@@ -46,16 +48,16 @@ export function renderPayments(data, state, { loading = false, error = '' } = {}
     <div class="section-head"><h2>${me ? '其他待付款項' : '全體付款方案'}</h2></div>
     <div class="payment-grid">${others.map(card).join('')}</div>
     ${!data.transfers.length ? '<div class="empty">目前所有款項皆已結清，或尚無已結算牌局。</div>' : !others.length ? '<p class="subtle">沒有其他待付款項。</p>' : ''}
-    <div class="section-head"><h2>付款紀錄</h2></div>
+    <div class="section-head"><h2>付款紀錄</h2>${state.admin ? '<button data-action="record-payment">記錄既有付款</button>' : ''}</div>
     <div class="payment-grid">${records
       .map(
         (
           r,
         ) => `<article class="payment-card ${r.payer_id === me || r.payee_id === me ? 'payment-mine' : ''}">
-      <div class="payment-card-top"><span class="badge ${r.voided_at ? 'settled' : ''}">${r.voided_at ? '已撤銷' : '已付款'}</span><strong>${paymentMoney(r.amount_micros)}</strong></div>
+      <div class="payment-card-top"><span class="badge">已付款</span><strong>${paymentMoney(r.amount_micros)}</strong></div>
       <p>${esc(players.get(r.payer_id)?.name)} → ${esc(players.get(r.payee_id)?.name)}</p>
       <p class="subtle">${esc(new Date(r.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW'))} · ${esc(players.get(r.created_by)?.name || '管理員')} 標記</p>
-      ${r.voided_at ? '<p class="subtle">此紀錄已撤銷，款項已重新計入付款方案。</p>' : state.admin ? `<button class="danger-text" data-action="void-payment" data-payment="${esc(r.id)}">撤銷付款標記</button>` : ''}
+      ${state.admin ? `<button class="danger-text" data-action="void-payment" data-payment="${esc(r.id)}">撤銷付款標記</button>` : ''}
     </article>`,
       )
       .join('')}</div>

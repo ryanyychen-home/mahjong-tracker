@@ -258,6 +258,8 @@ export function createApp({
         result = await payments.view();
       } else if (req.method === 'POST' && url.pathname === '/api/payments/mark') {
         result = await payments.mark(body, device.player_id, device.admin_until > now);
+      } else if (req.method === 'POST' && url.pathname === '/api/payments/record') {
+        result = await payments.mark(body, device.player_id, device.admin_until > now, true);
       } else if (req.method === 'POST' && url.pathname === '/api/payments/void') {
         result = payments.voidPayment(body, device.player_id, device.admin_until > now);
       } else if (req.method === 'POST' && url.pathname === '/api/players') {
@@ -355,12 +357,30 @@ export function createApp({
         );
       } else {
         const match = url.pathname.match(
-          /^\/api\/sessions\/([^/]+)\/(join|result|settings|settle|reopen|delete|delete-result|rename)$/,
+          /^\/api\/sessions\/([^/]+)\/(join|result|settings|settle|reopen|delete|delete-result|rename|date)$/,
         );
         if (req.method !== 'POST' || !match) fail(404, '找不到操作。');
         const [, id, action] = match;
         transaction(() => {
           const s = session(id);
+          if (action === 'date') {
+            admin();
+            version(s);
+            if (
+              typeof body.date !== 'string' ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(body.date) ||
+              !Number.isFinite(Date.parse(body.date)) ||
+              new Date(body.date).toISOString().slice(0, 10) !== body.date
+            )
+              fail(400, '請輸入有效日期。');
+
+            run(
+              'UPDATE sessions SET date=?,version=version+1,revision=revision+1 WHERE id=?',
+              body.date,
+              id,
+            );
+            return;
+          }
           if (action === 'rename') {
             admin();
             version(s);
