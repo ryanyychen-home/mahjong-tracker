@@ -1,8 +1,15 @@
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
-import { renderSession, scoringFields, pointsFromForm } from './session-ui.js';
+import { renderSession, sessionHeading, scoringFields, pointsFromForm } from './session-ui.js';
 import { settledSessions, playerTotals, comparePlayers } from './stats.js';
 import { playerNameKey, comparePlayerNames } from './player-name.js';
 import { resolveRoute, isAppPath, legacyDestination } from './router.js';
+import { renderPayments, paymentMoney } from './payments-ui.js';
+import { enableLightDismiss } from './dialog.js';
+import { enableSwipeRefresh } from './swipe-refresh.js';
+let paymentView = null,
+  paymentLoading = false,
+  paymentError = '',
+  paymentRequest = 0;
 let state,
   chartPlayers = new Set(),
   chartPlayerId;
@@ -38,13 +45,35 @@ async function api(path, body) {
         },
   );
   const data = await r.json();
-  if (!r.ok) throw new Error(data.error);
+  if (!r.ok) throw Object.assign(new Error(data.error), { status: r.status });
   return data;
 }
 async function refresh() {
   state = await api('state');
   state.players.sort(comparePlayerNames);
+  paymentView = null;
+  paymentError = '';
+  paymentRequest++;
+  paymentLoading = false;
   render();
+}
+async function loadPayments() {
+  const request = ++paymentRequest;
+  paymentLoading = true;
+  try {
+    const view = await api('payments');
+    if (request === paymentRequest) {
+      paymentView = view;
+      paymentError = '';
+    }
+  } catch (error) {
+    if (request === paymentRequest) paymentError = error.message;
+  } finally {
+    if (request === paymentRequest) {
+      paymentLoading = false;
+      if (resolveRoute(location.pathname).page === 'payments') render();
+    }
+  }
 }
 function modal(html) {
   $('#modal-body').innerHTML = html;
@@ -83,7 +112,7 @@ function currentProfileModal() {
         name="name"
         value="${esc(player.name)}"
         required
-        maxlength="60"
+        maxlength="12"
         autocomplete="name"
         aria-describedby="edit-name-feedback"
       />
@@ -184,7 +213,7 @@ function profileModal() {
           id="name"
           name="name"
           required
-          maxlength="60"
+          maxlength="12"
           autocomplete="name"
           aria-describedby="name-feedback"
         />
@@ -251,6 +280,13 @@ function nav(active) {
       >
         排行與走勢
       </a>
+      <a
+        href="/payments"
+        class="${active === 'payments' ? 'selected' : ''}"
+        ${active === 'payments' ? 'aria-current="page"' : ''}
+      >
+        付款與收款
+      </a>
     </nav>
   `;
 }
@@ -259,13 +295,7 @@ function sessionCard(s) {
     done = s.participants.filter((p) => p.points !== null).length;
   return /* HTML */ `
     <article class="card">
-      <div class="card-top">
-        <div>
-          <p class="eyebrow">${esc(s.date)}</p>
-          <h3><a href="/sessions/${s.id}">${esc(s.title || '日常牌局')}</a></h3>
-        </div>
-        <span class="badge ${s.status}">${s.status === 'settled' ? '已結算' : '進行中'}</span>
-      </div>
+      ${sessionHeading(s)}
       <div class="session-meta">
         <span>
           底／台
@@ -304,7 +334,7 @@ function sessionCard(s) {
             : ''}
         </div>
         <a href="/sessions/${s.id}">
-          <button>${s.status === 'settled' ? '查看紀錄' : '進入牌局'} ↗</button>
+          <button>查看牌局 ↗</button>
         </a>
       </div>
     </article>
@@ -429,12 +459,7 @@ function rankings() {
     </div>
   `;
   return /* HTML */ `
-    <div class="intro welcome-intro">
-      <div>
-        <div class="eyebrow">A LITTLE FRIENDLY COMPETITION</div>
-        <h1 class="welcome-heading">輸贏排行</h1>
-      </div>
-    </div>
+    <h1 class="sr-only">排行與走勢</h1>
     <section class="ranking-summary" aria-label="我的排行摘要">
       <dl>
         <div>
@@ -734,22 +759,29 @@ function trend() {
 }
 function render() {
   const route = resolveRoute(location.pathname);
-  $('#identity').textContent =
-    (state.players.find((p) => p.id === state.playerId)?.name || '選擇玩家') +
-    (state.playerId ? ' · 個人資料' : '');
+  const currentName = state.players.find((p) => p.id === state.playerId)?.name;
+  $('#identity').innerHTML = currentName
+    ? `${esc(currentName)}<span class="identity-suffix"> · 個人資料</span>`
+    : '選擇玩家';
+  $('#identity').setAttribute('aria-label', currentName ? `${currentName}的個人資料` : '選擇玩家');
+  $('#identity').title = currentName ? `${currentName}的個人資料` : '選擇玩家';
   $('#admin').textContent = state.admin ? '退出管理員模式' : '管理員登入';
   const content =
     route.page === 'sessions'
       ? home()
       : route.page === 'rankings'
         ? rankings()
-        : route.page === 'session'
-          ? sessionPage(route.id)
-          : route.page === 'player'
-            ? playerPage(route.id)
-            : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局紀錄</a>';
+        : route.page === 'payments'
+          ? renderPayments(paymentView, state, { loading: paymentLoading, error: paymentError })
+          : route.page === 'session'
+            ? sessionPage(route.id)
+            : route.page === 'player'
+              ? playerPage(route.id)
+              : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局紀錄</a>';
   $('#app').innerHTML = nav(route.section) + content;
-  document.title = `${route.section === 'rankings' ? '排行與走勢' : '牌局紀錄'} · Pei了U來 麻將館`;
+  document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局紀錄'} · Pei了U來 麻將館`;
+  if (route.page === 'payments' && !paymentView && !paymentLoading && !paymentError)
+    void loadPayments();
 }
 function navigate(destination, replace = false) {
   history[replace ? 'replaceState' : 'pushState']({}, '', destination);
@@ -788,32 +820,8 @@ document.addEventListener('keydown', (event) => {
 });
 $('#identity').onclick = currentProfileModal;
 $('.close').onclick = close;
-// Dismiss only a gesture that starts and finishes outside the popup.
-// Padding inside the dialog and drags from a form field must stay interactive.
-const popup = $('#modal');
-let startedOutsidePopup = false;
-function outsidePopup(event) {
-  const bounds = popup.getBoundingClientRect();
-  return (
-    event.clientX < bounds.left ||
-    event.clientX > bounds.right ||
-    event.clientY < bounds.top ||
-    event.clientY > bounds.bottom
-  );
-}
-popup.addEventListener('pointerdown', (event) => {
-  startedOutsidePopup = event.target === popup && outsidePopup(event);
-});
-popup.addEventListener('pointercancel', () => {
-  startedOutsidePopup = false;
-});
-popup.addEventListener('close', () => {
-  startedOutsidePopup = false;
-});
-popup.addEventListener('click', (event) => {
-  if (startedOutsidePopup && event.target === popup && outsidePopup(event)) close();
-  startedOutsidePopup = false;
-});
+enableLightDismiss($('#modal'));
+enableSwipeRefresh(refresh);
 $('#admin').onclick = async () => {
   if (state.admin) {
     try {
@@ -839,6 +847,83 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const paymentAction = e.target.closest('[data-action]');
+  if (
+    paymentAction &&
+    ['refresh-payments', 'payment-profile', 'mark-payment', 'void-payment'].includes(
+      paymentAction.dataset.action,
+    )
+  ) {
+    const action = paymentAction.dataset.action;
+    if (action === 'payment-profile') {
+      currentProfileModal();
+      return;
+    }
+    if (action === 'refresh-payments') {
+      await refresh();
+      return;
+    }
+    if (!paymentView) return;
+    const revision = paymentView.revision;
+    const players = new Map(paymentView.players.map((p) => [p.id, p]));
+    let payload, endpoint;
+    if (action === 'mark-payment') {
+      const transfer = paymentView.transfers.find(
+        (p) =>
+          p.payerId === paymentAction.dataset.payer && p.payeeId === paymentAction.dataset.payee,
+      );
+      if (!transfer || (transfer.payerId !== state.playerId && !state.admin)) return;
+      payload = { ...transfer, revision, requestId: crypto.randomUUID() };
+      endpoint = 'payments/mark';
+      modal(/* HTML */ `
+        <h2>確認已完成付款？</h2>
+        <p>
+          ${esc(players.get(transfer.payerId)?.name)} → ${esc(players.get(transfer.payeeId)?.name)}
+        </p>
+        <div class="balance">
+          <strong>${paymentMoney(transfer.amountMicros)}</strong>
+          <p class="profile-zelle">
+            收款人 Zelle：${esc(players.get(transfer.payeeId)?.zelle || '尚未填寫')}
+          </p>
+        </div>
+        <p class="subtle">請確認款項已實際轉出。此操作只標記紀錄，不會執行轉帳。</p>
+        <form id="payment-confirm"><button type="submit" class="primary">確認已付款</button></form>
+      `);
+    } else {
+      if (!state.admin) return;
+      const record = paymentView.records.find((p) => p.id === paymentAction.dataset.payment);
+      if (!record) return;
+      endpoint = 'payments/void';
+      payload = { paymentId: record.id, revision };
+      modal(/* HTML */ `
+        <h2>撤銷付款標記？</h2>
+        <p>
+          ${esc(players.get(record.payer_id)?.name)} → ${esc(players.get(record.payee_id)?.name)} ·
+          ${paymentMoney(record.amount_micros)}
+        </p>
+        <p>原紀錄會保留，款項將重新計入付款方案。此操作不會退回已轉出的金額。</p>
+        <form id="payment-confirm">
+          <button type="submit" class="primary danger">確認撤銷標記</button>
+        </form>
+      `);
+    }
+    bindForm(
+      '#payment-confirm',
+      async () => {
+        try {
+          await api(endpoint, payload);
+        } catch (error) {
+          if (error.status === 409) {
+            close();
+            await refresh();
+          }
+          throw error;
+        }
+      },
+      action === 'mark-payment' ? '已標記付款。' : '已撤銷付款標記。',
+    );
+    return;
+  }
   const rankingTab = e.target.closest('[data-ranking-view]');
   if (rankingTab) {
     const view = rankingTab.dataset.rankingView;
@@ -897,6 +982,25 @@ document.addEventListener('click', async (e) => {
   const { action, id, player } = b.dataset,
     s = state.sessions.find((s) => s.id === id);
   try {
+    if (action === 'rename') {
+      modal(/* HTML */ `
+        <h2>更改牌局名稱</h2>
+        <form id="rename-session-form">
+          <label for="rename-title">牌局名稱（選填）</label>
+          <input
+            id="rename-title"
+            name="title"
+            maxlength="100"
+            value="${esc(s.title)}"
+            placeholder="例如：週末好友局"
+          />
+          <button class="primary" type="submit">儲存名稱</button>
+        </form>
+      `);
+      bindForm('#rename-session-form', (data) =>
+        api(`sessions/${id}/rename`, { title: data.get('title'), version: s.version }),
+      );
+    }
     if (action === 'create') {
       modal(/* HTML */ `
         <h2>建立牌局</h2>

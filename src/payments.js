@@ -1,0 +1,148 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { Worker } from 'node:worker_threads';
+
+const reject = (status, message) => {
+  throw Object.assign(new Error(message), { status });
+};
+export function paymentService(db) {
+  let cached;
+  const snapshot = () => {
+    const players = db.prepare('SELECT id,name,zelle,version FROM players ORDER BY id').all();
+    const earnings = db
+      .prepare(
+        `SELECT r.player_id,r.points,s.multiplier_units,s.id,s.version,r.version AS result_version
+      FROM results r JOIN sessions s ON s.id=r.session_id
+      WHERE s.status='settled' AND s.deleted_at IS NULL AND r.deleted=0 ORDER BY s.id,r.player_id`,
+      )
+      .all();
+    const records = db.prepare('SELECT * FROM payments ORDER BY created_at DESC,id DESC').all();
+    const revision = createHash('sha256')
+      .update(JSON.stringify([players, earnings, records]))
+      .digest('hex');
+    const balances = new Map(players.map((p) => [p.id, { id: p.id, earned: 0n, remaining: 0n }]));
+    for (const r of earnings) {
+      const value = BigInt(r.points) * BigInt(r.multiplier_units);
+      const p = balances.get(r.player_id);
+      p.earned += value;
+      p.remaining += value;
+    }
+    for (const record of records.filter((p) => !p.voided_at)) {
+      const amount = BigInt(record.amount_micros);
+      balances.get(record.payer_id).remaining += amount;
+      balances.get(record.payee_id).remaining -= amount;
+    }
+    return { revision, players, records, balances: [...balances.values()] };
+  };
+  const planFor = (data) => {
+    if (cached?.revision === data.revision) return cached.task;
+    const task = new Promise((resolve, reject) => {
+      const worker = new Worker(new URL('./payment-plan.js', import.meta.url), {
+        workerData: data.balances.map((p) => ({ id: p.id, amount: p.remaining.toString() })),
+        resourceLimits: { maxOldGenerationSizeMb: 128 },
+      });
+      let received = false;
+      worker.once('message', (value) => {
+        received = true;
+        resolve(value);
+      });
+      worker.once('error', () =>
+        reject(Object.assign(new Error('付款方案計算失敗，請稍後重試。'), { status: 503 })),
+      );
+      worker.once('exit', (code) => {
+        if (!received)
+          reject(Object.assign(new Error('付款方案計算失敗，請稍後重試。'), { status: 503 }));
+      });
+    });
+    cached = { revision: data.revision, task };
+    task.catch(() => {
+      if (cached?.task === task) cached = null;
+    });
+    return task;
+  };
+  const view = async () => {
+    const data = snapshot();
+    const transfers = await planFor(data);
+    return {
+      ...data,
+      balances: data.balances.map((p) => ({
+        id: p.id,
+        earnedMicros: p.earned.toString(),
+        remainingMicros: p.remaining.toString(),
+      })),
+      transfers,
+    };
+  };
+  const mark = async (body, actor, isAdmin) => {
+    if (!actor && !isAdmin) reject(400, '請先選擇玩家。');
+    if (typeof body.requestId !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(body.requestId))
+      reject(400, '付款確認編號無效。');
+    const data = snapshot();
+    const transfers = await planFor(data);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = db.prepare('SELECT * FROM payments WHERE request_id=?').get(body.requestId);
+      if (existing) {
+        if (
+          existing.payer_id !== body.payerId ||
+          existing.payee_id !== body.payeeId ||
+          existing.amount_micros !== body.amountMicros ||
+          existing.voided_at
+        )
+          reject(409, '付款確認已變更，請重新整理。');
+        if (!isAdmin && actor !== existing.payer_id)
+          reject(403, '只有付款人或管理員可以標記為已付款。');
+        db.exec('COMMIT');
+        return { ok: true, alreadyRecorded: true };
+      }
+      if (snapshot().revision !== data.revision || body.revision !== data.revision)
+        reject(409, '付款方案已更新，請確認最新金額後再標記。');
+      const transfer = transfers.find(
+        (p) =>
+          p.payerId === body.payerId &&
+          p.payeeId === body.payeeId &&
+          p.amountMicros === body.amountMicros,
+      );
+      if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
+      if (!isAdmin && actor !== transfer.payerId)
+        reject(403, '只有付款人或管理員可以標記為已付款。');
+      db.prepare(
+        'INSERT INTO payments(id,request_id,payer_id,payee_id,amount_micros,created_by) VALUES (?,?,?,?,?,?)',
+      ).run(
+        randomUUID(),
+        body.requestId,
+        transfer.payerId,
+        transfer.payeeId,
+        transfer.amountMicros,
+        actor || null,
+      );
+      db.exec('COMMIT');
+      return { ok: true };
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  };
+  const voidPayment = (body, actor, isAdmin) => {
+    if (!isAdmin) reject(403, '需要管理員權限。');
+    if (typeof body.paymentId !== 'string') reject(400, '付款紀錄編號無效。');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const record = db.prepare('SELECT * FROM payments WHERE id=?').get(body.paymentId);
+      if (!record) reject(404, '找不到付款紀錄。');
+      if (!record.voided_at) {
+        if (body.revision !== snapshot().revision)
+          reject(409, '付款資料已更新，請重新整理後再試。');
+        db.prepare('UPDATE payments SET voided_at=CURRENT_TIMESTAMP,voided_by=? WHERE id=?').run(
+          actor || null,
+          record.id,
+        );
+      }
+      db.exec('COMMIT');
+      return { ok: true };
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  };
+  return { view, mark, voidPayment };
+}

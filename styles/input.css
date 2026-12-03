@@ -117,6 +117,7 @@
     background-repeat: repeat;
     background-position: center top;
     background-attachment: fixed;
+    overscroll-behavior-y: contain;
   }
 
   @media (max-width: 640px) {
@@ -247,6 +248,9 @@
   .theme-switch svg {
     @apply size-5;
   }
+  .theme-cycle {
+    display: none;
+  }
   #identity {
     @apply max-w-60 truncate text-xs sm:max-w-72;
   }
@@ -328,7 +332,7 @@
     @apply text-xs leading-6;
   }
   .tabs {
-    @apply my-7 flex gap-6 border-b border-line text-sm;
+    @apply my-7 flex gap-3 border-b border-line text-[13px] sm:gap-6 sm:text-sm;
   }
   .tabs a {
     @apply border-b-2 border-transparent px-0.5 pb-3.5 text-muted;
@@ -389,6 +393,37 @@
   }
   .badge.settled {
     @apply bg-lavender text-lavender-ink;
+  }
+  .session-status {
+    @apply inline-flex items-center gap-1.5;
+  }
+  .session-status svg {
+    @apply size-3.5 shrink-0;
+  }
+  .session-title-row {
+    @apply flex items-center justify-between gap-3;
+  }
+  .session-title-row h1,
+  .session-title-row h3 {
+    @apply my-2 min-w-0 flex-1 wrap-anywhere;
+  }
+  .session-title-row > button {
+    @apply shrink-0 whitespace-nowrap;
+  }
+  .session-title-row h1 {
+    @apply flex items-center gap-1 text-2xl leading-snug sm:text-3xl;
+  }
+  .session-name {
+    @apply min-w-0 truncate;
+  }
+  .session-rename {
+    @apply inline-flex size-6 min-h-6 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-lavender-ink hover:bg-lavender;
+  }
+  .session-rename svg {
+    @apply size-4 shrink-0;
+  }
+  .session-detail-settings {
+    @apply mt-4 border-t border-line pt-3;
   }
   .session-meta {
     @apply my-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted;
@@ -484,6 +519,15 @@
   #toast {
     @apply fixed bottom-6 left-1/2 z-50 hidden w-max max-w-[92%] -translate-x-1/2 rounded-2xl border border-line bg-ink px-5 py-3 text-sm text-paper shadow-xl;
   }
+  .swipe-refresh {
+    @apply pointer-events-none fixed left-1/2 z-40 -translate-x-1/2 rounded-full border border-lavender-ink bg-paper px-4 py-2 text-sm text-lavender-ink shadow-lg;
+  }
+  .swipe-refresh[data-edge='top'] {
+    top: max(1rem, env(safe-area-inset-top));
+  }
+  .swipe-refresh[data-edge='bottom'] {
+    bottom: max(1rem, env(safe-area-inset-bottom));
+  }
   .chart {
     @apply h-auto w-full overflow-visible;
   }
@@ -532,6 +576,40 @@
   }
   footer button {
     @apply bg-transparent px-3 py-2 text-xs;
+  }
+  .payment-grid {
+    @apply grid grid-cols-1 gap-4 lg:grid-cols-2;
+  }
+  .payment-card {
+    @apply w-full min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-5;
+  }
+  .payment-mine {
+    @apply border-ranking-strip-line bg-ranking-strip;
+  }
+  .payment-card-top {
+    @apply flex flex-wrap items-center justify-between gap-3;
+  }
+  .payment-amount {
+    @apply text-ranking-value wrap-anywhere;
+  }
+  .payment-parties {
+    @apply my-4 flex flex-wrap items-center gap-3 text-ranking-body wrap-anywhere;
+  }
+  .payment-parties a {
+    @apply text-lavender-ink hover:underline;
+  }
+  .payment-card > button {
+    @apply mt-3 w-full;
+  }
+  .payment-overview {
+    @apply my-5 rounded-2xl border border-ranking-strip-line bg-ranking-strip p-4;
+  }
+  .payment-overview span,
+  .payment-overview small {
+    @apply block text-ranking-label text-muted;
+  }
+  .payment-overview strong {
+    @apply my-2 block text-ranking-value wrap-anywhere;
   }
   .sessions-grid {
     @apply grid gap-5 min-[850px]:grid-cols-2;
@@ -633,5 +711,147 @@
   }
   .session-rules {
     @apply leading-8;
+  }
+  @media (max-width: 639px) {
+    body {
+      @apply text-sm;
+    }
+    h1 {
+      @apply text-2xl;
+    }
+    h2 {
+      @apply text-lg;
+    }
+    h3 {
+      @apply text-base;
+    }
+    button {
+      @apply text-[13px];
+    }
+    label {
+      @apply text-[13px];
+    }
+    input:not([type='checkbox']):not([type='radio']),
+    select {
+      @apply text-base;
+    }
+    .welcome-heading {
+      @apply text-[28px];
+    }
+    .welcome-intro {
+      @apply grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2;
+    }
+    .welcome-intro > div {
+      @apply min-w-0;
+    }
+    .welcome-intro > button {
+      @apply mt-7 px-2.5 text-xs whitespace-nowrap;
+    }
+    .welcome-intro .eyebrow {
+      @apply text-[9px] tracking-[1.5px];
+    }
+    .welcome-intro .welcome-heading {
+      @apply text-2xl;
+    }
+    .welcome-intro .welcome-tagline {
+      @apply mt-3 text-lg;
+    }
+    .tagline-win,
+    .tagline-loss {
+      @apply text-[26px];
+    }
+    .brand {
+      @apply text-xl;
+    }
+    .tile {
+      @apply text-2xl;
+    }
+    header,
+    footer {
+      @apply py-4;
+    }
+    header {
+      @apply grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 py-3;
+    }
+    .brand {
+      @apply col-start-1 row-start-1 min-w-0 gap-1 overflow-hidden text-sm tracking-normal;
+    }
+    .brand > span:last-child {
+      @apply min-w-0 truncate;
+    }
+    .brand small {
+      @apply mt-0.5 block text-[10px] tracking-[1px];
+    }
+    .brand .tile {
+      @apply shrink-0 border-b-2 px-1.5 py-0.5 text-lg;
+    }
+    .header-actions {
+      display: contents;
+    }
+    #identity {
+      @apply col-start-3 row-start-1 min-h-10 max-w-[72px] px-2 text-[11px];
+    }
+    .identity-suffix {
+      display: none;
+    }
+    .theme-switch {
+      display: none;
+    }
+    .theme-cycle {
+      @apply col-start-2 row-start-1 grid size-10 min-h-10 place-items-center rounded-xl border border-line bg-paper p-0 text-lavender-ink;
+    }
+    .theme-cycle svg {
+      @apply hidden size-[18px];
+    }
+    .theme-cycle[data-theme-mode='light'] .theme-cycle-light,
+    .theme-cycle[data-theme-mode='system'] .theme-cycle-system,
+    .theme-cycle[data-theme-mode='dark'] .theme-cycle-dark {
+      display: block;
+    }
+    main {
+      @apply mt-2;
+    }
+    .tabs {
+      @apply my-5;
+    }
+    .intro {
+      @apply mb-5;
+    }
+    .card {
+      @apply my-3 p-4;
+    }
+    .section-head {
+      @apply mt-5 mb-3;
+    }
+    .stat strong {
+      @apply text-lg;
+    }
+    .ranking-summary {
+      @apply px-3 py-2.5;
+    }
+    .ranking-summary dt {
+      @apply text-xs leading-5;
+    }
+    .ranking-summary dd {
+      @apply text-base leading-6;
+    }
+    .ranking-tabs button,
+    #ranking-panel th,
+    .legend label {
+      @apply text-[13px];
+    }
+    #ranking-panel td {
+      @apply text-sm leading-6;
+    }
+    .payment-amount,
+    .payment-overview strong {
+      @apply text-base;
+    }
+    .payment-parties {
+      @apply my-3 text-sm;
+    }
+    .payment-grid {
+      @apply gap-3;
+    }
   }
 }

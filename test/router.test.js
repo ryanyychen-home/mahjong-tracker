@@ -7,6 +7,7 @@ test('SPA routes distinguish session and ranking pages and preserve old hash lin
   assert.deepEqual(resolveRoute('/sessions'), { page: 'sessions', section: 'sessions' });
   assert.equal(resolveRoute('/sessions/').page, 'sessions');
   assert.deepEqual(resolveRoute('/rankings'), { page: 'rankings', section: 'rankings' });
+  assert.deepEqual(resolveRoute('/payments'), { page: 'payments', section: 'payments' });
   assert.deepEqual(resolveRoute('/sessions/legacy-2026-10-22'), {
     page: 'session',
     section: 'sessions',
@@ -51,6 +52,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     '/sessions',
     '/sessions/',
     '/rankings',
+    '/payments',
     '/sessions/legacy-2026-10-22',
     '/players/player-1',
   ]) {

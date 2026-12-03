@@ -7,7 +7,8 @@ generatorOptions:
     argocd.argoproj.io/sync-options: ServerSideApply=true
 configMapGenerator:
   - name: mahjong-src
-    files: [src/server.js, src/backup.js, src/prepare-public.js]
+    files:
+      [src/server.js, src/backup.js, src/prepare-public.js, src/payments.js, src/payment-plan.js]
   - name: mahjong-public
     files:
       [
@@ -19,6 +20,9 @@ configMapGenerator:
         public/theme.js,
         public/player-name.js,
         public/router.js,
+        public/payments-ui.js,
+        public/dialog.js,
+        public/swipe-refresh.js,
         public/style.css,
         public/mahjong-tiles-light.svg,
         public/mahjong-tiles-dark.svg,
@@ -39,6 +43,7 @@ configMapGenerator:
         migrations/002_session_settings.sql,
         migrations/003_unique_player_names.sql,
         migrations/004_profile_versions.sql,
+        migrations/005_payments.sql,
       ]
   - name: mahjong-package
     files: [package.json]

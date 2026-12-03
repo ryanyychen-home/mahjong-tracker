@@ -2,6 +2,7 @@ export function resolveRoute(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/' || path === '/sessions') return { page: 'sessions', section: 'sessions' };
   if (path === '/rankings') return { page: 'rankings', section: 'rankings' };
+  if (path === '/payments') return { page: 'payments', section: 'payments' };
   const match = /^\/(sessions|players)\/([a-zA-Z0-9_-]+)$/.exec(path);
   if (match) {
     return {

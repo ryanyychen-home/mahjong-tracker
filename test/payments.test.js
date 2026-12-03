@@ -1,0 +1,216 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { minimumTransfers } from '../src/payment-plan.js';
+import { createApp } from '../src/server.js';
+import { renderPayments } from '../public/payments-ui.js';
+
+test('payment UI only offers sender/admin actions and hides counters and page headings', () => {
+  const data = {
+    players: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, zelle: '' })),
+    records: [],
+    balances: [
+      { id: 'a', remainingMicros: '-1000000' },
+      { id: 'b', remainingMicros: '1000000' },
+    ],
+    transfers: [
+      { payerId: 'a', payeeId: 'b', amountMicros: '1000000' },
+      { payerId: 'c', payeeId: 'd', amountMicros: '1000000' },
+    ],
+  };
+  const buttons = (id, admin = false) =>
+    (renderPayments(data, { playerId: id, admin }).match(/data-action="mark-payment"/g) || [])
+      .length;
+  assert.equal(buttons('a'), 1);
+  assert.equal(buttons('b'), 0);
+  assert.equal(buttons(null), 0);
+  assert.equal(buttons('b', true), 2);
+  const html = renderPayments(data, { playerId: 'a', admin: false });
+  assert.doesNotMatch(html, /SETTLE UP|refresh-payments|筆待處理|最少付款筆數/);
+  assert.ok(html.indexOf('與我有關') < html.indexOf('其他待付款項'));
+});
+
+function verifyPlan(values) {
+  const input = values.map((amount, i) => ({ id: String(i), amount: BigInt(amount).toString() }));
+  const plan = minimumTransfers(input),
+    left = new Map(input.map((p) => [p.id, BigInt(p.amount)]));
+  for (const p of plan) {
+    assert.ok(BigInt(input[Number(p.payerId)].amount) < 0n);
+    assert.ok(BigInt(input[Number(p.payeeId)].amount) > 0n);
+    assert.ok(BigInt(p.amountMicros) > 0n);
+    left.set(p.payerId, left.get(p.payerId) + BigInt(p.amountMicros));
+    left.set(p.payeeId, left.get(p.payeeId) - BigInt(p.amountMicros));
+  }
+  assert.ok([...left.values()].every((n) => n === 0n));
+  return plan.length;
+}
+function bruteMinimum(values) {
+  const balances = values.filter((v) => v !== 0).slice();
+  function visit(i) {
+    while (i < balances.length && balances[i] === 0) i++;
+    if (i === balances.length) return 0;
+    let best = Infinity;
+    for (let j = i + 1; j < balances.length; j++)
+      if (balances[i] * balances[j] < 0) {
+        balances[j] += balances[i];
+        best = Math.min(best, 1 + visit(i + 1));
+        balances[j] -= balances[i];
+      }
+    return best;
+  }
+  return visit(0);
+}
+test('minimum-transfer solver beats greedy, handles exact large amounts, and agrees with exhaustive search', () => {
+  assert.equal(verifyPlan([-5, -4, -3, 7, 5]), 3);
+  assert.equal(verifyPlan([0, 0]), 0);
+  assert.equal(verifyPlan([-9007199254740993123n, 9007199254740993120n, 3n]), 2);
+  let seed = 17;
+  for (let sample = 0; sample < 100; sample++) {
+    const values = Array.from({ length: 6 }, () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return (seed % 11) - 5;
+    });
+    values.push(-values.reduce((sum, v) => sum + v, 0));
+    assert.equal(verifyPlan(values), bruteMinimum(values));
+  }
+  const large = [];
+  for (let i = 0; i < 7; i++) {
+    const n = 10n ** BigInt(i);
+    large.push(n, 2n * n, -3n * n);
+  }
+  assert.equal(verifyPlan(large), 14);
+});
+
+test('payment ledger enforces parties, exact current plan, idempotency, concurrency, corrections and score independence', async (t) => {
+  const password = 'payments-test-password';
+  const { server, db } = createApp({ dbPath: ':memory:', password, secure: false });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.close();
+    db.close();
+  });
+  const base = `http://127.0.0.1:${server.address().port}/api/`;
+  const client = () => {
+    let cookie = '';
+    return async (path, body, status = 200) => {
+      const r = await fetch(base + path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (r.headers.has('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0];
+      const data = await r.json();
+      if (Array.isArray(status)) {
+        assert.ok(status.includes(r.status), JSON.stringify(data));
+        return { status: r.status, data };
+      }
+      assert.equal(r.status, status, JSON.stringify(data));
+      return data;
+    };
+  };
+  const clients = new Map(),
+    ids = [];
+  for (let i = 0; i < 6; i++) {
+    const call = client();
+    await call('players', { name: '付款玩家 ' + i });
+    const id = (await call('state')).playerId;
+    ids.push(id);
+    clients.set(id, call);
+  }
+  const admin = client(),
+    anonymous = client();
+  await admin('admin/login', { password });
+  db.prepare(
+    "INSERT INTO sessions(id,date,status,total_rounds,finalized) VALUES ('paid-test','2026-12-02','settled',1,1)",
+  ).run();
+  const values = [-5, -4, -3, 7, 5];
+  values.forEach((value, i) => {
+    db.prepare("INSERT INTO participation VALUES ('paid-test',?)").run(ids[i]);
+    db.prepare(
+      "INSERT INTO results(session_id,player_id,points,rounds) VALUES ('paid-test',?,?,1)",
+    ).run(ids[i], value * 400);
+  });
+  const scores = JSON.stringify(db.prepare('SELECT * FROM results ORDER BY player_id').all());
+  let view = await anonymous('payments');
+  assert.equal(view.transfers.length, 3);
+  const first = view.transfers[0],
+    body = { ...first, revision: view.revision, requestId: randomUUID() };
+  await anonymous('payments/mark', body, 400);
+  await clients.get(ids[5])('payments/mark', body, 403);
+  await clients.get(first.payeeId)('payments/mark', body, 403);
+  await clients.get(first.payerId)('payments/mark', { ...body, amountMicros: '1' }, 409);
+  // Exact repeated submission is idempotent, even with simultaneous requests.
+  await Promise.all([
+    clients.get(first.payerId)('payments/mark', body),
+    clients.get(first.payerId)('payments/mark', body),
+  ]);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM payments').get().n, 1);
+  await admin('payments/mark', body);
+  await clients.get(first.payerId)('payments/mark', { ...body, requestId: randomUUID() }, 409);
+  view = await anonymous('payments');
+  let adminMarked = false;
+  while (view.transfers.length) {
+    const next = view.transfers[0];
+    const payer = view.balances.find((p) => p.id === next.payerId),
+      payee = view.balances.find((p) => p.id === next.payeeId);
+    assert.ok(BigInt(payer.remainingMicros) < 0n);
+    assert.ok(BigInt(payee.remainingMicros) > 0n);
+    await (adminMarked ? clients.get(next.payerId) : admin)('payments/mark', {
+      ...next,
+      revision: view.revision,
+      requestId: randomUUID(),
+    });
+    adminMarked = true;
+    view = await anonymous('payments');
+  }
+  assert.equal(view.records.length, 3);
+  assert.ok(view.balances.every((p) => p.remainingMicros === '0'));
+  assert.equal(
+    JSON.stringify(db.prepare('SELECT * FROM results ORDER BY player_id').all()),
+    scores,
+  );
+  const record = view.records[0];
+  await clients.get(record.payer_id)(
+    'payments/void',
+    { paymentId: record.id, revision: view.revision },
+    403,
+  );
+  await admin('payments/void', { paymentId: record.id, revision: view.revision });
+  view = await anonymous('payments');
+  assert.equal(view.transfers.length, 1);
+  assert.equal(view.records.filter((p) => p.voided_at).length, 1);
+  const retry = view.transfers[0];
+  const race = await Promise.all(
+    [1, 2].map(() =>
+      clients.get(retry.payerId)(
+        'payments/mark',
+        {
+          ...retry,
+          revision: view.revision,
+          requestId: randomUUID(),
+        },
+        [200, 409],
+      ),
+    ),
+  );
+  assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(
+    JSON.stringify(db.prepare('SELECT * FROM results ORDER BY player_id').all()),
+    scores,
+  );
+  // Cosmetic renaming does not reopen settled scores or alter their rankings.
+  await clients.get(ids[0])('sessions/paid-test/rename', { title: '越權更名', version: 0 }, 403);
+  await admin('sessions/paid-test/rename', { title: 'x'.repeat(101), version: 0 }, 400);
+  await admin('sessions/paid-test/rename', { title: '新牌局名稱', version: 0 });
+  await admin('sessions/paid-test/rename', { title: '舊版本更名', version: 0 }, 409);
+  let renamed = (await admin('state')).sessions[0];
+  assert.equal(renamed.title, '新牌局名稱');
+  assert.equal(renamed.status, 'settled');
+  await admin('sessions/paid-test/reopen', { version: 1 });
+  await clients.get(ids[0])('sessions/paid-test/settings', { title: '越權更名', version: 2 }, 403);
+  await admin('sessions/paid-test/settings', { title: '新牌局名稱', version: 2 });
+  await admin('sessions/paid-test/settings', { title: '舊版本更名', version: 2 }, 409);
+  assert.equal((await admin('state')).sessions[0].title, '新牌局名稱');
+  view = await anonymous('payments');
+  assert.notEqual(view.transfers.length, 0);
+});

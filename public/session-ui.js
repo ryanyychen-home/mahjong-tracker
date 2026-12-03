@@ -122,6 +122,26 @@ export function pointsFromForm(form) {
   if (!['win', 'loss'].includes(form.get('outcome'))) throw new Error('請選擇輸、贏或持平。');
   return (form.get('outcome') === 'loss' ? '-' : '') + value;
 }
+export function sessionStatus(s) {
+  const settled = s.status === 'settled';
+  const icon = settled
+    ? '<path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />'
+    : '<circle cx="8" cy="8" r="3" fill="currentColor" />';
+  return `<span class="badge session-status ${settled ? 'settled' : ''}"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg>${settled ? '已結算' : '進行中'}</span>`;
+}
+
+export function sessionHeading(s, { detail = false, admin = false, canJoin = false } = {}) {
+  const title = esc(s.title || '日常牌局');
+  const rename =
+    detail && admin
+      ? `<button type="button" class="session-rename" data-action="rename" data-id="${esc(s.id)}" aria-label="更改牌局名稱" title="更改牌局名稱"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg></button>`
+      : '';
+  return `<div class="card-top"><p class="eyebrow">${esc(s.date)}</p>${sessionStatus(s)}</div>
+    <div class="session-title-row">${detail ? `<h1><span class="session-name" title="${title}">${title}</span>${rename}</h1>` : `<h3><a href="/sessions/${esc(s.id)}">${title}</a></h3>`}
+      ${canJoin ? `<button class="primary" data-action="join" data-id="${esc(s.id)}">加入牌局</button>` : ''}
+    </div>`;
+}
+
 export function renderSession(s, state, { amount, number }) {
   if (!s) return '<div class="empty">找不到牌局，可能已被刪除。</div>';
   const active = s.status === 'active',
@@ -183,21 +203,13 @@ export function renderSession(s, state, { amount, number }) {
           </p>
         `;
   return /* HTML */ `
-    <a href="/sessions" class="back-button">← 返回牌局紀錄</a>
-    <div class="intro">
-      <div>
-        <p class="eyebrow">${esc(s.date)} · ${active ? '進行中' : '已結算'}</p>
-        <h1>${esc(s.title || '日常牌局')}</h1>
+    <a href="/sessions" class="back-button">← 返回主頁面</a>
+    <section class="card session-detail-card">
+      ${sessionHeading(s, { detail: true, admin: state.admin, canJoin: active && !joined })}
+      <div class="session-detail-settings">
+        ${settings}
+        <p class="subtle">實際金額 = 淨輸贏（點）× 倍率，單位為美元（USD）。</p>
       </div>
-      ${active && !joined
-        ? /* HTML */ `
-            <button class="primary" data-action="join" data-id="${s.id}">加入牌局</button>
-          `
-        : ''}
-    </div>
-    <section class="card">
-      ${settings}
-      <p class="subtle">實際金額 = 淨輸贏（點）× 倍率，單位為美元（USD）。</p>
     </section>
     ${warning
       ? /* HTML */ `

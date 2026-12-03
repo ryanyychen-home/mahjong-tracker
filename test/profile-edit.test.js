@@ -50,6 +50,8 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   await bob('profile/update', edit, 409);
   await alice('profile/update', { ...edit, name: ' ＢＯＢ ' }, 409);
   await alice('profile/update', { ...edit, name: '' }, 400);
+  await alice('profile/update', { ...edit, name: 'a'.repeat(13) }, 400);
+  await another('players', { name: 'a'.repeat(13) }, 400);
   await alice('profile/update', { ...edit, zelle: 'invalid' }, 400);
   await alice('profile/update', edit);
   let state = await alice('state');
@@ -75,4 +77,5 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   state = await another('state');
   assert.equal(state.players.find((p) => p.id === aliceId).zelle, '');
   assert.equal(state.players.length, 2);
+  await another('profile/update', { ...edit, name: '一二三四五六七八九十甲乙', version: 4 });
 });

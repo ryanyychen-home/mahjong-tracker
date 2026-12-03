@@ -6,6 +6,7 @@ import { dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playerNameKey } from '../public/player-name.js';
 import { isAppPath } from '../public/router.js';
+import { paymentService } from './payments.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -25,7 +26,7 @@ export function parsePoints(value) {
 function profileFields(body) {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const zelle = typeof body.zelle === 'string' ? body.zelle.trim() : '';
-  if (!name || name.length > 60) fail(400, '請填寫姓名（最多 60 字）。');
+  if (!name || name.length > 12) fail(400, '請填寫姓名（最多 12 字）。');
   if (
     zelle.length > 254 ||
     (zelle && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(zelle) && !/^\+?[\d ()-]{7,25}$/.test(zelle))
@@ -93,6 +94,7 @@ export function createApp({
       throw e;
     }
   };
+  const payments = paymentService(db);
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -252,6 +254,12 @@ export function createApp({
             ),
           })),
         };
+      } else if (req.method === 'GET' && url.pathname === '/api/payments') {
+        result = await payments.view();
+      } else if (req.method === 'POST' && url.pathname === '/api/payments/mark') {
+        result = await payments.mark(body, device.player_id, device.admin_until > now);
+      } else if (req.method === 'POST' && url.pathname === '/api/payments/void') {
+        result = payments.voidPayment(body, device.player_id, device.admin_until > now);
       } else if (req.method === 'POST' && url.pathname === '/api/players') {
         const { name, zelle } = profileFields(body);
         transaction(() => {
@@ -347,12 +355,24 @@ export function createApp({
         );
       } else {
         const match = url.pathname.match(
-          /^\/api\/sessions\/([^/]+)\/(join|result|settings|settle|reopen|delete|delete-result)$/,
+          /^\/api\/sessions\/([^/]+)\/(join|result|settings|settle|reopen|delete|delete-result|rename)$/,
         );
         if (req.method !== 'POST' || !match) fail(404, '找不到操作。');
         const [, id, action] = match;
         transaction(() => {
           const s = session(id);
+          if (action === 'rename') {
+            admin();
+            version(s);
+            if (typeof body.title !== 'string' || body.title.length > 100)
+              fail(400, '標題最多 100 字。');
+            run(
+              'UPDATE sessions SET title=?,version=version+1,revision=revision+1 WHERE id=?',
+              body.title.trim(),
+              id,
+            );
+            return;
+          }
           if (action === 'delete') {
             admin();
             version(s);
@@ -415,6 +435,8 @@ export function createApp({
           admin();
           version(s);
           if (action === 'settings') {
+            const title = body.title === undefined ? s.title : body.title;
+            if (typeof title !== 'string' || title.length > 100) fail(400, '標題最多 100 字。');
             const total = body.totalRounds === undefined ? s.total_rounds : body.totalRounds;
             if (total !== null && !integer(total)) fail(400, '總將數必須為正整數。');
             if (total === null && body.finalized) fail(400, '請先填寫總將數。');
@@ -425,7 +447,8 @@ export function createApp({
               fail(400, '總將數不能低於已填寫的參與將數。');
             const [base, tai, multiplier] = scoring(s);
             run(
-              'UPDATE sessions SET total_rounds=?,finalized=?,base_units=?,tai_units=?,multiplier_units=?,version=version+1,revision=revision+1 WHERE id=?',
+              'UPDATE sessions SET title=?,total_rounds=?,finalized=?,base_units=?,tai_units=?,multiplier_units=?,version=version+1,revision=revision+1 WHERE id=?',
+              title.trim(),
               total,
               body.finalized === undefined ? s.finalized : body.finalized === true ? 1 : 0,
               base,
