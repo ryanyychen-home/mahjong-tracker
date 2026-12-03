@@ -250,7 +250,7 @@ export function createApp({
           ).map((s) => ({
             ...s,
             participants: all(
-              'SELECT p.id,p.name,p.zelle,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? AND t.left_at IS NULL ORDER BY p.created_at,p.id',
+              "SELECT p.id,p.name,p.zelle,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,CASE WHEN r.deleted=0 THEN r.note ELSE '' END AS note,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? AND t.left_at IS NULL ORDER BY p.created_at,p.id",
               s.id,
             ),
           })),
@@ -473,15 +473,19 @@ export function createApp({
             const old = get('SELECT * FROM results WHERE session_id=? AND player_id=?', id, pid);
             if (body.version !== (old?.version || 0)) fail(409, '成績已被更新，請重新整理後再試。');
             const points = parsePoints(body.points);
+            const note =
+              body.note === undefined ? (old?.deleted ? '' : (old?.note ?? '')) : body.note;
+            if (typeof note !== 'string' || note.length > 500) fail(400, '心得最多 500 字。');
             if (!integer(body.rounds)) fail(400, '參與將數必須為正整數。');
             if (s.total_rounds !== null && body.rounds > s.total_rounds)
               fail(400, '參與將數不能超過總將數。');
             run(
-              'INSERT INTO results(session_id,player_id,points,rounds,version) VALUES (?,?,?,?,1) ON CONFLICT(session_id,player_id) DO UPDATE SET points=excluded.points,rounds=excluded.rounds,deleted=0,version=results.version+1',
+              'INSERT INTO results(session_id,player_id,points,rounds,note,version) VALUES (?,?,?,?,?,1) ON CONFLICT(session_id,player_id) DO UPDATE SET points=excluded.points,rounds=excluded.rounds,note=excluded.note,deleted=0,version=results.version+1',
               id,
               pid,
               points,
               body.rounds,
+              note.trim(),
             );
             return;
           }

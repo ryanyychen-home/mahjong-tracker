@@ -1323,7 +1323,7 @@ document.addEventListener('submit', async (e) => {
         ? `[data-result-form="${other.dataset.resultForm}"][data-player="${other.dataset.player}"]`
         : `[data-settings-form="${other.dataset.settingsForm}"]`,
       version: other.dataset.version,
-      fields: [...other.querySelectorAll('input')].map((input) => ({
+      fields: [...other.querySelectorAll('input,textarea')].map((input) => ({
         name: input.name,
         value: input.value,
         checked: input.checked,
@@ -1338,6 +1338,7 @@ document.addEventListener('submit', async (e) => {
         version: Number(form.dataset.version),
         points: pointsFromForm(data),
         rounds: Number(data.get('rounds')),
+        note: data.get('note'),
       });
     } else {
       await api(`sessions/${form.dataset.settingsForm}/settings`, {
@@ -1357,7 +1358,7 @@ document.addEventListener('submit', async (e) => {
       restored.dataset.version = draft.version;
       restored.dataset.dirty = 'true';
       for (const field of draft.fields) {
-        const input = [...restored.querySelectorAll('input')].find(
+        const input = [...restored.querySelectorAll('input,textarea')].find(
           (candidate) =>
             candidate.name === field.name &&
             (field.type !== 'radio' || candidate.value === field.value),

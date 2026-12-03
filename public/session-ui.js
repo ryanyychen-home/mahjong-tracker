@@ -112,6 +112,16 @@ export function resultFields(s, p, prefix = 'entry') {
     <p class="subtle conversion" aria-live="polite">
       金額 = 淨輸贏 × ${s.multiplier_units / 10000}（美元）
     </p>
+    <label for="${prefix}-note">心得（選填）</label>
+    <textarea
+      id="${prefix}-note"
+      name="note"
+      rows="2"
+      maxlength="500"
+      placeholder="記下這場牌局的心得…"
+    >
+${esc(p.note || '')}</textarea
+    >
   `;
 }
 export function pointsFromForm(form) {
@@ -289,7 +299,9 @@ export function renderSession(s, state, { amount, number }) {
                         <strong>${p.rounds ?? '—'}</strong>
                       </div>
                     </div>
-                  `}${p.points !== null
+                  `}${!canEdit && p.points !== null && p.note
+                ? `<div class="result-note"><small>心得</small><p>${esc(p.note)}</p></div>`
+                : ''}${p.points !== null
                 ? /* HTML */ `
                     <div class="cash-summary">
                       實際金額

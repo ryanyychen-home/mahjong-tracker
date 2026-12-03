@@ -127,12 +127,14 @@
 
   button,
   input,
+  textarea,
   select,
   a {
     @apply touch-manipulation;
   }
   button,
   input,
+  textarea,
   select {
     font: inherit;
   }
@@ -154,6 +156,7 @@
   a:focus-visible,
   button:focus-visible,
   input:focus-visible,
+  textarea:focus-visible,
   select:focus-visible {
     @apply outline-2 outline-offset-4 outline-focus;
   }
@@ -176,8 +179,18 @@
     @apply mt-4 mb-2 block text-sm;
   }
   input,
-  select {
+  select,
+  textarea {
     @apply block min-h-11 w-full rounded-xl border border-line bg-paper px-3.5 py-3 text-ink transition-colors focus:border-focus disabled:bg-canvas disabled:text-muted;
+  }
+  textarea {
+    @apply resize-y;
+  }
+  .result-note {
+    @apply mt-4 border-t border-line pt-3;
+  }
+  .result-note p {
+    @apply my-1 whitespace-pre-wrap wrap-anywhere;
   }
   input[type='checkbox'] {
     @apply mr-2 inline-block size-[18px] min-h-[18px] shrink-0 align-middle accent-focus;
@@ -851,6 +864,7 @@
       @apply text-[13px];
     }
     input:not([type='checkbox']):not([type='radio']),
+    textarea,
     select {
       @apply text-base;
     }

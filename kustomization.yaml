@@ -46,6 +46,7 @@ configMapGenerator:
         migrations/004_profile_versions.sql,
         migrations/005_payments.sql,
         migrations/006_leave_sessions.sql,
+        migrations/007_result_notes.sql,
       ]
   - name: mahjong-package
     files: [package.json]

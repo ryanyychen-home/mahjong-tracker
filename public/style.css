@@ -314,10 +314,10 @@
       background-size: 360px 390px;
     }
   }
-  button, input, select, a {
+  button, input, textarea, select, a {
     touch-action: manipulation;
   }
-  button, input, select {
+  button, input, textarea, select {
     font: inherit;
   }
   button {
@@ -357,7 +357,7 @@
     color: inherit;
     text-decoration-line: none;
   }
-  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
     outline-style: var(--tw-outline-style);
     outline-width: 2px;
     outline-offset: 4px;
@@ -407,7 +407,7 @@
     font-size: var(--text-sm);
     line-height: var(--tw-leading, var(--text-sm--line-height));
   }
-  input, select {
+  input, select, textarea {
     display: block;
     min-height: calc(var(--spacing) * 11);
     width: 100%;
@@ -431,6 +431,21 @@
     &:disabled {
       color: var(--muted);
     }
+  }
+  textarea {
+    resize: vertical;
+  }
+  .result-note {
+    margin-top: calc(var(--spacing) * 4);
+    border-top-style: var(--tw-border-style);
+    border-top-width: 1px;
+    border-color: var(--line);
+    padding-top: calc(var(--spacing) * 3);
+  }
+  .result-note p {
+    margin-block: var(--spacing);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
   input[type='checkbox'] {
     margin-right: calc(var(--spacing) * 2);
@@ -2025,7 +2040,7 @@
     label {
       font-size: 13px;
     }
-    input:not([type='checkbox']):not([type='radio']), select {
+    input:not([type='checkbox']):not([type='radio']), textarea, select {
       font-size: var(--text-base);
       line-height: var(--tw-leading, var(--text-base--line-height));
     }

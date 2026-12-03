@@ -161,8 +161,9 @@ test('migration preserves existing players, sessions and results', async (t) => 
   assert.equal(s.status, 'settled');
   assert.equal(s.multiplier_units, 2500);
   assert.equal(app.db.prepare('SELECT points FROM results').get().points, 0);
+  assert.equal(app.db.prepare('SELECT note FROM results').get().note, '');
   app.db.close();
   app = createApp({ dbPath: file, password: 'migration-password' });
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 6);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 7);
   app.db.close();
 });
