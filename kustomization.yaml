@@ -24,6 +24,7 @@ configMapGenerator:
         public/stats.js,
         public/money.js,
         public/session-ui.js,
+        public/session-time.js,
         public/theme.js,
         public/player-name.js,
         public/router.js,
@@ -53,6 +54,7 @@ configMapGenerator:
         migrations/005_payments.sql,
         migrations/006_leave_sessions.sql,
         migrations/007_result_notes.sql,
+        migrations/008_session_start_time.sql,
       ]
   - name: mahjong-package
     files: [package.json]

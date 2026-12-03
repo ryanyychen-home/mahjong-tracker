@@ -429,6 +429,9 @@
   .badge.settled {
     @apply bg-lavender text-lavender-ink;
   }
+  .badge.future {
+    @apply border border-ranking-strip-line bg-ranking-strip text-ink;
+  }
   .session-status {
     @apply inline-flex items-center gap-1.5;
   }
@@ -452,7 +455,10 @@
     @apply min-w-0 truncate;
   }
   .session-date {
-    @apply flex items-center gap-1;
+    @apply flex flex-wrap items-center gap-1;
+  }
+  .session-time {
+    @apply ml-1 text-xs tracking-normal text-muted;
   }
   .session-rename {
     @apply inline-flex size-6 min-h-6 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-lavender-ink hover:bg-lavender;
@@ -463,8 +469,14 @@
   .session-detail-settings {
     @apply mt-4 border-t border-line pt-3;
   }
+  .session-settings-heading {
+    @apply flex items-center gap-1;
+  }
+  .session-settings-heading h2 {
+    @apply m-0 text-sm text-muted;
+  }
   .session-meta {
-    @apply my-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted;
+    @apply my-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted sm:text-base;
   }
   .session-meta strong {
     @apply text-ink;
@@ -525,6 +537,9 @@
   }
   .avatar {
     @apply inline-grid size-8 place-items-center rounded-full bg-lavender text-xs text-lavender-ink;
+  }
+  .avatar.avatar-self {
+    @apply bg-ranking-strip text-ink ring-[3px] ring-ranking-strip-line ring-offset-2 ring-offset-card;
   }
   .empty {
     @apply my-5 rounded-2xl border border-dashed border-line bg-paper/60 px-4 py-10 text-center leading-7 text-muted;
@@ -794,11 +809,52 @@
   .payment-overview strong {
     @apply my-2 block text-ranking-value wrap-anywhere;
   }
+  .session-history {
+    @apply mt-5;
+  }
+  .session-history > summary {
+    @apply mb-4 flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-line bg-card px-4 py-3 text-sm text-lavender-ink transition-colors hover:bg-lavender focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus;
+  }
+  .session-history > summary::-webkit-details-marker {
+    display: none;
+  }
+  .session-history > summary svg {
+    @apply size-4 transition-transform;
+  }
+  .session-history .history-collapse,
+  .session-history[open] .history-expand {
+    display: none;
+  }
+  .session-history[open] .history-collapse {
+    display: inline;
+  }
+  .session-history[open] > summary svg {
+    @apply rotate-180;
+  }
   .sessions-grid {
     @apply grid gap-5 min-[850px]:grid-cols-2;
   }
   .sessions-grid .card {
     @apply m-0;
+  }
+  .session-card {
+    @apply relative transition-[transform,border-color] duration-200 ease-out hover:border-lavender-ink/50;
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .session-card:hover {
+      @apply scale-[1.015];
+    }
+  }
+  .session-card .session-title-row h3 a::after {
+    content: '';
+    @apply absolute inset-0 cursor-pointer rounded-[inherit];
+  }
+  .session-card:has(.session-title-row h3 a:focus-visible) {
+    @apply outline-2 outline-offset-4 outline-focus;
+  }
+  .session-card .session-results-preview a,
+  .session-card [data-note-toggle] {
+    @apply relative z-10;
   }
   .scoring-fields {
     @apply grid grid-cols-[1fr_1fr_1.3fr] gap-3;
@@ -821,6 +877,48 @@
   .participant-grid .card {
     @apply m-0;
   }
+  .participant-own {
+    @apply border-ranking-strip-line bg-ranking-strip/60 min-[650px]:col-span-full;
+  }
+  .future-player-grid {
+    @apply gap-3 min-[650px]:grid-cols-3;
+  }
+  .participant-grid .participant-future {
+    @apply p-3 sm:p-4;
+  }
+  .participant-future .card-top h3 {
+    @apply mb-0 text-base;
+  }
+  .participant-future .result-summary {
+    @apply mt-2 mb-0 gap-2;
+  }
+  .participant-future .result-summary small {
+    @apply text-xs leading-5;
+  }
+  .participant-future .result-summary strong {
+    @apply mt-1 text-base leading-6;
+  }
+  .participant-current {
+    @apply border-ranking-strip-line bg-ranking-strip/60;
+  }
+  .result-entry-grid {
+    @apply grid min-w-0 gap-x-6;
+  }
+  .result-score-fields,
+  .result-notes {
+    @apply min-w-0;
+  }
+  @media (min-width: 850px) {
+    .participant-own .result-entry-grid {
+      @apply grid-cols-2;
+    }
+    .participant-own .result-notes {
+      @apply flex flex-col;
+    }
+    .participant-own .result-notes textarea {
+      @apply min-h-32 flex-1;
+    }
+  }
   .participant h3 {
     @apply wrap-anywhere;
   }
@@ -829,6 +927,12 @@
   }
   .outcome legend {
     @apply mb-2 text-xs text-muted;
+  }
+  .result-entry-grid .result-fields label,
+  .result-entry-grid .result-notes label,
+  .result-entry-grid .outcome legend,
+  .result-entry-grid .outcome label {
+    @apply text-base sm:text-lg;
   }
   .outcome label {
     @apply relative m-0 flex-1;
@@ -869,7 +973,7 @@
     @apply mt-2 block;
   }
   .entry-actions {
-    @apply flex items-center gap-3;
+    @apply mt-5 flex items-center gap-3;
   }
   .entry-actions .primary {
     @apply m-0 w-auto flex-1;
@@ -1003,6 +1107,42 @@
     }
     .card {
       @apply my-3 p-4;
+    }
+    .sessions-grid {
+      @apply gap-4;
+    }
+    .sessions-grid .session-card {
+      @apply p-4;
+    }
+    .session-card .card-top p {
+      @apply my-0;
+    }
+    .session-card .session-title-row h3 {
+      @apply mt-2 mb-1 truncate;
+    }
+    .session-card .session-meta {
+      @apply my-4 grid grid-cols-3 gap-x-3 gap-y-2;
+    }
+    .session-card .session-meta > span {
+      @apply flex flex-col gap-1;
+    }
+    .session-card .session-meta strong {
+      @apply text-base;
+    }
+    .session-card .session-foot {
+      @apply pt-3;
+    }
+    .session-card .avatar {
+      @apply size-[30px];
+    }
+    .session-card .session-results-preview {
+      @apply mb-3 pt-3;
+    }
+    .session-card .session-results-preview > p {
+      @apply mb-2;
+    }
+    .session-card .session-results-preview dl {
+      @apply gap-x-4 gap-y-3;
     }
     .section-head {
       @apply mt-5 mb-3;

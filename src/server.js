@@ -6,6 +6,7 @@ import { dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playerNameKey } from '../public/player-name.js';
 import { isAppPath } from '../public/router.js';
+import { sessionPhase, sessionStartTime } from '../public/session-time.js';
 import { paymentService } from './payments.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,12 +15,19 @@ const fail = (status, message) => {
   throw Object.assign(new Error(message), { status });
 };
 const integer = (value) => Number.isSafeInteger(value) && value > 0 && value <= 1000000;
+function startTime(value, date) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
+    fail(400, '請輸入有效時間（00:00–23:59）。');
+  if (sessionStartTime({ date, start_time: value }) === null)
+    fail(400, '此時間因夏令時間調整而不存在，請選擇其他時間。');
+  return value;
+}
 export function parsePoints(value) {
-  if (typeof value !== 'string' || !/^[+-]?\d{1,9}(\.\d{1,2})?$/.test(value.trim()))
-    fail(400, '請輸入淨輸贏，最多兩位小數；零分請明確輸入 0。');
-  const v = value.trim(),
-    [whole, fraction = ''] = v.replace(/^[+-]/, '').split('.');
-  const units = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  if (typeof value !== 'string' || !/^[+-]?\d{1,9}$/.test(value.trim()))
+    fail(400, '淨輸贏必須為整數；零分請明確輸入 0。');
+  const v = value.trim();
+  const units = Number(v.replace(/^[+-]/, '')) * 100;
   if (units > 100000000000) fail(400, '點數超出範圍。');
   return v.startsWith('-') ? -units : units;
 }
@@ -351,8 +359,9 @@ export function createApp({
         const rounds = body.totalRounds ?? null;
         if (rounds !== null && !integer(rounds)) fail(400, '總將數必須為正整數。');
         const [base, tai, multiplier] = scoring();
+        const time = startTime(body.startTime, body.date);
         run(
-          'INSERT INTO sessions(id,date,title,total_rounds,base_units,tai_units,multiplier_units) VALUES (?,?,?,?,?,?,?)',
+          'INSERT INTO sessions(id,date,title,total_rounds,base_units,tai_units,multiplier_units,start_time) VALUES (?,?,?,?,?,?,?,?)',
           randomUUID(),
           body.date,
           body.title.trim(),
@@ -360,6 +369,7 @@ export function createApp({
           base,
           tai,
           multiplier,
+          time,
         );
       } else {
         const match = url.pathname.match(
@@ -380,9 +390,14 @@ export function createApp({
             )
               fail(400, '請輸入有效日期。');
 
-            run(
-              'UPDATE sessions SET date=?,version=version+1,revision=revision+1 WHERE id=?',
+            const time = startTime(
+              body.startTime === undefined ? s.start_time : body.startTime,
               body.date,
+            );
+            run(
+              'UPDATE sessions SET date=?,start_time=?,version=version+1,revision=revision+1 WHERE id=?',
+              body.date,
+              time,
               id,
             );
             return;
@@ -418,6 +433,11 @@ export function createApp({
             return;
           }
           if (s.status === 'settled') fail(409, '牌局已結算，請由管理員重新開放。');
+          if (
+            ['result', 'delete-result', 'settle'].includes(action) &&
+            sessionPhase(s) === 'future'
+          )
+            fail(400, '未來牌局尚未開放填寫成績或結算；請於預定開始時間（洛杉磯時間）後再試。');
           if (action === 'join') {
             run(
               'INSERT INTO participation(session_id,player_id) VALUES (?,?) ON CONFLICT(session_id,player_id) DO UPDATE SET left_at=NULL WHERE participation.left_at IS NOT NULL',

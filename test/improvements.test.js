@@ -16,6 +16,8 @@ test('win/loss selection and exact money conversion with varying multipliers', (
   assert.equal(pointsFromForm(form('zero', '')), '0');
   assert.throws(() => pointsFromForm(form('win', '-100')));
   assert.throws(() => pointsFromForm(form('loss', '')));
+  assert.throws(() => pointsFromForm(form('win', '1.5')));
+  assert.throws(() => pointsFromForm(form('loss', '1.0')));
   assert.equal(formatMoney(moneyMicros(10000, 2500)), '贏 +$25.00');
   assert.equal(formatMoney(moneyMicros(-1, 2500)), '輸 −$0.0025');
   assert.equal(formatMoney(moneyMicros(1, 1)), '贏 +$0.000001');
@@ -164,6 +166,10 @@ test('migration preserves existing players, sessions and results', async (t) => 
   assert.equal(app.db.prepare('SELECT note FROM results').get().note, '');
   app.db.close();
   app = createApp({ dbPath: file, password: 'migration-password' });
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 7);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 8);
+  assert.equal(
+    app.db.prepare('SELECT start_time FROM sessions WHERE id=?').get('s').start_time,
+    null,
+  );
   app.db.close();
 });

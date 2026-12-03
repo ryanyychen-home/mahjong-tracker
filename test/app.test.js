@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, parsePoints } from '../src/server.js';
 
-test('exact decimal point parsing distinguishes missing and zero', () => {
+test('whole-point parsing distinguishes missing and zero and rejects decimals', () => {
   assert.equal(parsePoints('0'), 0);
-  assert.equal(parsePoints('-0.10'), -10);
-  assert.equal(parsePoints('+10.01'), 1001);
-  for (const bad of ['', null, 0, '0.001', '1e3', 'NaN']) assert.throws(() => parsePoints(bad));
+  assert.equal(parsePoints('-10'), -1000);
+  assert.equal(parsePoints('+10'), 1000);
+  for (const bad of ['', null, 0, '0.001', '1.5', '1.0', '1e3', 'NaN'])
+    assert.throws(() => parsePoints(bad));
 });
 test('complete rotating-player lifecycle, persistent identity, permissions and concurrent writes', async (t) => {
   const password = 'testing-password-123';
@@ -58,24 +59,25 @@ test('complete rotating-player lifecycle, persistent identity, permissions and c
   assert.equal((await admin('state')).sessions[0].participants.length, 6);
   await a.call(path + '/result', { playerId: b.id, points: '0', rounds: 1, version: 0 }, 403);
   await a.call(path + '/result', { points: '', rounds: 1, version: 0 }, 400);
+  await a.call(path + '/result', { points: '1.5', rounds: 1, version: 0 }, 400);
   await a.call(path + '/result', { points: '0', rounds: 5, version: 0 }, 400);
   await a.call(path + '/settings', { totalRounds: 4, finalized: true, version: 0 }, 403);
   await admin(path + '/settle', { version: 0 }, 400);
   await admin(path + '/settings', { totalRounds: 4, finalized: true, version: 0 });
   await admin(path + '/settings', { totalRounds: 4, finalized: true, version: 0 }, 409);
   await admin(path + '/settle', { version: 1 }, 400);
-  const values = ['0.10', '0.20', '-0.30', '100', '-100', '0'];
+  const values = ['10', '20', '-30', '100', '-100', '0'];
   const rounds = [4, 4, 3, 2, 2, 1];
   for (let i = 0; i < 6; i++)
     await people[i].call(path + '/result', { points: values[i], rounds: rounds[i], version: 0 });
-  await a.call(path + '/result', { points: '0.10', rounds: 4, version: 0 }, 409);
+  await a.call(path + '/result', { points: '10', rounds: 4, version: 0 }, 409);
   const requests = await Promise.all([
-    a.call(path + '/result', { points: '0.11', rounds: 4, version: 1 }),
-    admin(path + '/result', { playerId: a.id, points: '0.11', rounds: 4, version: 1 }, 409),
+    a.call(path + '/result', { points: '11', rounds: 4, version: 1 }),
+    admin(path + '/result', { playerId: a.id, points: '11', rounds: 4, version: 1 }, 409),
   ]);
   assert.equal(requests.length, 2);
   await admin(path + '/settle', { version: 1 }, 400);
-  await admin(path + '/result', { playerId: a.id, points: '0.10', rounds: 4, version: 2 });
+  await admin(path + '/result', { playerId: a.id, points: '10', rounds: 4, version: 2 });
   await admin(path + '/settings', { totalRounds: 3, finalized: true, version: 1 }, 400);
   await admin(path + '/settle', { version: 1 });
   s = (await admin('state')).sessions[0];

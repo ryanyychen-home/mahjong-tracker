@@ -1,5 +1,13 @@
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
-import { renderSession, sessionHeading, scoringFields, pointsFromForm } from './session-ui.js';
+import {
+  renderSession,
+  sessionHeading,
+  scoringFields,
+  pointsFromForm,
+  sessionSettingsForm,
+  resultForm,
+  sessionStatus,
+} from './session-ui.js';
 import {
   settledSessions,
   playerTotals,
@@ -13,6 +21,7 @@ import { resolveRoute, isAppPath, legacyDestination } from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
 import { enableLightDismiss } from './dialog.js';
 import { enableNotePreviews } from './note-preview.js';
+import { pacificDate, sessionPhase } from './session-time.js';
 let paymentView = null,
   paymentLoading = false,
   paymentError = '',
@@ -22,6 +31,7 @@ let state,
   chartPlayerId,
   chartSelection = null;
 const recordOrder = new Map();
+const twoColumnSessions = window.matchMedia('(min-width: 850px)');
 const $ = (s) => document.querySelector(s),
   esc = (v) =>
     String(v ?? '').replace(
@@ -43,7 +53,14 @@ function recordSortButton(key) {
   const oldest = recordOrder.get(key) === 'oldest';
   return `<button type="button" data-record-sort="${esc(key)}" title="切換為${oldest ? '由新到舊' : '由舊到新'}" aria-label="牌局紀錄排序，目前${oldest ? '由舊到新' : '由新到舊'}，點選切換">${oldest ? '由舊到新 ↑' : '由新到舊 ↓'}</button>`;
 }
+function positionToast() {
+  const element = $('#toast');
+  // Native modal dialogs live above every body-level z-index.
+  const parent = $('#modal').open ? $('#modal') : document.body;
+  if (element.parentNode !== parent) parent.append(element);
+}
 function toast(message) {
+  positionToast();
   $('#toast').textContent = message;
   $('#toast').style.display = 'block';
   clearTimeout(toast.timer);
@@ -94,6 +111,7 @@ async function loadPayments() {
 function modal(html) {
   $('#modal-body').innerHTML = html;
   if (!$('#modal').open) $('#modal').showModal();
+  positionToast();
 }
 function close() {
   $('#modal').close();
@@ -114,6 +132,9 @@ function bindForm(id, fn, successMessage = '已儲存。') {
       if (button) button.disabled = false;
     }
   });
+}
+function adminAccessButton() {
+  return `<button type="button" class="choice profile-switch" data-admin-access>${state.admin ? '退出管理員模式' : '管理員登入'}</button>`;
 }
 function currentProfileModal() {
   const player = state.players.find((p) => p.id === state.playerId);
@@ -145,6 +166,7 @@ function currentProfileModal() {
     </form>
     <hr class="divider" />
     <button id="switch-profile" class="choice profile-switch" type="button">切換玩家</button>
+    ${adminAccessButton()}
   `);
   $('#edit-name').addEventListener('input', (event) => {
     const input = event.target;
@@ -187,6 +209,7 @@ function profileModal() {
     <div class="eyebrow">歡迎來到 Pei了U來 麻將館</div>
     <h2>今天，你是哪位玩家？</h2>
     <p class="muted">選擇後，這個瀏覽器會記住你。玩家姓名與 Zelle 資訊皆公開。</p>
+    ${adminAccessButton()}
     <div class="profile-modes" role="group" aria-label="玩家身分">
       <button
         type="button"
@@ -307,10 +330,11 @@ function nav(active) {
   `;
 }
 function sessionCard(s) {
-  const sum = s.participants.reduce((a, p) => a + (p.points ?? 0), 0),
-    done = s.participants.filter((p) => p.points !== null).length;
+  const avatarPlayers = s.participants.slice(0, 6);
+  const me = s.participants.find((p) => p.id === state.playerId);
+  if (me && !avatarPlayers.includes(me)) avatarPlayers[avatarPlayers.length - 1] = me;
   return /* HTML */ `
-    <article class="card">
+    <article class="card session-card">
       ${sessionHeading(s)}
       <div class="session-meta">
         <span>
@@ -324,14 +348,6 @@ function sessionCard(s) {
         <span>
           總將數
           <strong>${s.total_rounds ?? '待確認'}</strong>
-        </span>
-        <span>
-          成績
-          <strong>${done} / ${s.participants.length}</strong>
-        </span>
-        <span>
-          點數合計
-          <strong>${number(sum / 100)}</strong>
         </span>
       </div>
       ${s.status === 'settled'
@@ -359,11 +375,17 @@ function sessionCard(s) {
         : ''}
       <div class="session-foot">
         <div class="avatars">
-          ${s.participants
-            .slice(0, 6)
+          ${avatarPlayers
             .map(
               (p) => /* HTML */ `
-                <span class="avatar" title="${esc(p.name)}">${esc(p.name.slice(0, 1))}</span>
+                <span
+                  class="avatar ${p.id === state.playerId ? 'avatar-self' : ''}"
+                  role="img"
+                  aria-label="${esc(p.name)}${p.id === state.playerId ? ' · 你已參與此牌局' : ''}"
+                  title="${esc(p.name)}${p.id === state.playerId ? ' · 你已參與此牌局' : ''}"
+                >
+                  ${esc(p.name.slice(0, 1))}
+                </span>
               `,
             )
             .join('') || '<span class="muted">等待玩家加入</span>'}${s.participants.length > 6
@@ -372,15 +394,21 @@ function sessionCard(s) {
               `
             : ''}
         </div>
-        <a href="/sessions/${s.id}">
-          <button>查看牌局 ↗</button>
-        </a>
       </div>
     </article>
   `;
 }
 function home() {
-  const active = state.sessions.filter((s) => s.status === 'active').reverse(),
+  const historyLimit = twoColumnSessions.matches ? 6 : 3;
+  const now = new Date();
+  const active = state.sessions.filter((s) => sessionPhase(s, now) === 'active').reverse(),
+    future = state.sessions
+      .filter((s) => sessionPhase(s, now) === 'future')
+      .sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          (a.start_time || '08:00').localeCompare(b.start_time || '08:00'),
+      ),
     history = settled().slice().reverse(),
     me = state.players.find((p) => p.id === state.playerId),
     t = me && totals(me);
@@ -427,11 +455,37 @@ function home() {
     ${!active.length
       ? '<div class="empty">還沒有進行中的牌局。<br>由管理員建立下一場相聚。</div>'
       : ''}
+    ${future.length
+      ? `<div class="section-head"><h2>未來牌局</h2><span class="subtle">${future.length} 場牌局</span></div>
+        <div class="sessions-grid">${future.map(sessionCard).join('')}</div>`
+      : ''}
     <div class="section-head">
       <h2>已結算紀錄</h2>
       <span class="subtle">${history.length} 場牌局</span>
     </div>
-    <div class="sessions-grid">${history.map(sessionCard).join('')}</div>
+    <div class="sessions-grid">${history.slice(0, historyLimit).map(sessionCard).join('')}</div>
+    ${history.length > historyLimit
+      ? /* HTML */ `
+          <details class="session-history">
+            <summary>
+              <span class="history-expand">查看較早的 ${history.length - historyLimit} 場牌局</span>
+              <span class="history-collapse">收合較早牌局</span>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="m5 7.5 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </summary>
+            <div class="sessions-grid">
+              ${history.slice(historyLimit).map(sessionCard).join('')}
+            </div>
+          </details>
+        `
+      : ''}
     ${!history.length ? '<div class="empty">第一場牌局結算後，紀錄會出現在這裡。</div>' : ''}
   `;
 }
@@ -558,26 +612,33 @@ function playerPage(id) {
       settled().filter((s) => s.participants.some((r) => r.id === id)),
       `player:${id}`,
     );
+  const source = window.history.state?.profileSource;
+  const back =
+    typeof source === 'string' && resolveRoute(source.split(/[?#]/)[0]).page === 'session'
+      ? source
+      : '/rankings';
   return /* HTML */ `
-    <a href="/rankings" class="subtle">← 返回排行榜</a>
+    <a href="${esc(back)}" class="back-button">
+      ← ${back === '/rankings' ? '返回排行榜' : '返回牌局'}
+    </a>
     <h1>${esc(p.name)}</h1>
     <p class="profile-zelle">Zelle：${esc(p.zelle || '尚未填寫')}</p>
     <div class="stats">
       <div class="stat">
-        <span>累計淨輸贏</span>
-        <strong>${moneyMarkup(t.money)}</strong>
-        <small>${points(t.points)} 點</small>
+        <span>累計淨輸贏（點）</span>
+        <strong>${amount(t.points, false)}</strong>
+        <small>僅計入已結算牌局</small>
       </div>
       <div class="stat">
-        <span>平均每將輸贏</span>
-        <strong>${t.rounds ? amount(t.points / t.rounds) : '—'}</strong>
+        <span>平均每將輸贏（點）</span>
+        <strong>${t.rounds ? amount(t.points / t.rounds, false) : '—'}</strong>
         <small>分母：${t.rounds} 將</small>
       </div>
       <div class="stat">
-        <span>已結算牌局</span>
+        <span>累計參與將數</span>
         <strong>
-          ${t.count}
-          <small>場</small>
+          ${t.rounds}
+          <small>將</small>
         </strong>
       </div>
     </div>
@@ -877,7 +938,6 @@ function render() {
     : '選擇玩家';
   $('#identity').setAttribute('aria-label', currentName ? `${currentName}的個人資料` : '選擇玩家');
   $('#identity').title = currentName ? `${currentName}的個人資料` : '選擇玩家';
-  $('#admin').textContent = state.admin ? '退出管理員模式' : '管理員登入';
   const content =
     route.page === 'sessions'
       ? home()
@@ -907,7 +967,15 @@ function render() {
     void loadPayments();
 }
 function navigate(destination, replace = false) {
-  history[replace ? 'replaceState' : 'pushState']({}, '', destination);
+  const navigationState = {};
+  if (resolveRoute(destination.split(/[?#]/)[0]).page === 'player') {
+    const current = resolveRoute(location.pathname);
+    if (current.page === 'session')
+      navigationState.profileSource = location.pathname + location.search + location.hash;
+    else if (current.page === 'player' && history.state?.profileSource)
+      navigationState.profileSource = history.state.profileSource;
+  }
+  history[replace ? 'replaceState' : 'pushState'](navigationState, '', destination);
   if (state) {
     render();
     scrollToPage();
@@ -950,10 +1018,12 @@ document.addEventListener('keydown', (event) => {
 $('#identity').onclick = currentProfileModal;
 $('.close').onclick = close;
 enableLightDismiss($('#modal'));
-$('#admin').onclick = async () => {
+$('#modal').addEventListener('close', positionToast);
+async function adminAccess() {
   if (state.admin) {
     try {
       await api('admin/logout', {});
+      close();
       await refresh();
       toast('已退出管理員模式。');
     } catch (e) {
@@ -965,7 +1035,7 @@ $('#admin').onclick = async () => {
     '<h2>管理員登入</h2><p class="muted">管理員模式僅授權這個瀏覽器，有效期為 30 天。切換玩家不影響權限。</p><form id="admin-form"><label for="password">管理員密碼</label><input id="password" name="password" type="password" autocomplete="current-password" required><button class="primary">登入</button></form>',
   );
   bindForm('#admin-form', (data) => api('admin/login', { password: data.get('password') }));
-};
+}
 document.addEventListener('change', (e) => {
   if (e.target.matches('[data-chart-all]')) {
     chartPlayers = new Set(
@@ -985,6 +1055,10 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-admin-access]')) {
+    await adminAccess();
+    return;
+  }
   const sortButton = e.target.closest('[data-record-sort]');
   if (sortButton) {
     const key = sortButton.dataset.recordSort;
@@ -1199,15 +1273,32 @@ document.addEventListener('click', async (e) => {
   const { action, id, player } = b.dataset,
     s = state.sessions.find((s) => s.id === id);
   try {
+    if (action === 'settings') {
+      if (!state.admin || s.status !== 'active') return;
+      modal(`<h2>編輯牌局設定</h2>${sessionSettingsForm(s)}`);
+    }
+    if (action === 'edit-result') {
+      if (!state.admin || sessionPhase(s) !== 'active') return;
+      const participant = s.participants.find((p) => p.id === player);
+      if (!participant) return;
+      modal(`<h2>編輯${esc(participant.name)}的成績</h2>${resultForm(s, participant)}`);
+    }
     if (action === 'date') {
-      modal(`<h2>更改牌局日期</h2>
+      modal(`<h2>更改牌局日期與時間</h2>
         <form id="date-session-form">
           <label for="session-date">牌局日期 *</label>
           <input id="session-date" type="date" name="date" value="${esc(s.date)}" required />
+          <label for="session-time">開始時間（選填，洛杉磯時間）</label>
+          <input id="session-time" type="time" name="startTime" step="60" value="${esc(s.start_time || '')}" />
+          <p class="subtle">未設定時間時，預設於牌局當天 08:00 開始。</p>
           <button class="primary" type="submit">儲存日期</button>
         </form>`);
       bindForm('#date-session-form', (data) =>
-        api(`sessions/${id}/date`, { date: data.get('date'), version: s.version }),
+        api(`sessions/${id}/date`, {
+          date: data.get('date'),
+          startTime: data.get('startTime') || null,
+          version: s.version,
+        }),
       );
     }
     if (action === 'rename') {
@@ -1235,6 +1326,12 @@ document.addEventListener('click', async (e) => {
         <form id="create-form">
           <label for="date">牌局日期 *</label>
           <input id="date" type="date" name="date" required />
+          <label for="create-time">開始時間（選填，洛杉磯時間）</label>
+          <input id="create-time" type="time" name="startTime" step="60" />
+          <p class="subtle">
+            依洛杉磯時間（含夏令時間），到預定時間後列為進行中；未設定時間時預設為當天
+            08:00。此前可預先加入。
+          </p>
           <label for="title">標題（選填）</label>
           <input id="title" name="title" maxlength="100" placeholder="例如：週末好友局" />
           <label for="total">總將數（選填）</label>
@@ -1252,12 +1349,11 @@ document.addEventListener('click', async (e) => {
           <button class="primary">建立牌局</button>
         </form>
       `);
-      const d = new Date();
-      $('#date').value =
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      $('#date').value = pacificDate();
       bindForm('#create-form', (f) =>
         api('sessions', {
           date: f.get('date'),
+          startTime: f.get('startTime') || null,
           title: f.get('title'),
           totalRounds: f.get('total') ? Number(f.get('total')) : null,
           base: f.get('base'),
@@ -1331,9 +1427,10 @@ document.addEventListener('click', async (e) => {
       });
     }
     if (action === 'settle' || action === 'reopen') {
-      const warning =
-        s.total_rounds &&
-        s.participants.reduce((a, p) => a + (p.rounds || 0), 0) !== s.total_rounds * 4;
+      const balance = s.participants.reduce((sum, p) => sum + (p.points ?? 0), 0);
+      const rounds = s.participants.reduce((sum, p) => sum + (p.rounds ?? 0), 0);
+      const unbalanced = action === 'settle' && balance !== 0;
+      const warning = s.total_rounds && rounds !== s.total_rounds * 4;
       modal(/* HTML */ `
         <h2>${action === 'settle' ? '結算牌局' : '重新開放牌局'}？</h2>
         <p class="muted">
@@ -1341,11 +1438,16 @@ document.addEventListener('click', async (e) => {
             ? '結算後，此牌局將計入排行榜。需要修改時，管理員可重新開放。'
             : '本牌局將暫時移出排行榜，玩家也能再次編輯自己的成績。'}
         </p>
+        ${unbalanced
+          ? `<p class="warning" role="alert">淨輸贏合計為 ${number(balance / 100)} 點，必須剛好為 0 才能結算。請先更正玩家成績。</p>`
+          : ''}
         <form id="confirm-form">
           ${action === 'settle' && warning
-            ? '<label class="checkbox-label warning"><input name="ack" type="checkbox" required>我已確認這是三人牌局或其他輪替情況，參與將數正確，同意結算。</label>'
+            ? `<p class="warning">參與將數合計 ${rounds}，與總將數 × 4（${s.total_rounds * 4}）不同。</p><label class="checkbox-label"><input name="ack" type="checkbox" required>我已確認這是三人牌局或其他輪替情況，參與將數正確，同意結算。</label>`
             : ''}
-          <button class="primary">確認${action === 'settle' ? '結算' : '重新開放'}</button>
+          <button class="primary" ${unbalanced ? 'disabled' : ''}>
+            確認${action === 'settle' ? '結算' : '重新開放'}
+          </button>
         </form>
       `);
       bindForm('#confirm-form', (f) =>
@@ -1366,7 +1468,7 @@ document.addEventListener('submit', async (e) => {
   if (button) button.disabled = true;
   // Saving one card must not discard unfinished entries in the other cards.
   const drafts = [...document.querySelectorAll('form[data-dirty="true"]')]
-    .filter((other) => other !== form)
+    .filter((other) => other !== form && (!other.closest('dialog') || other.closest('dialog').open))
     .map((other) => ({
       selector: other.dataset.resultForm
         ? `[data-result-form="${other.dataset.resultForm}"][data-player="${other.dataset.player}"]`
@@ -1399,6 +1501,7 @@ document.addEventListener('submit', async (e) => {
         multiplier: data.get('multiplier'),
       });
     }
+    if (form.closest('dialog')) close();
     await refresh();
     for (const draft of drafts) {
       const restored = document.querySelector(draft.selector);
@@ -1433,6 +1536,8 @@ function updateResultPreview(e) {
   const form = e.target.closest('[data-result-form]');
   if (!form) return;
   const zero = form.elements.outcome.value === 'zero';
+  if (zero) form.elements.magnitude.value = '0';
+  else if (form.elements.magnitude.disabled) form.elements.magnitude.value = '';
   form.elements.magnitude.disabled = zero;
   form.elements.magnitude.required = !zero;
   const data = new FormData(form),
@@ -1449,6 +1554,44 @@ function updateResultPreview(e) {
     display.classList.remove('positive', 'negative');
   }
 }
+let sessionTimeKey;
+function refreshSessionTime() {
+  if (!state) return;
+  const now = new Date();
+  const key = state.sessions.map((s) => `${s.id}:${sessionPhase(s, now)}`).join('|');
+  if (sessionTimeKey !== undefined && key !== sessionTimeKey) {
+    const route = resolveRoute(location.pathname);
+    if (route.page === 'sessions') render();
+    else if (route.page === 'session') {
+      const session = state.sessions.find((s) => s.id === route.id);
+      const badge = $('.session-detail-card .session-status');
+      if (session && badge) {
+        if (badge.classList.contains('future') && sessionPhase(session, now) === 'active') {
+          render();
+          sessionTimeKey = key;
+          return;
+        }
+        badge.outerHTML = sessionStatus(session);
+        const join = $('.session-detail-card [data-action="join"]');
+        if (join)
+          join.textContent = sessionPhase(session, now) === 'future' ? '預先加入' : '加入牌局';
+      }
+    }
+  }
+  sessionTimeKey = key;
+}
+setInterval(refreshSessionTime, 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshSessionTime();
+});
+window.addEventListener('pageshow', refreshSessionTime);
+
+twoColumnSessions.addEventListener('change', () => {
+  if (!state || resolveRoute(location.pathname).page !== 'sessions') return;
+  const expanded = $('.session-history')?.open;
+  render();
+  if (expanded && $('.session-history')) $('.session-history').open = true;
+});
 window.addEventListener('popstate', () => {
   render();
   scrollToPage();

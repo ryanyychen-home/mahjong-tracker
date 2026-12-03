@@ -35,7 +35,7 @@ test('result notes are optional, public, safely rendered, versioned, and locked 
   await a('players', { name: '心得甲' });
   await b('players', { name: '心得乙' });
   const aid = (await a('state')).playerId;
-  await admin('sessions', { date: '2026-12-03', title: '心得測試', totalRounds: 1 });
+  await admin('sessions', { date: '2026-12-02', title: '心得測試', totalRounds: 1 });
   let s = (await a('state')).sessions[0];
   const path = `sessions/${s.id}`;
   await a(path + '/join', {});
