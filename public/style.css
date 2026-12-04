@@ -2422,6 +2422,36 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: calc(var(--spacing) * 3);
   }
+  .app-refresh {
+    margin-top: calc(var(--spacing) * -1);
+    margin-bottom: var(--spacing);
+    margin-left: auto;
+    display: grid;
+    width: calc(var(--spacing) * 10);
+    height: calc(var(--spacing) * 10);
+    min-height: calc(var(--spacing) * 10);
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: calc(infinity * 1px);
+    border-color: transparent;
+    background-color: transparent;
+    padding: 0px;
+    color: var(--muted);
+    &:hover {
+      @media (hover: hover) {
+        background-color: var(--lavender);
+      }
+    }
+    &:hover {
+      @media (hover: hover) {
+        color: var(--lavender-ink);
+      }
+    }
+  }
+  .app-refresh svg {
+    width: calc(var(--spacing) * 5);
+    height: calc(var(--spacing) * 5);
+  }
   .range-ledger {
     margin-block: calc(var(--spacing) * 4);
     display: flex;

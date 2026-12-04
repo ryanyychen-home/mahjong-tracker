@@ -165,6 +165,9 @@ function bindForm(id, fn, successMessage = '已儲存。') {
 function adminAccessButton() {
   return `<button type="button" class="choice profile-switch" data-admin-access>${state.admin ? '退出管理員模式' : '管理員登入'}</button>`;
 }
+function refreshAppButton() {
+  return `<button type="button" class="app-refresh" data-refresh-app aria-label="重新整理" title="重新整理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"/></svg></button>`;
+}
 function appearanceSettings() {
   const selected = document.documentElement.dataset.appearance || 'system';
   const icons = {
@@ -491,6 +494,7 @@ function nav(active) {
       >
         付款與收款
       </a>
+      ${refreshAppButton()}
     </nav>
   `;
 }
@@ -1217,6 +1221,12 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const refreshApp = e.target.closest('[data-refresh-app]');
+  if (refreshApp) {
+    refreshApp.disabled = true;
+    window.location.reload();
+    return;
+  }
   const copyZelle = e.target.closest('[data-copy-zelle]');
   if (copyZelle) {
     copyZelle.disabled = true;

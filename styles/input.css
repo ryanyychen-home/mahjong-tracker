@@ -1009,6 +1009,12 @@
   .game-range-fields {
     @apply grid grid-cols-2 gap-3;
   }
+  .app-refresh {
+    @apply -mt-1 mb-1 ml-auto grid size-10 min-h-10 shrink-0 place-items-center rounded-full border-transparent bg-transparent p-0 text-muted hover:bg-lavender hover:text-lavender-ink;
+  }
+  .app-refresh svg {
+    @apply size-5;
+  }
   .range-ledger {
     @apply my-4 flex flex-col gap-3;
   }
