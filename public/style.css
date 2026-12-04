@@ -2533,6 +2533,38 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: calc(var(--spacing) * 3);
   }
+  .my-score-actions {
+    margin-bottom: calc(var(--spacing) * 4);
+    border-radius: var(--radius-2xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: var(--ranking-strip-line);
+    background-color: var(--ranking-strip);
+    padding: calc(var(--spacing) * 3);
+    @media (width >= 40rem) {
+      display: flex;
+    }
+    @media (width >= 40rem) {
+      align-items: center;
+    }
+    @media (width >= 40rem) {
+      gap: calc(var(--spacing) * 4);
+    }
+  }
+  .my-score-actions button {
+    flex-shrink: 0;
+    @media (width < 40rem) {
+      width: 100%;
+    }
+  }
+  .my-score-actions p {
+    margin-bottom: 0px;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    @media (width >= 40rem) {
+      margin: 0px;
+    }
+  }
   .app-refresh {
     margin-top: calc(var(--spacing) * -1);
     margin-bottom: var(--spacing);

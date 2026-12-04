@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
 import { playerTotals } from '../public/stats.js';
 import { nextGameEntry, gameResultLedger } from '../public/game-ranges.js';
-import { resultForm } from '../public/session-ui.js';
+import { resultForm, renderSession } from '../public/session-ui.js';
 import { sessionChatShell } from '../public/session-chat.js';
 import { playerNotes } from '../public/player-notes.js';
 
@@ -185,10 +185,55 @@ test('range forms, ledgers and notes distinguish per-range results from session 
   assert.match(form, /name="startGame"/);
   assert.match(form, /name="endGame"/);
   assert.doesNotMatch(form, /name="rounds"/);
+  assert.equal(nextGameEntry(s, { joined_game: 3, entries: [] }).start_game, 3);
+  assert.equal(
+    nextGameEntry(s, { joined_game: 3, entries: [{ start_game: 3, end_game: 3 }] }).start_game,
+    4,
+  );
+  assert.equal(nextGameEntry(s, { joined_game: 5, entries: [] }).start_game, '');
+  assert.match(gameResultLedger(s, p, { amount: String }), /要更正已填寫的成績/);
   assert.match(gameResultLedger(s, p, { amount: String }), /第 3–4 將/);
   s.participants = [p];
   const chat = sessionChatShell(s, { playerId: 'p' });
   assert.match(chat, /First/);
   assert.match(chat, /Returned/);
   assert.match(chat, /第 3–4 將/);
+});
+
+test('players manage scores through their main button while row controls are admin-only', () => {
+  const s = {
+    id: 'session',
+    date: '2000-01-01',
+    status: 'active',
+    recording_mode: 'ranges',
+    total_rounds: 4,
+    base_units: 300,
+    tai_units: 100,
+    multiplier_units: 2500,
+    participants: [
+      { id: 'me', name: 'Me', points: 100, rounds: 1, entries: [] },
+      { id: 'other', name: 'Other', points: -100, rounds: 1, entries: [] },
+    ],
+  };
+  const state = { playerId: 'me', admin: false, sessions: [s] };
+  const html = renderSession(s, state, { amount: String });
+  assert.match(html, /填寫／修改我的成績/);
+  assert.equal((html.match(/data-action="edit-result"/g) || []).length, 1);
+  assert.doesNotMatch(html, /participant-result-actions|data-action="delete-result"/);
+  const admin = renderSession(s, { ...state, admin: true }, { amount: String });
+  assert.equal((admin.match(/data-action="edit-result"/g) || []).length, 3);
+  assert.equal((admin.match(/data-action="delete-result"/g) || []).length, 2);
+  // Editing/deleting remains available inside the management popup.
+  assert.match(
+    gameResultLedger(
+      s,
+      { ...s.participants[0], entries: [{ id: 'entry', start_game: 1, end_game: 1, points: 100 }] },
+      { amount: String },
+    ),
+    /data-action="delete-range-result"/,
+  );
+  assert.match(
+    resultForm({ ...s, recording_mode: 'total' }, s.participants[0]),
+    /data-action="delete-result"/,
+  );
 });

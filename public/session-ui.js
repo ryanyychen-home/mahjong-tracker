@@ -371,6 +371,12 @@ export function renderSession(s, state, { amount }) {
     ${future
       ? `<p class="subtle">可預先加入；牌局當天 ${esc(s.start_time || '08:00')}（洛杉磯時間）起開放填寫成績。</p>`
       : ''}
+    ${active && !future && joined
+      ? `<div class="my-score-actions">
+      <button type="button" class="primary" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(state.playerId)}">填寫／修改我的成績</button>
+      <p class="subtle">${s.recording_mode === 'ranges' ? '點此開啟自己的紀錄，新增、修改或刪除分段成績與心得。' : '點此填寫、修改或刪除自己的成績與心得。'}</p>
+    </div>`
+      : ''}
     <div class="${future ? 'participant-grid future-player-grid' : 'participant-results'}">
       ${s.participants
         .slice()
@@ -379,7 +385,7 @@ export function renderSession(s, state, { amount }) {
           const own = p.id === state.playerId;
           const removePlayer =
             state.admin && active
-              ? `<button type="button" class="session-rename danger-text" data-action="remove-player" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="移除${esc(p.name)}" title="移除玩家"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="m7 7 10 10M17 7 7 17"/></svg></button>`
+              ? `<button type="button" class="session-rename danger-text" data-action="remove-player" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="移除${esc(p.name)}" title="移除玩家"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M2 21v-2a7 7 0 0 1 14 0v2M17 10h5"/></svg></button>`
               : '';
           if (future) {
             const totals = playerTotals(state, p);
@@ -404,7 +410,7 @@ export function renderSession(s, state, { amount }) {
               </article>
             `;
           }
-          const editable = active && (own || state.admin);
+          const editable = active && state.admin;
           return /* HTML */ `
             <article class="participant-result-row ${own ? 'participant-current' : ''}">
               <div class="participant-result-heading">
@@ -412,7 +418,7 @@ export function renderSession(s, state, { amount }) {
                 ${editable
                   ? `<div class="participant-result-actions">
                   ${removePlayer}
-                  ${own && p.points !== null ? `<button type="button" class="session-rename danger-text" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="刪除自己的成績" title="刪除成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>` : ''}
+                  ${p.points !== null ? `<button type="button" class="session-rename danger-text" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="刪除${esc(p.name)}的成績" title="刪除成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>` : ''}
                   <button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="${p.points === null ? '填寫' : '編輯'}${esc(p.name)}的成績" title="${p.points === null ? '填寫' : '編輯'}成績">${pencilIcon}</button>
                 </div>`
                   : ''}
