@@ -171,33 +171,94 @@ function currentProfileModal() {
   modal(/* HTML */ `
     <h2>個人設定</h2>
     ${appearanceSettings()}
-    <h3>玩家資料</h3>
-    <form id="edit-profile-form">
-      <label for="edit-name">姓名 *</label>
-      <input
-        id="edit-name"
-        name="name"
-        value="${esc(player.name)}"
-        required
-        maxlength="12"
-        autocomplete="name"
-        aria-describedby="edit-name-feedback"
-      />
-      <p id="edit-name-feedback" class="negative" role="status" hidden></p>
-      <label for="edit-zelle">Zelle（選填）</label>
-      <input
-        id="edit-zelle"
-        name="zelle"
-        value="${esc(formatZelle(player.zelle))}"
-        maxlength="254"
-        placeholder="電話號碼或電子郵件"
-      />
-      <button class="primary" type="submit">儲存個人資料</button>
+    <form id="edit-profile-form" class="profile-settings-card">
+      <div class="profile-settings-summary">
+        <span
+          class="avatar profile-settings-avatar"
+          role="img"
+          aria-label="${esc(player.name)}的玩家圖示"
+        >
+          ${esc(player.name.slice(0, 1))}
+        </span>
+        <div class="profile-settings-identity">
+          <div class="profile-settings-name">
+            <strong>${esc(player.name)}</strong>
+            <button
+              id="edit-profile-name"
+              type="button"
+              class="profile-name-edit"
+              aria-label="更改姓名"
+              aria-controls="profile-name-editor"
+              aria-expanded="false"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"
+                />
+              </svg>
+              改名
+            </button>
+          </div>
+          <button id="switch-profile" class="profile-switch-inline" type="button">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"
+              />
+            </svg>
+            切換玩家
+          </button>
+        </div>
+      </div>
+      <div id="profile-name-editor" hidden>
+        <label for="edit-name">姓名 *</label>
+        <input
+          id="edit-name"
+          name="name"
+          value="${esc(player.name)}"
+          required
+          maxlength="12"
+          autocomplete="name"
+          aria-describedby="edit-name-feedback"
+        />
+        <p id="edit-name-feedback" class="negative" role="status" hidden></p>
+      </div>
+      <div class="profile-settings-contact">
+        <label for="edit-zelle">Zelle（電話或電子郵件）</label>
+        <div class="profile-settings-save">
+          <input
+            id="edit-zelle"
+            name="zelle"
+            value="${esc(formatZelle(player.zelle))}"
+            maxlength="254"
+            placeholder="電話號碼或電子郵件"
+          />
+          <button class="primary" type="submit">儲存</button>
+        </div>
+      </div>
     </form>
-    <hr class="divider" />
-    <button id="switch-profile" class="choice profile-switch" type="button">切換玩家</button>
     ${adminAccessButton()}
   `);
+  $('#edit-profile-name').onclick = () => {
+    $('#profile-name-editor').hidden = false;
+    $('#edit-profile-name').setAttribute('aria-expanded', 'true');
+    $('#edit-name').focus();
+  };
   $('#edit-name').addEventListener('input', (event) => {
     const input = event.target;
     const key = playerNameKey(input.value);

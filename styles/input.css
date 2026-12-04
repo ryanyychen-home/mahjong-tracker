@@ -578,6 +578,53 @@
   .profile-switch {
     @apply text-center text-lavender-ink;
   }
+  .profile-settings-card {
+    @apply rounded-2xl border border-line bg-card p-4;
+  }
+  .profile-settings-summary {
+    @apply flex items-center gap-4;
+  }
+  .profile-settings-avatar {
+    @apply size-16 shrink-0 text-2xl;
+  }
+  .profile-settings-identity {
+    @apply flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1;
+  }
+  .profile-settings-name {
+    @apply flex min-w-0 flex-wrap items-center gap-x-2;
+  }
+  .profile-settings-name strong {
+    @apply min-w-0 text-xl wrap-anywhere;
+  }
+  .profile-name-edit,
+  .profile-switch-inline {
+    @apply inline-flex min-h-9 shrink-0 items-center justify-center gap-1 text-xs;
+  }
+  .profile-name-edit {
+    @apply border-transparent bg-transparent px-1 text-muted;
+  }
+  .profile-switch-inline {
+    @apply rounded-full px-2.5 py-1 text-lavender-ink;
+  }
+  .profile-name-edit svg,
+  .profile-switch-inline svg {
+    @apply size-3.5 shrink-0;
+  }
+  .profile-settings-contact {
+    @apply mt-4 border-t border-line pt-3;
+  }
+  .profile-settings-contact label {
+    @apply mt-0;
+  }
+  .profile-settings-save {
+    @apply grid grid-cols-[minmax(0,1fr)_auto] gap-2;
+  }
+  .profile-settings-save input {
+    @apply min-w-0;
+  }
+  .profile-settings-save .primary {
+    @apply m-0 w-auto px-4;
+  }
   .profile-modes [aria-pressed='true'] {
     @apply border-focus bg-lavender text-lavender-ink;
   }
