@@ -172,7 +172,6 @@ function currentProfileModal() {
     <h2>個人設定</h2>
     ${appearanceSettings()}
     <h3>玩家資料</h3>
-    <p class="subtle">姓名與 Zelle 資訊皆公開。修改後會同步顯示於牌局紀錄與排行榜。</p>
     <form id="edit-profile-form">
       <label for="edit-name">姓名 *</label>
       <input
@@ -184,7 +183,7 @@ function currentProfileModal() {
         autocomplete="name"
         aria-describedby="edit-name-feedback"
       />
-      <p id="edit-name-feedback" class="subtle" role="status">姓名不可與其他玩家重複。</p>
+      <p id="edit-name-feedback" class="negative" role="status" hidden></p>
       <label for="edit-zelle">Zelle（選填）</label>
       <input
         id="edit-zelle"
@@ -208,8 +207,8 @@ function currentProfileModal() {
     const message = duplicate ? '此姓名已被使用，請使用其他姓名。' : '';
     input.setCustomValidity(message);
     input.setAttribute('aria-invalid', String(duplicate));
-    $('#edit-name-feedback').textContent = message || '姓名不可與其他玩家重複。';
-    $('#edit-name-feedback').classList.toggle('negative', duplicate);
+    $('#edit-name-feedback').textContent = message;
+    $('#edit-name-feedback').hidden = !duplicate;
   });
   bindForm(
     '#edit-profile-form',
@@ -276,7 +275,6 @@ function profileModal() {
       </div>
     </section>
     <section id="new-profile" aria-label="建立新玩家" hidden>
-      <p class="subtle">以前建立過玩家嗎？請先到「選擇現有玩家」搜尋，避免重複建立。</p>
       <form id="profile-form">
         <label for="name">姓名 *</label>
         <input
@@ -287,7 +285,7 @@ function profileModal() {
           autocomplete="name"
           aria-describedby="name-feedback"
         />
-        <p id="name-feedback" class="subtle" role="status">姓名不可與現有玩家重複。</p>
+        <p id="name-feedback" class="negative" role="status" hidden></p>
         <div id="matching-profiles" hidden>
           <p class="subtle">找到相似姓名，看看有沒有你：</p>
           <div id="matching-profile-choices" class="profile-list"></div>
@@ -327,8 +325,8 @@ function profileModal() {
     const message = duplicate ? '此姓名已被使用，請在上方選擇現有玩家。' : '';
     input.setCustomValidity(message);
     input.setAttribute('aria-invalid', String(duplicate));
-    $('#name-feedback').textContent = message || '姓名不可與現有玩家重複。';
-    $('#name-feedback').classList.toggle('negative', duplicate);
+    $('#name-feedback').textContent = message;
+    $('#name-feedback').hidden = !duplicate;
     $('#matching-profiles').hidden = matches.length === 0;
     $('#matching-profile-choices').innerHTML = choices(matches);
   });
