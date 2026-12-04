@@ -986,8 +986,65 @@
   .participant-result-values dd {
     @apply mt-1 mb-0 wrap-anywhere;
   }
-  .participant-result-note {
-    @apply m-0 text-sm whitespace-pre-wrap text-muted wrap-anywhere sm:col-start-2;
+  .card.session-chat {
+    @apply overflow-hidden p-0;
+  }
+  .chat-heading {
+    @apply flex items-start justify-between gap-3 px-4 py-4 sm:px-5;
+  }
+  .chat-eyebrow {
+    @apply m-0 text-[10px] tracking-[2px] text-lavender-ink;
+  }
+  .chat-heading h2 {
+    @apply mt-1 mb-1 text-xl;
+  }
+  .chat-heading > div > p:last-child {
+    @apply m-0 text-xs text-muted;
+  }
+  .chat-status {
+    @apply mt-1 shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] text-muted;
+  }
+  .chat-thread {
+    @apply max-h-[28rem] min-h-56 overflow-y-auto overscroll-contain border-y border-line bg-canvas/45 p-4 outline-offset-[-3px] sm:p-5;
+  }
+  .chat-empty {
+    @apply flex min-h-44 flex-col items-center justify-center gap-2 text-center text-sm text-muted;
+  }
+  .chat-empty > span {
+    @apply grid size-12 place-items-center rounded-2xl bg-paper text-2xl;
+  }
+  .chat-message {
+    @apply mb-4 flex items-start gap-2 last:mb-0;
+  }
+  .chat-message-own {
+    @apply flex-row-reverse;
+  }
+  .chat-avatar {
+    @apply mt-5 grid size-8 shrink-0 place-items-center rounded-full bg-lavender text-xs text-lavender-ink;
+  }
+  .chat-message-own .chat-avatar {
+    @apply bg-ranking-strip text-ink;
+  }
+  .chat-message-content {
+    @apply min-w-0 max-w-[85%];
+  }
+  .chat-message-meta {
+    @apply mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted;
+  }
+  .chat-message-meta a {
+    @apply text-ink hover:underline;
+  }
+  .chat-message-own .chat-message-meta {
+    @apply justify-end;
+  }
+  .chat-bubble {
+    @apply rounded-2xl rounded-tl-sm border border-line bg-paper px-3.5 py-2.5 text-sm;
+  }
+  .chat-bubble p {
+    @apply m-0 leading-6 whitespace-pre-wrap wrap-anywhere;
+  }
+  .chat-message-own .chat-bubble {
+    @apply rounded-tl-2xl rounded-tr-sm border-ranking-strip-line bg-ranking-strip;
   }
   .participant-grid .card {
     @apply m-0;

@@ -2,6 +2,7 @@ import { escapeHtml as esc, pencilIcon } from './ui.js';
 import { moneyMicros, moneyMarkup } from './money.js';
 import { sessionPhase } from './session-time.js';
 import { playerTotals } from './stats.js';
+import { sessionChatShell } from './session-chat.js';
 export function scoringFields(s = {}, prefix = 'settings') {
   return /* HTML */ `
     <div class="scoring-fields">
@@ -134,9 +135,9 @@ export function resultFields(s, p, prefix = 'entry') {
         <textarea
           id="${prefix}-note"
           name="note"
-          rows="2"
+          rows="3"
           maxlength="500"
-          placeholder="記下這場牌局的心得…"
+          placeholder="這一局，有什麼想說的？"
           aria-describedby="${prefix}-note-warning"
         >
 ${esc(p.note || '')}</textarea
@@ -398,8 +399,8 @@ export function renderSession(s, state, { amount }) {
                 </h3>
                 ${editable
                   ? `<div class="participant-result-actions">
-                  <button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="${p.points === null ? '填寫' : '編輯'}${esc(p.name)}的成績" title="${p.points === null ? '填寫' : '編輯'}成績">${pencilIcon}</button>
                   ${own && p.points !== null ? `<button type="button" class="session-rename danger-text" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="刪除自己的成績" title="刪除成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>` : ''}
+                  <button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="${p.points === null ? '填寫' : '編輯'}${esc(p.name)}的成績" title="${p.points === null ? '填寫' : '編輯'}成績">${pencilIcon}</button>
                 </div>`
                   : ''}
               </div>
@@ -423,17 +424,14 @@ export function renderSession(s, state, { amount }) {
                   </dd>
                 </div>
               </dl>
-              ${p.points !== null && p.note
-                ? `<p class="participant-result-note">${esc(p.note)}</p>`
-                : ''}
             </article>
           `;
         })
         .join('')}
     </div>
-    ${!s.participants.length
-      ? '<div class="empty">尚無玩家加入，歡迎第一位上桌。</div>'
-      : ''}${state.admin
+    ${!s.participants.length ? '<div class="empty">尚無玩家加入，歡迎第一位上桌。</div>' : ''}
+    ${!future ? sessionChatShell(s, state) : ''}
+    ${state.admin
       ? /* HTML */ `
           <div class="card">
             <h2>管理員控制</h2>
@@ -451,13 +449,15 @@ export function renderSession(s, state, { amount }) {
                 ${future ? '刪除未來牌局' : active ? '刪除進行中的牌局' : '刪除牌局紀錄'}
               </button>
             </div>
-            <p class="subtle">
-              ${future
-                ? '可修改牌局設定或刪除未來牌局。'
-                : active
+            ${future
+              ? ''
+              : `<p class="subtle">
+              ${
+                active
                   ? '結算需要確認總將數、每位玩家的完整成績，以及點數合計剛好為 0。'
-                  : '修改成績或倍率前，請先重新開放牌局。'}
-            </p>
+                  : '修改成績或倍率前，請先重新開放牌局。'
+              }
+            </p>`}
           </div>
         `
       : ''}
