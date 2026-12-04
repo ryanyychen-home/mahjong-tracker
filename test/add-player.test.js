@@ -67,6 +67,17 @@ test('only admins add existing players to future and live sessions, preserving p
     await player(path + '/leave', { playerId, version: 0, revision: added.revision });
     await admin(path + '/add-player', { playerId, version: 0 });
     assert.equal((await session()).participants.length, 1);
+    const removal = { playerId, version: 0, revision: (await session()).revision };
+    await anonymous(path + '/remove-player', removal, 403);
+    await player(path + '/remove-player', removal, 403);
+    await admin(path + '/remove-player', { ...removal, revision: -1 }, 409);
+    await Promise.all([
+      admin(path + '/remove-player', removal),
+      admin(path + '/remove-player', removal),
+    ]);
+    assert.equal((await session()).participants.length, 0);
+    await admin(path + '/add-player', { playerId, version: 0 });
+    await admin(path + '/remove-player', removal, 409);
     if (id === 'future') {
       await admin(path + '/result', { playerId, points: '0', rounds: 1, version: 0 }, 400);
     } else {
@@ -80,15 +91,37 @@ test('only admins add existing players to future and live sessions, preserving p
       await admin(path + '/add-player', { playerId, version: 1 }, 409);
       await admin(path + '/reopen', { version: 1 });
       await admin(path + '/add-player', { playerId, version: 2 });
+      const beforeRemoval = await session();
+      const remove = { playerId, version: 2, revision: beforeRemoval.revision };
+      // A score edit invalidates a previously opened removal confirmation.
+      await admin(path + '/result', { playerId, points: '0', rounds: 1, version: 1, note: 'test' });
+      await admin(path + '/remove-player', remove, 409);
+      await admin(path + '/settle', { version: 2, acknowledgeWarning: true });
+      await admin(
+        path + '/remove-player',
+        { ...remove, version: 3, revision: (await session()).revision },
+        409,
+      );
+      await admin(path + '/reopen', { version: 3 });
+      await admin(path + '/remove-player', {
+        playerId,
+        version: 4,
+        revision: (await session()).revision,
+      });
+      assert.equal((await session()).participants.length, 0);
+      await admin(path + '/add-player', { playerId, version: 4 });
+      assert.equal((await session()).participants[0].points, null);
+      assert.equal((await session()).participants[0].note, '');
+      assert.equal((await session()).participants[0].result_version, 3);
     }
   }
   assert.equal((await admin('state')).playerId, null);
   assert.equal((await player('state')).playerId, playerId);
   await admin('sessions/live/delete', {
-    version: 2,
+    version: 4,
     revision: (await admin('state')).sessions.find((s) => s.id === 'live').revision,
   });
-  await admin('sessions/live/add-player', { playerId, version: 2 }, 404);
+  await admin('sessions/live/add-player', { playerId, version: 4 }, 404);
 });
 
 test('add-player controls are admin-only for open sessions and exclude current participants', () => {

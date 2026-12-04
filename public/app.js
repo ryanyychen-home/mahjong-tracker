@@ -36,14 +36,19 @@ let state,
 const recordOrder = new Map();
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
 const $ = (s) => document.querySelector(s);
-const number = (v) => new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 }).format(v);
-const points = (v, showLabel = true) =>
-  `${showLabel ? (v > 0 ? '贏 ' : v < 0 ? '輸 ' : '持平 ') : ''}${v > 0 ? '+' : v < 0 ? '−' : ''}${number(Math.abs(v) / 100)}`;
-const amount = (v, showLabel = true) => /* HTML */ `
-  <span class="${v > 0 ? 'positive' : v < 0 ? 'negative' : ''}">${points(v, showLabel)}</span>
+const number = (v, maximumFractionDigits = 2) =>
+  new Intl.NumberFormat('zh-TW', { maximumFractionDigits }).format(v);
+const points = (v, showLabel = true, decimals = 2) =>
+  `${showLabel ? (v > 0 ? '贏 ' : v < 0 ? '輸 ' : '持平 ') : ''}${v > 0 ? '+' : v < 0 ? '−' : ''}${number(Math.abs(v) / 100, decimals)}`;
+const amount = (v, showLabel = true, decimals = 2) => /* HTML */ `
+  <span class="${v > 0 ? 'positive' : v < 0 ? 'negative' : ''}">
+    ${points(v, showLabel, decimals)}
+  </span>
 `;
 const settled = () => settledSessions(state);
 const totals = (p) => playerTotals(state, p);
+const winPercentage = (p, decimals = 2) =>
+  `<span class="${p.count && p.wins * 2 > p.count ? 'positive' : p.count && p.wins * 2 < p.count ? 'negative' : ''}">${p.count ? `${((p.wins / p.count) * 100).toFixed(decimals)}%` : '—'}</span>`;
 function sortedRecords(records, key) {
   return recordOrder.get(key) === 'oldest' ? records : records.slice().reverse();
 }
@@ -616,12 +621,12 @@ function sessionPage(id) {
 }
 function rankings() {
   const views = [
-    ['total', '累計輸贏'],
-    ['average', '平均每將'],
+    ['total', '玩家排行'],
     ['trend', '輸贏走勢'],
   ];
   const requested = location.hash.slice(1);
   const view = views.some(([key]) => key === requested) ? requested : 'total';
+  const average = requested === 'average';
   const rows = state.players.map(totals).filter((p) => p.rounds > 0);
   const me = state.players.find((p) => p.id === state.playerId);
   const mine = me && rows.find((p) => p.id === me.id);
@@ -631,18 +636,28 @@ function rankings() {
         .sort(comparePlayers(false))
         .findIndex((p) => p.id === me.id) + 1
     : null;
-  const table = (average) => /* HTML */ `
+  const table = () => /* HTML */ `
     <div class="card">
-      <h2>${average ? '平均每將輸贏排行' : '累計輸贏排行'}</h2>
+      <h2>玩家排行</h2>
       ${rows.length
         ? /* HTML */ `
             <div class="table-wrap">
-              <table>
+              <table class="player-rankings">
                 <thead>
                   <tr>
                     <th>名次／玩家</th>
-                    <th>${average ? '每將淨輸贏（點）' : '累計淨輸贏（點）'}</th>
+                    <th aria-sort="${average ? 'none' : 'descending'}">
+                      <button class="ranking-sort" data-ranking-sort="total">
+                        累計（點）${average ? '' : ' ↓'}
+                      </button>
+                    </th>
+                    <th aria-sort="${average ? 'descending' : 'none'}">
+                      <button class="ranking-sort" data-ranking-sort="average">
+                        每將（點）${average ? ' ↓' : ''}
+                      </button>
+                    </th>
                     <th>參與將數</th>
+                    <th>勝率</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -656,8 +671,10 @@ function rankings() {
                             ${i + 1}　
                             <a href="/players/${p.id}">${esc(p.name)}</a>
                           </td>
-                          <td>${amount(average ? p.points / p.rounds : p.points, false)}</td>
+                          <td>${amount(p.points, false)}</td>
+                          <td>${amount(p.points / p.rounds, false)}</td>
                           <td>${p.rounds} 將</td>
+                          <td>${winPercentage(p)}</td>
                         </tr>
                       `,
                     )
@@ -683,7 +700,7 @@ function rankings() {
         </div>
         <div>
           <dt>累計淨輸贏（點）</dt>
-          <dd>${mine ? amount(mine.points, false) : '—'}</dd>
+          <dd>${mine ? amount(mine.points, false, 0) : '—'}</dd>
         </div>
         <div>
           <dt>參與將數</dt>
@@ -691,7 +708,11 @@ function rankings() {
         </div>
         <div>
           <dt>平均每將（點）</dt>
-          <dd>${mine ? amount(mine.points / mine.rounds, false) : '—'}</dd>
+          <dd>${mine ? amount(mine.points / mine.rounds, false, 0) : '—'}</dd>
+        </div>
+        <div>
+          <dt>勝率</dt>
+          <dd>${mine ? winPercentage(mine, 0) : '—'}</dd>
         </div>
       </dl>
       ${!mine
@@ -718,7 +739,7 @@ function rankings() {
         .join('')}
     </div>
     <div id="ranking-panel" role="tabpanel" aria-labelledby="ranking-tab-${view}" tabindex="0">
-      ${view === 'trend' ? trend() : table(view === 'average')}
+      ${view === 'trend' ? trend() : table()}
     </div>
   `;
 }
@@ -748,9 +769,9 @@ function playerPage(id) {
         <small>僅計入已結算牌局</small>
       </div>
       <div class="stat">
-        <span>平均每將輸贏（點）</span>
-        <strong>${t.rounds ? amount(t.points / t.rounds, false) : '—'}</strong>
-        <small>分母：${t.rounds} 將</small>
+        <span>勝率</span>
+        <strong>${winPercentage(t)}</strong>
+        <small>${t.wins} 勝／${t.count} 場已結算牌局（含持平）</small>
       </div>
       <div class="stat">
         <span>累計參與將數</span>
@@ -791,7 +812,7 @@ function playerPage(id) {
             `;
           })
           .join('')
-      : '<div class="empty">尚無已結算的參與紀錄，平均值將於首次結算後顯示。</div>'}
+      : '<div class="empty">尚無已結算的參與紀錄，勝率將於首次結算後顯示。</div>'}
   `;
 }
 const colors = [
@@ -1351,6 +1372,14 @@ document.addEventListener('click', async (e) => {
     }
     return;
   }
+  const rankingSort = e.target.closest('[data-ranking-sort]');
+  if (rankingSort) {
+    const sort = rankingSort.dataset.rankingSort;
+    history.pushState({}, '', `/rankings#${sort}`);
+    render();
+    $(`[data-ranking-sort="${sort}"]`).focus({ preventScroll: true });
+    return;
+  }
   const rankingTab = e.target.closest('[data-ranking-view]');
   if (rankingTab) {
     const view = rankingTab.dataset.rankingView;
@@ -1525,6 +1554,32 @@ document.addEventListener('click', async (e) => {
       await api(`sessions/${id}/join`, {});
       await refresh();
       toast('已加入牌局。');
+    }
+    if (action === 'remove-player') {
+      const participant = s.participants.find((p) => p.id === player);
+      modal(`<h2>移除玩家？</h2>
+        <p>${esc(participant.name)} · ${esc(s.title || '日常牌局')}</p>
+        <p>${participant.points !== null ? '此玩家的成績與心得也會一併移除。' : ''}移除後仍可重新加入，並重新填寫成績。</p>
+        <form id="remove-player-form"><button class="primary danger" type="submit">確認移除</button></form>`);
+      bindForm(
+        '#remove-player-form',
+        async () => {
+          try {
+            await api(`sessions/${id}/remove-player`, {
+              playerId: player,
+              version: s.version,
+              revision: s.revision,
+            });
+          } catch (error) {
+            if (error.status === 409) {
+              close();
+              await refresh();
+            }
+            throw error;
+          }
+        },
+        '已移除玩家。',
+      );
     }
     if (action === 'leave') {
       const playerId = state.playerId;

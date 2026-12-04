@@ -374,7 +374,7 @@ export function createApp({
         );
       } else {
         const match = url.pathname.match(
-          /^\/api\/sessions\/([^/]+)\/(join|add-player|leave|result|settings|settle|reopen|delete|delete-result|rename|date)$/,
+          /^\/api\/sessions\/([^/]+)\/(join|add-player|remove-player|leave|result|settings|settle|reopen|delete|delete-result|rename|date)$/,
         );
         if (req.method !== 'POST' || !match) fail(404, '找不到操作。');
         const [, id, action] = match;
@@ -456,6 +456,30 @@ export function createApp({
               'INSERT INTO participation(session_id,player_id) VALUES (?,?) ON CONFLICT(session_id,player_id) DO UPDATE SET left_at=NULL WHERE participation.left_at IS NOT NULL',
               id,
               pid,
+            );
+            return;
+          }
+          if (action === 'remove-player') {
+            admin();
+            if (typeof body.playerId !== 'string' || !body.playerId)
+              fail(400, '請選擇要移除的玩家。');
+            const member = get(
+              'SELECT left_at FROM participation WHERE session_id=? AND player_id=?',
+              id,
+              body.playerId,
+            );
+            if (!member || member.left_at) return;
+            version(s);
+            if (body.revision !== s.revision) fail(409, '牌局資料已更新，請重新整理後再確認移除。');
+            run(
+              'UPDATE results SET deleted=1,version=version+1 WHERE session_id=? AND player_id=? AND deleted=0',
+              id,
+              body.playerId,
+            );
+            run(
+              'UPDATE participation SET left_at=CURRENT_TIMESTAMP WHERE session_id=? AND player_id=?',
+              id,
+              body.playerId,
             );
             return;
           }

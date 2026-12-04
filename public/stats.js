@@ -77,6 +77,7 @@ export function playerTotals(state, player) {
     points: entries.reduce((n, r) => n + r.points, 0),
     rounds: entries.reduce((n, r) => n + r.rounds, 0),
     count: entries.length,
+    wins: entries.filter((r) => r.points > 0).length,
     money,
   };
 }

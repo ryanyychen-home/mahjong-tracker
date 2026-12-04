@@ -925,7 +925,7 @@
   .ranking-tabs {
     margin-block: calc(var(--spacing) * 5);
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--spacing);
     border-radius: var(--radius-2xl);
     border-style: var(--tw-border-style);
@@ -936,6 +936,33 @@
       background-color: color-mix(in oklab, var(--paper) 60%, transparent);
     }
     padding: var(--spacing);
+  }
+  .ranking-sort {
+    min-height: 0px;
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+    background-color: transparent;
+    padding: 0px;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    white-space: nowrap;
+    color: var(--lavender-ink);
+  }
+  .player-rankings {
+    table-layout: fixed;
+  }
+  .player-rankings th:first-child, .player-rankings td:first-child {
+    width: calc(1 / 4 * 100%);
+    overflow-wrap: anywhere;
+  }
+  .player-rankings th:not(:first-child), .player-rankings td:not(:first-child) {
+    width: 18.75%;
+    text-align: right;
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+  .player-rankings .ranking-sort {
+    white-space: normal;
   }
   .payment-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -980,7 +1007,7 @@
     column-gap: calc(var(--spacing) * 4);
     row-gap: calc(var(--spacing) * 3);
     @media (width >= 40rem) {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
   }
   .ranking-summary dl > div {

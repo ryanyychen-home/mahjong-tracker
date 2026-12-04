@@ -353,7 +353,24 @@
     @apply border-lavender-ink text-lavender-ink;
   }
   .ranking-tabs {
-    @apply my-5 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-paper/60 p-1;
+    @apply my-5 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-paper/60 p-1;
+  }
+  .ranking-sort {
+    @apply min-h-0 border-0 bg-transparent p-0 text-xs text-lavender-ink whitespace-nowrap;
+  }
+  .player-rankings {
+    @apply table-fixed;
+  }
+  .player-rankings th:first-child,
+  .player-rankings td:first-child {
+    @apply w-1/4 wrap-anywhere;
+  }
+  .player-rankings th:not(:first-child),
+  .player-rankings td:not(:first-child) {
+    @apply w-[18.75%] text-right tabular-nums;
+  }
+  .player-rankings .ranking-sort {
+    @apply whitespace-normal;
   }
   .payment-tabs {
     @apply grid-cols-2;
@@ -375,7 +392,7 @@
     @apply my-5 rounded-2xl border border-ranking-strip-line bg-ranking-strip px-4 py-3;
   }
   .ranking-summary dl {
-    @apply m-0 grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-5;
+    @apply m-0 grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-6;
   }
   .ranking-summary dl > div {
     @apply min-w-0;

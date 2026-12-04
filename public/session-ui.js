@@ -364,6 +364,10 @@ export function renderSession(s, state, { amount }) {
         .sort((a, b) => Number(b.id === state.playerId) - Number(a.id === state.playerId))
         .map((p) => {
           const own = p.id === state.playerId;
+          const removePlayer =
+            state.admin && active
+              ? `<button type="button" class="session-rename danger-text" data-action="remove-player" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="移除${esc(p.name)}" title="移除玩家"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="m7 7 10 10M17 7 7 17"/></svg></button>`
+              : '';
           if (future) {
             const totals = playerTotals(state, p);
             return /* HTML */ `
@@ -375,6 +379,7 @@ export function renderSession(s, state, { amount }) {
                     <a href="/players/${esc(p.id)}">${esc(p.name)}</a>
                     ${own ? ' <small>你</small>' : ''}
                   </h3>
+                  ${removePlayer}
                 </div>
                 <div class="result-summary">
                   <div>
@@ -399,6 +404,7 @@ export function renderSession(s, state, { amount }) {
                 </h3>
                 ${editable
                   ? `<div class="participant-result-actions">
+                  ${removePlayer}
                   ${own && p.points !== null ? `<button type="button" class="session-rename danger-text" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="刪除自己的成績" title="刪除成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>` : ''}
                   <button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="${p.points === null ? '填寫' : '編輯'}${esc(p.name)}的成績" title="${p.points === null ? '填寫' : '編輯'}成績">${pencilIcon}</button>
                 </div>`
