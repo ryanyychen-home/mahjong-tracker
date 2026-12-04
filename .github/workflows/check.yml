@@ -67,6 +67,9 @@ jobs:
           docker tag mahjong-tracker:verified "$IMAGE"
           docker push "$IMAGE"
           reference=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")
+          # Verify the public registry path without the workflow's login credentials.
+          anonymous_config=$(mktemp -d)
+          docker --config "$anonymous_config" manifest inspect "$reference" > /tmp/published-manifest.json
           echo "digest=${reference##*@}" >> "$GITHUB_OUTPUT"
           echo "### Published image" >> "$GITHUB_STEP_SUMMARY"
           echo "\`$reference\`" >> "$GITHUB_STEP_SUMMARY"
