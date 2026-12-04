@@ -1,5 +1,6 @@
 import { escapeHtml as esc } from './ui.js';
 import { moneyMicros, moneyMarkup } from './money.js';
+import { gameRangeLabel } from './game-ranges.js';
 
 // Notes remain paired with their original session result, including explicit zero.
 export function playerNotes(sessions, playerId) {
@@ -7,6 +8,14 @@ export function playerNotes(sessions, playerId) {
     .filter((session) => !session.deleted_at)
     .flatMap((session) => {
       const result = session.participants.find((p) => p.id === playerId);
+      if (result?.entries)
+        return result.entries
+          .filter((entry) => entry.note?.trim())
+          .map((entry) => ({
+            session,
+            result: { ...entry, rounds: entry.end_game - entry.start_game + 1 },
+            range: gameRangeLabel(entry),
+          }));
       return result && result.points !== null && result.note?.trim() ? [{ session, result }] : [];
     })
     .sort(
@@ -25,7 +34,7 @@ export function playerNoteCloud(sessions, playerId, { amount }) {
       ${notes.length
         ? `<div class="player-note-cloud">${notes
             .map(
-              ({ session, result }) => /* HTML */ `
+              ({ session, result, range }) => /* HTML */ `
                 <details
                   class="player-note-entry ${result.note.trim().length > 40
                     ? 'player-note-long'
@@ -37,6 +46,7 @@ export function playerNoteCloud(sessions, playerId, { amount }) {
                   </summary>
                   <div class="player-note-details">
                     <div class="player-note-meta">
+                      ${range ? `<span>${range}</span>` : ''}
                       <time datetime="${esc(session.date)}">${esc(session.date)}</time>
                       <span>${session.status === 'settled' ? '已結算' : '進行中'}</span>
                     </div>

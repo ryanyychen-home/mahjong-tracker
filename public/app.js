@@ -26,6 +26,7 @@ import { renderPayments, paymentMoney } from './payments-ui.js';
 import { enableLightDismiss } from './dialog.js';
 import { pacificDate, sessionPhase } from './session-time.js';
 import { playerNoteCloud } from './player-notes.js';
+import { gameResultLedger, nextGameEntry, gameRangeLabel } from './game-ranges.js';
 let paymentView = null,
   paymentLoading = false,
   paymentError = '',
@@ -128,6 +129,21 @@ function dismissModal() {
   modalDismiss = null;
   if (back) back();
   else close();
+}
+function resultLedgerModal(sessionId, playerId) {
+  const session = state.sessions.find((s) => s.id === sessionId);
+  const participant = session?.participants.find((p) => p.id === playerId);
+  if (
+    !participant ||
+    sessionPhase(session) !== 'active' ||
+    (!state.admin && playerId !== state.playerId)
+  ) {
+    close();
+    return;
+  }
+  modal(
+    `<h2>編輯${esc(participant.name)}的成績</h2>${gameResultLedger(session, participant, { amount })}`,
+  );
 }
 function bindForm(id, fn, successMessage = '已儲存。') {
   $(id).addEventListener('submit', async (e) => {
@@ -1466,7 +1482,38 @@ document.addEventListener('click', async (e) => {
       if (sessionPhase(s) !== 'active') return;
       const participant = s.participants.find((p) => p.id === player);
       if (!participant || (!state.admin && participant.id !== state.playerId)) return;
-      modal(`<h2>編輯${esc(participant.name)}的成績</h2>${resultForm(s, participant)}`);
+      if (s.recording_mode === 'ranges') resultLedgerModal(id, player);
+      else modal(`<h2>編輯${esc(participant.name)}的成績</h2>${resultForm(s, participant)}`);
+    }
+    if (action === 'range-edit') {
+      if (sessionPhase(s) !== 'active') return;
+      const participant = s.participants.find((p) => p.id === player);
+      if (!participant || (!state.admin && participant.id !== state.playerId)) return;
+      const entry = participant.entries?.find((entry) => entry.id === b.dataset.entry);
+      const draft = entry
+        ? { ...participant, ...entry, id: participant.id, entry_id: entry.id }
+        : nextGameEntry(s, participant);
+      modal(
+        `<h2>${entry ? '編輯' : '新增'}${esc(participant.name)}的分段成績</h2>${resultForm(s, draft)}`,
+        { onDismiss: () => resultLedgerModal(id, player) },
+      );
+    }
+    if (action === 'delete-range-result') {
+      const participant = s.participants.find((p) => p.id === player);
+      if (!participant || (!state.admin && participant.id !== state.playerId)) return;
+      const entry = participant.entries?.find((entry) => entry.id === b.dataset.entry);
+      if (!entry) return;
+      modal(
+        `<h2>刪除${gameRangeLabel(entry)}成績？</h2><p>${esc(participant.name)}的這筆成績與心得會移除，其他分段紀錄會保留。</p><form id="delete-range-form"><button class="primary danger" type="submit">確認刪除</button></form>`,
+        { onDismiss: () => resultLedgerModal(id, player) },
+      );
+      bindForm('#delete-range-form', () =>
+        api(`sessions/${id}/delete-range-result`, {
+          playerId: player,
+          entryId: entry.id,
+          version: participant.result_version,
+        }),
+      );
     }
     if (action === 'date') {
       modal(`<h2>更改牌局日期與時間</h2>
@@ -1530,6 +1577,10 @@ document.addEventListener('click', async (e) => {
             inputmode="numeric"
           />
           ${scoringFields({}, 'create')}
+          <label class="checkbox-label">
+            <input type="checkbox" name="rangeRecording" checked />
+            按將分段記錄（可一次填寫多將）
+          </label>
           <p class="subtle">金額 = 淨輸贏 × 倍率（美元）。牌局中可直接調整。</p>
           <button class="primary">建立牌局</button>
         </form>
@@ -1544,6 +1595,7 @@ document.addEventListener('click', async (e) => {
           base: f.get('base'),
           tai: f.get('tai'),
           multiplier: f.get('multiplier'),
+          recordingMode: f.has('rangeRecording') ? 'ranges' : 'total',
         }),
       );
     }
@@ -1717,6 +1769,13 @@ document.addEventListener('submit', async (e) => {
         points: pointsFromForm(data),
         rounds: Number(data.get('rounds')),
         note: data.get('note'),
+        ...(form.dataset.ranges
+          ? {
+              startGame: Number(data.get('startGame')),
+              endGame: Number(data.get('endGame')),
+              ...(form.dataset.entry ? { entryId: form.dataset.entry } : {}),
+            }
+          : {}),
       });
     } else {
       await api(`sessions/${form.dataset.settingsForm}/settings`, {

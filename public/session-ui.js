@@ -3,6 +3,7 @@ import { moneyMicros, moneyMarkup } from './money.js';
 import { sessionPhase } from './session-time.js';
 import { playerTotals } from './stats.js';
 import { sessionChatShell } from './session-chat.js';
+import { gameRangeLabel } from './game-ranges.js';
 export function scoringFields(s = {}, prefix = 'settings') {
   return /* HTML */ `
     <div class="scoring-fields">
@@ -102,7 +103,12 @@ export function resultFields(s, p, prefix = 'entry') {
               hidden
             ></p>
           </div>
-          <div>
+          ${s.recording_mode === 'ranges'
+            ? `<div class="game-range-fields">
+            <div><label for="${prefix}-start">起始將</label><input id="${prefix}-start" name="startGame" type="number" inputmode="numeric" min="1" max="${s.total_rounds || 1000000}" step="1" required value="${p.start_game ?? ''}" /></div>
+            <div><label for="${prefix}-end">結束將</label><input id="${prefix}-end" name="endGame" type="number" inputmode="numeric" min="1" max="${s.total_rounds || 1000000}" step="1" required value="${p.end_game ?? ''}" /></div>
+          </div>`
+            : `<div>
             <label for="${prefix}-rounds">參與將數</label>
             <input
               id="${prefix}-rounds"
@@ -124,7 +130,7 @@ export function resultFields(s, p, prefix = 'entry') {
               role="alert"
               hidden
             ></p>
-          </div>
+          </div>`}
         </div>
         <p class="subtle conversion" aria-live="polite">
           金額 = 淨輸贏 × ${s.multiplier_units / 10000}（美元）
@@ -194,12 +200,18 @@ export function resultForm(s, p) {
       data-player="${esc(p.id)}"
       data-version="${p.result_version || 0}"
       data-multiplier="${s.multiplier_units}"
+      ${s.recording_mode === 'ranges'
+        ? `data-ranges="true" data-entry="${esc(p.entry_id || '')}"`
+        : ''}
     >
+      ${s.recording_mode === 'ranges'
+        ? '<p class="subtle">填寫這段將數的合計淨輸贏，不是整場累計。只填參與的將數；休息前後請分開記錄。</p>'
+        : ''}
       ${resultFields(s, p, p.id)}
       <p class="field-warning" data-result-warning role="alert" hidden></p>
       <div class="entry-actions">
         <button class="primary" type="submit">儲存成績</button>
-        ${p.points !== null
+        ${p.points !== null && s.recording_mode !== 'ranges'
           ? `<button class="danger-text" type="button" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}">刪除成績</button>`
           : ''}
       </div>
@@ -430,6 +442,9 @@ export function renderSession(s, state, { amount }) {
                   </dd>
                 </div>
               </dl>
+              ${s.recording_mode === 'ranges'
+                ? `<div class="player-game-ranges">${(p.entries || []).map((e) => `<span>${gameRangeLabel(e)} · ${amount(e.points, false)} 點</span>`).join('') || '<span>尚無分段紀錄</span>'}</div>`
+                : ''}
             </article>
           `;
         })

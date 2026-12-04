@@ -1,0 +1,194 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../src/server.js';
+import { playerTotals } from '../public/stats.js';
+import { nextGameEntry, gameResultLedger } from '../public/game-ranges.js';
+import { resultForm } from '../public/session-ui.js';
+import { sessionChatShell } from '../public/session-chat.js';
+import { playerNotes } from '../public/player-notes.js';
+
+test('range reporting supports rotation, combined games, correction, concurrency and settlement', async (t) => {
+  const password = 'range-test-password';
+  const { server, db } = createApp({ dbPath: ':memory:', password, secure: false });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.close();
+    db.close();
+  });
+  const client = () => {
+    let cookie = '';
+    return async (path, body, status = 200) => {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (response.headers.has('set-cookie'))
+        cookie = response.headers.get('set-cookie').split(';')[0];
+      const data = await response.json();
+      assert.ok([].concat(status).includes(response.status), JSON.stringify(data));
+      return { data, status: response.status };
+    };
+  };
+  const admin = client(),
+    players = Array.from({ length: 6 }, client),
+    ids = [];
+  await admin('admin/login', { password });
+  for (const [i, call] of players.entries()) {
+    await call('players', { name: `Player${i}` });
+    ids.push((await call('state')).data.playerId);
+  }
+  await admin('sessions', {
+    date: '2000-01-01',
+    title: 'Four games',
+    totalRounds: 4,
+    recordingMode: 'ranges',
+  });
+  const session = async () => (await admin('state')).data.sessions[0];
+  const id = (await session()).id,
+    path = `sessions/${id}`;
+  for (const call of players) await call(path + '/join', {});
+  const member = async (index) => (await session()).participants.find((p) => p.id === ids[index]);
+  const save = async (index, startGame, endGame, points, note = '', extra = {}, status = 200) =>
+    players[index](
+      path + '/result',
+      {
+        startGame,
+        endGame,
+        points,
+        note,
+        version: (await member(index)).result_version || 0,
+        ...extra,
+      },
+      status,
+    );
+  await players[0](
+    path + '/result',
+    { playerId: ids[1], startGame: 1, endGame: 1, points: '0', version: 0 },
+    403,
+  );
+  await save(0, 0, 1, '0', '', {}, 400);
+  await save(0, 2, 1, '0', '', {}, 400);
+  await save(0, 1, 5, '0', '', {}, 400);
+  await save(0, 1, 1, '1.5', '', {}, 400);
+  await save(0, 1, 1, '20', 'First game');
+  await save(0, 1, 2, '1', '', {}, 400);
+  await save(0, 3, 4, '-5', 'Back after a break');
+  assert.equal((await member(0)).points, 1500);
+  assert.equal((await member(0)).rounds, 3);
+  assert.equal((await member(0)).entries.length, 2);
+  const staleVersion = (await member(0)).result_version;
+  const first = (await member(0)).entries[0];
+  await admin(path + '/result', {
+    playerId: ids[0],
+    entryId: first.id,
+    startGame: 1,
+    endGame: 1,
+    points: '20',
+    note: 'Edited first',
+    version: staleVersion,
+  });
+  await save(0, 1, 1, '10', '', { entryId: first.id, version: staleVersion }, 409);
+  const saved = (await member(0)).entries[1];
+  await players[0](path + '/delete-range-result', {
+    playerId: ids[0],
+    entryId: saved.id,
+    version: (await member(0)).result_version,
+  });
+  assert.equal((await member(0)).rounds, 1);
+  await save(0, 3, 4, '-5', 'Returned');
+  const concurrentVersion = (await member(1)).result_version || 0;
+  const requests = await Promise.all([
+    save(1, 1, 1, '-20', '', { version: concurrentVersion }, [200, 409]),
+    save(1, 1, 1, '-20', '', { version: concurrentVersion }, [200, 409]),
+  ]);
+  assert.deepEqual(requests.map((r) => r.status).sort(), [200, 409]);
+  await save(2, 2, 4, '5');
+  await save(3, 1, 4, '0');
+  await save(4, 1, 2, '2');
+  await save(4, 3, 4, '-2');
+  await admin(path + '/settings', { version: 0, totalRounds: 3, finalized: true }, 400);
+  await admin(path + '/settings', { version: 0, totalRounds: 4, finalized: true });
+  await admin(path + '/settle', { version: 1 }, 400); // sixth player has no entry
+  await save(5, 2, 2, '1');
+  await admin(path + '/settle', { version: 1 }, 400); // unbalanced
+  await save(5, 2, 2, '0', '', { entryId: (await member(5)).entries[0].id });
+  await admin(path + '/settle', { version: 1 });
+  const state = (await admin('state')).data;
+  assert.equal(playerTotals(state, { id: ids[0] }).points, 1500);
+  assert.equal(playerTotals(state, { id: ids[0] }).rounds, 3);
+  assert.equal(playerNotes(state.sessions, ids[0]).length, 2);
+  await save(0, 2, 2, '0', '', {}, 409);
+  await admin(path + '/reopen', { version: 2 });
+  assert.equal(playerTotals((await admin('state')).data, { id: ids[0] }).count, 0);
+  await players[0](path + '/delete-result', {
+    playerId: ids[0],
+    version: (await member(0)).result_version,
+  });
+  assert.equal((await member(0)).points, null);
+  assert.deepEqual((await member(0)).entries, []);
+  await players[0](path + '/leave', {
+    playerId: ids[0],
+    version: 3,
+    revision: (await session()).revision,
+  });
+  await players[0](path + '/join', {});
+  assert.deepEqual((await member(0)).entries, []);
+  await save(0, 1, 1, '0');
+  const futureVersion = (await member(0)).result_version;
+  await admin(path + '/remove-player', {
+    playerId: ids[0],
+    version: 3,
+    revision: (await session()).revision,
+  });
+  await players[0](path + '/join', {});
+  assert.equal((await member(0)).result_version, futureVersion + 1);
+  assert.deepEqual((await member(0)).entries, []);
+  await admin('sessions', {
+    date: '2099-01-01',
+    title: 'Future',
+    totalRounds: 4,
+    recordingMode: 'ranges',
+  });
+  const future = (await admin('state')).data.sessions.at(-1);
+  await players[0](`sessions/${future.id}/join`, {});
+  await players[0](
+    `sessions/${future.id}/result`,
+    { startGame: 1, endGame: 1, points: '0', version: 0 },
+    400,
+  );
+});
+
+test('range forms, ledgers and notes distinguish per-range results from session totals', () => {
+  const s = {
+    id: 's',
+    recording_mode: 'ranges',
+    status: 'active',
+    total_rounds: 4,
+    multiplier_units: 2500,
+  };
+  const p = {
+    id: 'p',
+    name: 'Player',
+    points: 1500,
+    rounds: 3,
+    result_version: 2,
+    entries: [
+      { id: 'a', start_game: 1, end_game: 1, points: 2000, note: 'First' },
+      { id: 'b', start_game: 3, end_game: 4, points: -500, note: 'Returned' },
+    ],
+  };
+  const next = nextGameEntry(s, p);
+  assert.equal(next.start_game, 2);
+  assert.equal(next.points, null);
+  const form = resultForm(s, next);
+  assert.match(form, /name="startGame"/);
+  assert.match(form, /name="endGame"/);
+  assert.doesNotMatch(form, /name="rounds"/);
+  assert.match(gameResultLedger(s, p, { amount: String }), /第 3–4 將/);
+  s.participants = [p];
+  const chat = sessionChatShell(s, { playerId: 'p' });
+  assert.match(chat, /First/);
+  assert.match(chat, /Returned/);
+  assert.match(chat, /第 3–4 將/);
+});

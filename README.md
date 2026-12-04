@@ -13,6 +13,8 @@ A mobile-friendly mahjong tracker in Traditional Chinese for recording results, 
 
 Players can remove their own results before settlement and leave a session once they have no result recorded. They can rejoin later.
 
+New sessions offer **按將分段記錄**: report one game or a consecutive range, such as 第 1 將 and 第 3–4 將 after a break. Points and participation add up automatically; overlapping entries are rejected. Each entry can include a 心得. Existing sessions retain their original whole-session reporting.
+
 Admins can add existing players to future or live sessions from **加入其他玩家**, without switching their own profile. Added players start without results and must have complete results before settlement. Settled sessions must be reopened before adding players.
 
 Players select a profile without verification. Profile information is public. Admin access is separate and stays with the browser when switching players.

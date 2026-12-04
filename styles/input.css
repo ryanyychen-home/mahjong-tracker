@@ -1006,6 +1006,30 @@
   .card.session-chat {
     @apply overflow-hidden p-0;
   }
+  .game-range-fields {
+    @apply grid grid-cols-2 gap-3;
+  }
+  .range-ledger {
+    @apply my-4 flex flex-col gap-3;
+  }
+  .range-ledger-entry {
+    @apply flex items-start justify-between gap-3 rounded-2xl border border-line bg-paper p-3;
+  }
+  .range-ledger-entry strong {
+    @apply mr-3 text-base;
+  }
+  .range-ledger-entry p {
+    @apply mb-0 text-sm whitespace-pre-wrap wrap-anywhere;
+  }
+  .range-add {
+    @apply mt-2 w-full;
+  }
+  .player-game-ranges {
+    @apply col-span-full flex flex-wrap gap-2 text-xs text-muted;
+  }
+  .player-game-ranges > span {
+    @apply rounded-lg bg-paper px-2 py-1;
+  }
   .player-note-section {
     @apply my-7;
   }

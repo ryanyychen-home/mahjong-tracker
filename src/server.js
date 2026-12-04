@@ -8,6 +8,7 @@ import { playerNameKey } from '../public/player-name.js';
 import { isAppPath } from '../public/router.js';
 import { sessionPhase, sessionStartTime } from '../public/session-time.js';
 import { paymentService } from './payments.js';
+import { gameResultService } from './game-results.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -91,6 +92,7 @@ export function createApp({
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const gameResults = gameResultService(db, parsePoints);
   const transaction = (fn) => {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -266,7 +268,18 @@ export function createApp({
             participants: all(
               "SELECT p.id,p.name,p.zelle,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,CASE WHEN r.deleted=0 THEN r.note ELSE '' END AS note,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? AND t.left_at IS NULL ORDER BY p.created_at,p.id",
               s.id,
-            ),
+            ).map((p) => ({
+              ...p,
+              ...(s.recording_mode === 'ranges'
+                ? {
+                    entries: all(
+                      'SELECT id,start_game,end_game,points,note FROM game_results WHERE session_id=? AND player_id=? AND deleted=0 ORDER BY start_game,id',
+                      s.id,
+                      p.id,
+                    ),
+                  }
+                : {}),
+            })),
           })),
         };
       } else if (req.method === 'GET' && url.pathname === '/api/payments') {
@@ -361,8 +374,10 @@ export function createApp({
         if (rounds !== null && !integer(rounds)) fail(400, '總將數必須為正整數。');
         const [base, tai, multiplier] = scoring();
         const time = startTime(body.startTime, body.date);
+        const mode = body.recordingMode ?? 'total';
+        if (!['total', 'ranges'].includes(mode)) fail(400, '請選擇有效的記錄方式。');
         run(
-          'INSERT INTO sessions(id,date,title,total_rounds,base_units,tai_units,multiplier_units,start_time) VALUES (?,?,?,?,?,?,?,?)',
+          'INSERT INTO sessions(id,date,title,total_rounds,base_units,tai_units,multiplier_units,start_time,recording_mode) VALUES (?,?,?,?,?,?,?,?,?)',
           randomUUID(),
           body.date,
           body.title.trim(),
@@ -371,10 +386,11 @@ export function createApp({
           tai,
           multiplier,
           time,
+          mode,
         );
       } else {
         const match = url.pathname.match(
-          /^\/api\/sessions\/([^/]+)\/(join|add-player|remove-player|leave|result|settings|settle|reopen|delete|delete-result|rename|date)$/,
+          /^\/api\/sessions\/([^/]+)\/(join|add-player|remove-player|leave|result|settings|settle|reopen|delete|delete-result|delete-range-result|rename|date)$/,
         );
         if (req.method !== 'POST' || !match) fail(404, '找不到操作。');
         const [, id, action] = match;
@@ -435,7 +451,7 @@ export function createApp({
           }
           if (s.status === 'settled') fail(409, '牌局已結算，請由管理員重新開放。');
           if (
-            ['result', 'delete-result', 'settle'].includes(action) &&
+            ['result', 'delete-result', 'delete-range-result', 'settle'].includes(action) &&
             sessionPhase(s) === 'future'
           )
             fail(400, '未來牌局尚未開放填寫成績或結算；請於預定開始時間（洛杉磯時間）後再試。');
@@ -472,6 +488,11 @@ export function createApp({
             version(s);
             if (body.revision !== s.revision) fail(409, '牌局資料已更新，請重新整理後再確認移除。');
             run(
+              'UPDATE game_results SET deleted=1 WHERE session_id=? AND player_id=? AND deleted=0',
+              id,
+              body.playerId,
+            );
+            run(
               'UPDATE results SET deleted=1,version=version+1 WHERE session_id=? AND player_id=? AND deleted=0',
               id,
               body.playerId,
@@ -505,8 +526,13 @@ export function createApp({
             );
             return;
           }
-          if (action === 'delete-result') {
+          if (action === 'delete-result' || action === 'delete-range-result') {
             if (!device.player_id || body.playerId !== device.player_id) admin();
+            if (s.recording_mode === 'ranges') {
+              gameResults.remove(s, body.playerId, body, action === 'delete-result');
+              return;
+            }
+            if (action === 'delete-range-result') fail(400, '此牌局使用整場記錄。');
             const old = get(
               'SELECT * FROM results WHERE session_id=? AND player_id=?',
               id,
@@ -524,6 +550,10 @@ export function createApp({
           if (action === 'result') {
             const pid = body.playerId || player();
             if (pid !== device.player_id) admin();
+            if (s.recording_mode === 'ranges') {
+              gameResults.save(s, pid, body);
+              return;
+            }
             if (
               !get(
                 'SELECT 1 FROM participation WHERE session_id=? AND player_id=? AND left_at IS NULL',
@@ -559,6 +589,15 @@ export function createApp({
             const total = body.totalRounds === undefined ? s.total_rounds : body.totalRounds;
             if (total !== null && !integer(total)) fail(400, '總將數必須為正整數。');
             if (total === null && body.finalized) fail(400, '請先填寫總將數。');
+            if (
+              total !== null &&
+              get(
+                'SELECT 1 FROM game_results WHERE session_id=? AND deleted=0 AND end_game>?',
+                id,
+                total,
+              )
+            )
+              fail(400, '總將數不能低於已記錄的結束將。');
             if (
               total !== null &&
               get('SELECT 1 FROM results WHERE session_id=? AND deleted=0 AND rounds>?', id, total)
