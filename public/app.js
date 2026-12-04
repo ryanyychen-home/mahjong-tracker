@@ -1223,7 +1223,12 @@ document.addEventListener('change', (e) => {
 document.addEventListener('click', async (e) => {
   const refreshApp = e.target.closest('[data-refresh-app]');
   if (refreshApp) {
+    if (refreshApp.disabled) return;
     refreshApp.disabled = true;
+    refreshApp.setAttribute('aria-busy', 'true');
+    refreshApp.classList.add('is-refreshing');
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      await new Promise((resolve) => setTimeout(resolve, 450));
     window.location.reload();
     return;
   }

@@ -1015,6 +1015,9 @@
   .app-refresh svg {
     @apply size-5;
   }
+  .app-refresh.is-refreshing svg {
+    @apply origin-center motion-safe:animate-spin motion-safe:[animation-duration:450ms];
+  }
   .range-ledger {
     @apply my-4 flex flex-col gap-3;
   }
