@@ -15,12 +15,6 @@ function appearance({ saved = null, dark = false, blocked = false } = {}) {
       if (name === 'aria-pressed') this.pressed = value;
     },
   }));
-  const cycle = {
-    dataset: {},
-    setAttribute(name, value) {
-      this[name] = value;
-    },
-  };
   const documentEvents = new Map();
   const windowEvents = new Map();
   const mediaEvents = new Map();
@@ -36,7 +30,7 @@ function appearance({ saved = null, dark = false, blocked = false } = {}) {
     },
     document: {
       documentElement: root,
-      querySelectorAll: (selector) => (selector === '[data-theme-choice]' ? controls : [cycle]),
+      querySelectorAll: () => controls,
       addEventListener: (name, fn) => documentEvents.set(name, fn),
     },
     localStorage: {
@@ -62,14 +56,6 @@ function appearance({ saved = null, dark = false, blocked = false } = {}) {
         target: { closest: (selector) => (selector === '[data-theme-choice]' ? button : null) },
       });
     },
-    cycle() {
-      documentEvents.get('click')({
-        target: { closest: (selector) => (selector === '[data-theme-cycle]' ? cycle : null) },
-      });
-    },
-    get cycleMode() {
-      return cycle.dataset.themeMode;
-    },
     systemDark(value) {
       system.matches = value;
       mediaEvents.get('change')();
@@ -84,10 +70,12 @@ test('default appearance follows live system changes and remembers manual overri
   const theme = appearance({ dark: true });
   assert.equal(theme.root.dataset.theme, 'dark');
   assert.equal(theme.selected, 'system');
+  assert.equal(theme.root.dataset.appearance, 'system');
   theme.systemDark(false);
   assert.equal(theme.root.dataset.theme, 'light');
   theme.select('dark');
   assert.equal(theme.storage.get('mahjong-appearance'), 'dark');
+  assert.equal(theme.root.dataset.appearance, 'dark');
   theme.systemDark(false);
   assert.equal(theme.root.dataset.theme, 'dark');
   assert.equal(appearance({ saved: 'dark' }).root.dataset.theme, 'dark');
@@ -98,6 +86,7 @@ test('default appearance follows live system changes and remembers manual overri
   theme.otherTab('light');
   assert.equal(theme.root.dataset.theme, 'light');
   assert.equal(theme.selected, 'light');
+  assert.equal(theme.root.dataset.appearance, 'light');
 });
 
 test('appearance works without browser storage and rejects invalid saved choices', () => {
@@ -107,20 +96,6 @@ test('appearance works without browser storage and rejects invalid saved choices
   assert.equal(theme.root.dataset.theme, 'light');
   assert.equal(appearance({ saved: 'invalid', dark: true }).selected, 'system');
 });
-test('compact mobile control cycles light, system, dark and persists the preference', () => {
-  const theme = appearance({ saved: 'light', dark: true });
-  theme.cycle();
-  assert.equal(theme.cycleMode, 'system');
-  assert.equal(theme.root.dataset.theme, 'dark');
-  theme.cycle();
-  assert.equal(theme.cycleMode, 'dark');
-  theme.cycle();
-  assert.equal(theme.cycleMode, 'light');
-  assert.equal(theme.storage.get('mahjong-appearance'), 'light');
-  theme.otherTab('system');
-  assert.equal(theme.cycleMode, 'system');
-});
-
 test('cash results keep explicit win/loss labels with semantic color classes', () => {
   assert.equal(moneyMarkup(25000000n), '<span class="positive">贏 +$25.00</span>');
   assert.equal(moneyMarkup(-25000000n), '<span class="negative">輸 −$25.00</span>');

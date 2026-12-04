@@ -1,6 +1,6 @@
 // Listen on the document: mobile browsers can retarget backdrop touches.
 // Close on gesture end rather than relying on a synthetic mouse click.
-export function enableLightDismiss(dialog) {
+export function enableLightDismiss(dialog, dismiss = () => dialog.close()) {
   const doc = dialog.ownerDocument;
   let gesture = null,
     allowClick = null,
@@ -14,23 +14,23 @@ export function enableLightDismiss(dialog) {
       point.clientY > rect.bottom
     );
   };
-  const begin = (event, point, type, id) => {
+  const begin = (point, type, id) => {
     suppressClick = false;
     allowClick = null;
     gesture = dialog.open ? { type, id, outside: outside(point) } : null;
   };
   const end = (event, point, type, id) => {
     if (!gesture || gesture.type !== type || gesture.id !== id) return;
-    const dismiss = dialog.open && gesture.outside && outside(point);
+    const shouldDismiss = dialog.open && gesture.outside && outside(point);
     allowClick = gesture.outside;
     gesture = null;
-    if (dismiss) {
-      dialog.close();
+    if (shouldDismiss) {
+      dismiss();
       suppressClick = true;
       if (event.cancelable) event.preventDefault();
     }
   };
-  doc.addEventListener('pointerdown', (e) => begin(e, e, 'pointer', e.pointerId), true);
+  doc.addEventListener('pointerdown', (e) => begin(e, 'pointer', e.pointerId), true);
   doc.addEventListener('pointerup', (e) => end(e, e, 'pointer', e.pointerId), true);
   doc.addEventListener(
     'pointercancel',
@@ -49,7 +49,7 @@ export function enableLightDismiss(dialog) {
         return;
       }
       const p = e.touches[0];
-      begin(e, p, 'touch', p.identifier);
+      begin(p, 'touch', p.identifier);
     },
     { capture: true, passive: true },
   );
@@ -77,7 +77,7 @@ export function enableLightDismiss(dialog) {
         e.stopImmediatePropagation();
         return;
       }
-      if (dialog.open && e.detail !== 0 && allowClick !== false && outside(e)) dialog.close();
+      if (dialog.open && e.detail !== 0 && allowClick !== false && outside(e)) dismiss();
       allowClick = null;
     },
     true,

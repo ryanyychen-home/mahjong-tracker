@@ -1,9 +1,4 @@
-const esc = (value) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
-
+import { escapeHtml as esc } from './ui.js';
 export function zelleCopyValue(value) {
   const text = String(value ?? '').trim();
   if (!/^\+?[\d\s().-]+$/.test(text)) return text;

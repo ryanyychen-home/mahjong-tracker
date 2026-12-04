@@ -1,3 +1,4 @@
+import { escapeHtml as esc, pencilIcon, setFieldWarning, fieldValidationMessage } from './ui.js';
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import {
   renderSession,
@@ -34,12 +35,7 @@ let state,
   chartSelection = null;
 const recordOrder = new Map();
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
-const $ = (s) => document.querySelector(s),
-  esc = (v) =>
-    String(v ?? '').replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-    );
+const $ = (s) => document.querySelector(s);
 const number = (v) => new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 }).format(v);
 const points = (v, showLabel = true) =>
   `${showLabel ? (v > 0 ? '贏 ' : v < 0 ? '輸 ' : '持平 ') : ''}${v > 0 ? '+' : v < 0 ? '−' : ''}${number(Math.abs(v) / 100)}`;
@@ -110,13 +106,22 @@ async function loadPayments() {
     }
   }
 }
-function modal(html) {
+let modalDismiss = null;
+function modal(html, { onDismiss = null } = {}) {
+  modalDismiss = onDismiss;
   $('#modal-body').innerHTML = html;
   if (!$('#modal').open) $('#modal').showModal();
   positionToast();
 }
 function close() {
+  modalDismiss = null;
   $('#modal').close();
+}
+function dismissModal() {
+  const back = modalDismiss;
+  modalDismiss = null;
+  if (back) back();
+  else close();
 }
 function bindForm(id, fn, successMessage = '已儲存。') {
   $(id).addEventListener('submit', async (e) => {
@@ -151,6 +156,7 @@ function appearanceSettings() {
     <section class="appearance-settings" aria-label="外觀設定">
       <span>外觀</span>
       <div class="appearance-options" role="group" aria-label="外觀主題">
+        <span class="appearance-indicator" aria-hidden="true"></span>
         ${[
           ['light', '淺色模式'],
           ['system', '跟隨系統'],
@@ -171,9 +177,10 @@ function currentProfileModal() {
   modal(/* HTML */ `
     <h2>個人設定</h2>
     ${appearanceSettings()}
-    <form id="edit-profile-form" class="profile-settings-card">
+    <section class="profile-settings-card">
       <div class="profile-settings-summary">
         <span
+          id="profile-avatar"
           class="avatar profile-settings-avatar"
           role="img"
           aria-label="${esc(player.name)}的玩家圖示"
@@ -182,30 +189,35 @@ function currentProfileModal() {
         </span>
         <div class="profile-settings-identity">
           <div class="profile-settings-name">
-            <strong>${esc(player.name)}</strong>
-            <button
-              id="edit-profile-name"
-              type="button"
-              class="profile-name-edit"
-              aria-label="更改姓名"
-              title="更改姓名"
-              aria-controls="profile-name-editor"
-              aria-expanded="false"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                aria-hidden="true"
+            <div id="profile-name-display">
+              <strong id="profile-current-name">${esc(player.name)}</strong>
+              <button
+                id="edit-profile-name"
+                type="button"
+                class="profile-name-edit"
+                aria-label="更改姓名"
+                title="更改姓名"
+                aria-controls="profile-name-editor"
+                aria-expanded="false"
               >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"
-                />
-              </svg>
-            </button>
+                ${pencilIcon}
+              </button>
+            </div>
+            <form id="profile-name-editor" hidden>
+              <label class="sr-only" for="edit-name">姓名</label>
+              <input
+                id="edit-name"
+                name="name"
+                value="${esc(player.name)}"
+                required
+                maxlength="12"
+                autocomplete="name"
+                aria-describedby="edit-name-feedback"
+              />
+              <button class="primary" type="submit">儲存</button>
+              <button id="cancel-profile-name" type="button">取消</button>
+              <p id="edit-name-feedback" class="field-warning" role="alert" hidden></p>
+            </form>
           </div>
           <button id="switch-profile" class="profile-switch-inline" type="button">
             <svg
@@ -225,20 +237,7 @@ function currentProfileModal() {
           </button>
         </div>
       </div>
-      <div id="profile-name-editor" hidden>
-        <label for="edit-name">姓名 *</label>
-        <input
-          id="edit-name"
-          name="name"
-          value="${esc(player.name)}"
-          required
-          maxlength="12"
-          autocomplete="name"
-          aria-describedby="edit-name-feedback"
-        />
-        <p id="edit-name-feedback" class="negative" role="status" hidden></p>
-      </div>
-      <div class="profile-settings-contact">
+      <form id="profile-zelle-form" class="profile-settings-contact">
         <label for="edit-zelle">Zelle（電話或電子郵件）</label>
         <div class="profile-settings-save">
           <input
@@ -247,150 +246,204 @@ function currentProfileModal() {
             value="${esc(formatZelle(player.zelle))}"
             maxlength="254"
             placeholder="電話號碼或電子郵件"
+            aria-describedby="edit-zelle-feedback"
           />
           <button class="primary" type="submit">儲存</button>
         </div>
-      </div>
-    </form>
+        <p id="edit-zelle-feedback" class="field-warning" role="alert" hidden></p>
+      </form>
+    </section>
     ${adminAccessButton()}
   `);
-  $('#edit-profile-name').onclick = () => {
-    $('#profile-name-editor').hidden = false;
-    $('#edit-profile-name').setAttribute('aria-expanded', 'true');
-    $('#edit-name').focus();
+  const card = $('.profile-settings-card');
+  const nameDisplay = $('#profile-name-display');
+  const nameText = $('#profile-current-name');
+  const nameEditor = $('#profile-name-editor');
+  const editName = $('#edit-profile-name');
+  const nameInput = $('#edit-name');
+  const nameFeedback = $('#edit-name-feedback');
+  const zelleInput = $('#edit-zelle');
+  const zelleFeedback = $('#edit-zelle-feedback');
+  const avatar = $('#profile-avatar');
+  const finishNameEdit = () => {
+    nameInput.value = player.name;
+    nameInput.setCustomValidity('');
+    setFieldWarning(nameInput, nameFeedback, '');
+    nameEditor.hidden = true;
+    nameDisplay.hidden = false;
+    editName.setAttribute('aria-expanded', 'false');
+    editName.focus();
   };
-  $('#edit-name').addEventListener('input', (event) => {
-    const input = event.target;
-    const key = playerNameKey(input.value);
+  editName.onclick = () => {
+    nameDisplay.hidden = true;
+    nameEditor.hidden = false;
+    editName.setAttribute('aria-expanded', 'true');
+    nameInput.focus();
+    nameInput.select();
+  };
+  $('#cancel-profile-name').onclick = finishNameEdit;
+  nameInput.addEventListener('invalid', (event) => {
+    event.preventDefault();
+    setFieldWarning(
+      nameInput,
+      nameFeedback,
+      nameInput.validity.valueMissing ? '請填寫姓名。' : nameInput.validationMessage,
+    );
+    nameInput.focus();
+  });
+  zelleInput.addEventListener('input', () => setFieldWarning(zelleInput, zelleFeedback, ''));
+  nameInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    finishNameEdit();
+  });
+  nameInput.addEventListener('input', () => {
+    const key = playerNameKey(nameInput.value);
     const duplicate =
       key !== playerNameKey(player.name) &&
       state.players.some((p) => p.id !== player.id && playerNameKey(p.name) === key);
     const message = duplicate ? '此姓名已被使用，請使用其他姓名。' : '';
-    input.setCustomValidity(message);
-    input.setAttribute('aria-invalid', String(duplicate));
-    $('#edit-name-feedback').textContent = message;
-    $('#edit-name-feedback').hidden = !duplicate;
+    nameInput.setCustomValidity(message);
+    setFieldWarning(nameInput, nameFeedback, message);
   });
-  bindForm(
-    '#edit-profile-form',
-    (data) =>
-      api('profile/update', {
-        name: data.get('name'),
-        zelle: data.get('zelle'),
-        playerId: player.id,
-        version: player.version,
-      }),
-    '個人資料已更新。',
-  );
-  $('#switch-profile').onclick = profileModal;
+  let saving = false;
+  const bindProfileField = (form, field) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (saving) return;
+      saving = true;
+      const value = new FormData(form).get(field);
+      const input = form.elements[field];
+      input.disabled = true;
+      const buttons = [...card.querySelectorAll('button')];
+      buttons.forEach((button) => (button.disabled = true));
+      try {
+        await api('profile/update', {
+          name: player.name,
+          zelle: player.zelle,
+          [field]: value,
+          playerId: player.id,
+          version: player.version,
+        });
+        await refresh();
+        Object.assign(
+          player,
+          state.players.find((p) => p.id === player.id),
+        );
+        nameText.textContent = player.name;
+        avatar.textContent = player.name.slice(0, 1);
+        avatar.setAttribute('aria-label', `${player.name}的玩家圖示`);
+        if (field === 'name') finishNameEdit();
+        else {
+          zelleInput.value = formatZelle(player.zelle);
+          setFieldWarning(zelleInput, zelleFeedback, '');
+        }
+        toast(field === 'name' ? '姓名已更新。' : 'Zelle 已更新。');
+      } catch (error) {
+        if (error.status === 400 || (field === 'name' && error.message.startsWith('此姓名'))) {
+          const input = field === 'name' ? nameInput : zelleInput;
+          setFieldWarning(input, field === 'name' ? nameFeedback : zelleFeedback, error.message);
+          input.focus();
+        } else toast(error.message);
+      } finally {
+        saving = false;
+        input.disabled = false;
+        buttons.forEach((button) => (button.disabled = false));
+        if (field === 'name' && nameEditor.hidden) editName.focus();
+      }
+    });
+  };
+  bindProfileField(nameEditor, 'name');
+  bindProfileField($('#profile-zelle-form'), 'zelle');
+  $('#switch-profile').onclick = () => profileModal({ onDismiss: currentProfileModal });
 }
-function profileModal() {
+function profileModal({ onDismiss = null, query = '' } = {}) {
   const choices = (players) =>
     players
       .map(
         (p) => /* HTML */ `
-          <button type="button" class="choice" data-select="${p.id}">
+          <button type="button" class="choice" data-select="${esc(p.id)}">
             ${esc(p.name)}
             <small>${esc(formatZelle(p.zelle) || '尚未填寫 Zelle')}</small>
           </button>
         `,
       )
       .join('');
-  modal(/* HTML */ `
-    <div class="eyebrow">歡迎來到 Pei了U來 麻將館</div>
-    <h2>今天，你是哪位玩家？</h2>
-    <p class="muted">選擇後，這個瀏覽器會記住你。玩家姓名與 Zelle 資訊皆公開。</p>
-    ${appearanceSettings()} ${adminAccessButton()}
-    <div class="profile-modes" role="group" aria-label="玩家身分">
-      <button
-        type="button"
-        data-profile-mode="existing"
-        aria-pressed="true"
-        aria-controls="existing-profiles"
-      >
-        選擇現有玩家
-      </button>
-      <button
-        type="button"
-        data-profile-mode="new"
-        aria-pressed="false"
-        aria-controls="new-profile"
-      >
-        建立新玩家
-      </button>
-    </div>
-    <section id="existing-profiles" aria-label="選擇現有玩家">
-      <label for="player-search">搜尋玩家姓名</label>
-      <input id="player-search" type="search" placeholder="先找找自己的名字" autocomplete="off" />
-      <p id="player-search-status" class="subtle" role="status">
-        共 ${state.players.length} 位玩家；建立過的玩家請直接選擇。
-      </p>
+  modal(
+    /* HTML */ `
+      <h2>選擇玩家</h2>
+      <label for="player-search">搜尋或建立玩家</label>
+      <input
+        id="player-search"
+        type="search"
+        placeholder="輸入玩家姓名"
+        autocomplete="off"
+        value="${esc(query)}"
+      />
+      <p id="player-search-status" class="subtle" role="status"></p>
       <div
         id="player-choices"
         class="profile-list"
         role="region"
-        aria-label="現有玩家名單"
+        aria-label="玩家搜尋結果"
         tabindex="0"
-      >
-        ${choices(state.players) || '<p class="muted">還沒有玩家，點選上方「建立新玩家」開始。</p>'}
-      </div>
-    </section>
-    <section id="new-profile" aria-label="建立新玩家" hidden>
-      <form id="profile-form">
-        <label for="name">姓名 *</label>
-        <input
-          id="name"
-          name="name"
-          required
-          maxlength="12"
-          autocomplete="name"
-          aria-describedby="name-feedback"
-        />
-        <p id="name-feedback" class="negative" role="status" hidden></p>
-        <div id="matching-profiles" hidden>
-          <p class="subtle">找到相似姓名，看看有沒有你：</p>
-          <div id="matching-profile-choices" class="profile-list"></div>
-        </div>
-        <label for="zelle">Zelle（選填）</label>
-        <input id="zelle" name="zelle" placeholder="電話號碼或電子郵件" maxlength="254" />
-        <button class="primary">建立並使用此玩家</button>
-      </form>
-    </section>
-  `);
-  document.querySelectorAll('[data-profile-mode]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const existing = button.dataset.profileMode === 'existing';
-      $('#existing-profiles').hidden = !existing;
-      $('#new-profile').hidden = existing;
-      document.querySelectorAll('[data-profile-mode]').forEach((choice) => {
-        choice.setAttribute('aria-pressed', String(choice === button));
-      });
-      $('#modal').scrollTop = 0;
-    });
-  });
-  $('#player-search').addEventListener('input', (event) => {
-    const query = playerNameKey(event.target.value);
-    const matches = state.players.filter((player) => playerNameKey(player.name).includes(query));
+      ></div>
+    `,
+    { onDismiss },
+  );
+  const search = $('#player-search');
+  const updateChoices = () => {
+    const name = search.value.trim();
+    const key = playerNameKey(name);
+    const matches = state.players.filter((player) => playerNameKey(player.name).includes(key));
+    $('#player-search-status').textContent = name
+      ? matches.length
+        ? `找到 ${matches.length} 位玩家`
+        : '找不到符合的玩家。'
+      : state.players.length
+        ? `共 ${state.players.length} 位玩家`
+        : '輸入姓名，建立第一位玩家。';
     $('#player-choices').innerHTML =
-      choices(matches) || '<p class="muted">找不到符合的玩家，可點選上方「建立新玩家」。</p>';
-    $('#player-search-status').textContent = `找到 ${matches.length} 位玩家`;
+      choices(matches) ||
+      (name
+        ? name.length <= 12
+          ? `<button type="button" class="choice primary" data-create-profile>建立「${esc(name)}」</button>`
+          : '<p class="negative">姓名最多 12 字。</p>'
+        : '');
+  };
+  search.addEventListener('input', updateChoices);
+  $('#player-choices').addEventListener('click', (event) => {
+    if (!event.target.closest('[data-create-profile]')) return;
+    const name = search.value.trim();
+    if (
+      !name ||
+      name.length > 12 ||
+      state.players.some((p) => playerNameKey(p.name) === playerNameKey(name))
+    )
+      return;
+    const back = () => profileModal({ onDismiss, query: name });
+    modal(
+      /* HTML */ `
+        <h2>建立玩家</h2>
+        <p class="profile-new-name">${esc(name)}</p>
+        <form id="profile-form">
+          <label for="zelle">Zelle（選填，電話或電子郵件）</label>
+          <input id="zelle" name="zelle" placeholder="電話號碼或電子郵件" maxlength="254" />
+          <button class="primary" type="submit">建立並使用此玩家</button>
+          <button class="profile-back" id="profile-create-back" type="button">返回搜尋</button>
+        </form>
+      `,
+      { onDismiss: back },
+    );
+    $('#profile-create-back').onclick = back;
+    bindForm(
+      '#profile-form',
+      (data) => api('players', { name, zelle: data.get('zelle') }),
+      '已建立並切換玩家。',
+    );
   });
-  bindForm('#profile-form', (data) => api('players', Object.fromEntries(data)));
-  $('#name').addEventListener('input', (event) => {
-    const input = event.target;
-    const key = playerNameKey(input.value);
-    const matches = key
-      ? state.players.filter((player) => playerNameKey(player.name).includes(key))
-      : [];
-    const duplicate = matches.some((player) => playerNameKey(player.name) === key);
-    const message = duplicate ? '此姓名已被使用，請在上方選擇現有玩家。' : '';
-    input.setCustomValidity(message);
-    input.setAttribute('aria-invalid', String(duplicate));
-    $('#name-feedback').textContent = message;
-    $('#name-feedback').hidden = !duplicate;
-    $('#matching-profiles').hidden = matches.length === 0;
-    $('#matching-profile-choices').innerHTML = choices(matches);
-  });
+  updateChoices();
 }
 function nav(active) {
   return /* HTML */ `
@@ -1074,9 +1127,18 @@ document.addEventListener('keydown', (event) => {
   }
 });
 $('#identity').onclick = currentProfileModal;
-$('.close').onclick = close;
-enableLightDismiss($('#modal'));
-$('#modal').addEventListener('close', positionToast);
+$('.close').onclick = dismissModal;
+enableLightDismiss($('#modal'), dismissModal);
+$('#modal').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  dismissModal();
+});
+$('#modal').addEventListener('close', () => {
+  const back = modalDismiss;
+  modalDismiss = null;
+  if (back) back();
+  positionToast();
+});
 async function adminAccess() {
   if (state.admin) {
     try {
@@ -1322,19 +1384,23 @@ document.addEventListener('click', async (e) => {
   if (select) {
     const player = state.players.find((p) => p.id === select.dataset.select);
     if (!player) return;
-    modal(/* HTML */ `
-      <h2>確認選擇玩家</h2>
-      <p>你確定要以這位玩家的身分使用嗎？</p>
-      <div class="balance profile-zelle">
-        <h3>${esc(player.name)}</h3>
-        <p class="subtle">Zelle：${esc(formatZelle(player.zelle) || '尚未填寫')}</p>
-      </div>
-      <form id="confirm-profile-form">
-        <button class="primary" type="submit">確認，這是我</button>
-        <button id="profile-back" class="profile-back" type="button">返回玩家名單</button>
-      </form>
-    `);
-    $('#profile-back').onclick = profileModal;
+    const onDismiss = modalDismiss;
+    modal(
+      /* HTML */ `
+        <h2>確認選擇玩家</h2>
+        <p>你確定要以這位玩家的身分使用嗎？</p>
+        <div class="balance profile-zelle">
+          <h3>${esc(player.name)}</h3>
+          <p class="subtle">Zelle：${esc(formatZelle(player.zelle) || '尚未填寫')}</p>
+        </div>
+        <form id="confirm-profile-form">
+          <button class="primary" type="submit">確認，這是我</button>
+          <button id="profile-back" class="profile-back" type="button">返回玩家名單</button>
+        </form>
+      `,
+      { onDismiss },
+    );
+    $('#profile-back').onclick = () => profileModal({ onDismiss });
     bindForm(
       '#confirm-profile-form',
       () => api('profile', { playerId: player.id }),
@@ -1548,6 +1614,22 @@ document.addEventListener('click', async (e) => {
     b.disabled = false;
   }
 });
+document.addEventListener(
+  'invalid',
+  (event) => {
+    const input = event.target;
+    const form = input.closest('[data-result-form]');
+    const feedback = form?.querySelector(`[data-field-warning="${input.name}"]`);
+    if (!feedback) return;
+    event.preventDefault();
+    setFieldWarning(input, feedback, fieldValidationMessage(input));
+    const firstInvalid = [...form.elements].find(
+      (field) => field.willValidate && !field.validity.valid,
+    );
+    if (input === firstInvalid) input.focus();
+  },
+  true,
+);
 document.addEventListener('submit', async (e) => {
   const form = e.target;
   if (!form.matches('[data-result-form],[data-settings-form]')) return;
@@ -1611,7 +1693,24 @@ document.addEventListener('submit', async (e) => {
     }
     toast('已儲存。');
   } catch (error) {
-    toast(error.message);
+    if (form.dataset.resultForm && (!error.status || error.status === 400)) {
+      const name = error.message.includes('參與將數')
+        ? 'rounds'
+        : error.message.includes('心得')
+          ? 'note'
+          : error.message.includes('點數')
+            ? 'magnitude'
+            : null;
+      if (name) {
+        const input = form.elements[name];
+        setFieldWarning(input, form.querySelector(`[data-field-warning="${name}"]`), error.message);
+        input.focus();
+      } else {
+        const warning = form.querySelector('[data-result-warning]');
+        warning.textContent = error.message;
+        warning.hidden = false;
+      }
+    } else toast(error.message);
   } finally {
     if (button) button.disabled = false;
   }
@@ -1628,6 +1727,11 @@ function updateResultPreview(e) {
   else if (form.elements.magnitude.disabled) form.elements.magnitude.value = '';
   form.elements.magnitude.disabled = zero;
   form.elements.magnitude.required = !zero;
+  for (const input of form.querySelectorAll('[aria-invalid="true"]')) {
+    const feedback = form.querySelector(`[data-field-warning="${input.name}"]`);
+    if (feedback) setFieldWarning(input, feedback, fieldValidationMessage(input));
+  }
+  form.querySelector('[data-result-warning]').hidden = true;
   const data = new FormData(form),
     display = form.querySelector('.conversion');
   try {

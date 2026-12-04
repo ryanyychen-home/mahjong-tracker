@@ -1,12 +1,8 @@
+import { escapeHtml as esc } from './ui.js';
 import { formatMoney } from './money.js';
 import { comparePlayerNames } from './player-name.js';
 import { zelleMarkup } from './zelle.js';
 
-const esc = (value) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 export const paymentMoney = (value) => formatMoney(BigInt(value), false).replace(/^[+−]/, '');
 const balanceMarkup = (value) => {
   const color = value < 0n ? 'negative' : value > 0n ? 'positive' : 'neutral';

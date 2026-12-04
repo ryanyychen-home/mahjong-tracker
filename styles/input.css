@@ -196,12 +196,6 @@
   textarea {
     @apply resize-y;
   }
-  .result-note {
-    @apply mt-4 border-t border-line pt-3;
-  }
-  .result-note p {
-    @apply my-1 whitespace-pre-wrap wrap-anywhere;
-  }
   input[type='checkbox'] {
     @apply mr-2 inline-block size-[18px] min-h-[18px] shrink-0 align-middle accent-focus;
   }
@@ -250,16 +244,25 @@
     @apply mb-4 flex items-center justify-between gap-3 text-sm text-muted;
   }
   .appearance-options {
-    @apply inline-grid shrink-0 grid-cols-3 gap-0.5 rounded-xl border border-line bg-paper p-0.5;
+    @apply relative isolate inline-grid shrink-0 grid-cols-3 gap-0.5 rounded-xl border border-line bg-paper p-0.5;
+  }
+  .appearance-indicator {
+    @apply pointer-events-none absolute top-0.5 left-0.5 size-9 rounded-lg border border-lavender-hover bg-lavender transition-transform duration-200 ease-out motion-reduce:transition-none;
+  }
+  .appearance-options:has([data-theme-choice='system'][aria-pressed='true']) .appearance-indicator {
+    transform: translateX(calc(100% + 0.125rem));
+  }
+  .appearance-options:has([data-theme-choice='dark'][aria-pressed='true']) .appearance-indicator {
+    transform: translateX(calc(200% + 0.25rem));
   }
   .appearance-options button {
-    @apply grid size-9 min-h-9 place-items-center rounded-lg border-transparent bg-transparent p-0;
+    @apply relative z-10 grid size-9 min-h-9 place-items-center rounded-lg border-transparent bg-transparent p-0 hover:bg-transparent;
   }
   .appearance-options svg {
     @apply size-[18px];
   }
   .appearance-options button[aria-pressed='true'] {
-    @apply border-lavender-hover bg-lavender text-lavender-ink;
+    @apply text-lavender-ink;
   }
   #identity {
     @apply shrink-0 whitespace-nowrap text-xs;
@@ -273,9 +276,6 @@
   .brand-logo {
     @apply size-16 shrink-0 object-contain;
   }
-  .tile {
-    @apply rounded-lg border border-line border-b-4 bg-mint px-2.5 py-1 text-[27px] text-win;
-  }
   main {
     @apply mx-auto mt-4 mb-16 min-h-[70vh] max-w-6xl px-4 sm:mt-6 sm:px-7;
   }
@@ -288,8 +288,7 @@
   .muted {
     @apply text-muted;
   }
-  .subtle,
-  .chart-note {
+  .subtle {
     @apply text-xs leading-6 text-muted;
   }
   .intro {
@@ -569,9 +568,6 @@
   .choice small {
     @apply mt-1 block font-normal;
   }
-  .profile-modes {
-    @apply my-5 grid grid-cols-2 gap-2;
-  }
   .profile-back {
     @apply mx-auto mt-3 block w-2/3 max-w-52 border-transparent bg-transparent px-3 py-2 text-center text-xs text-muted;
   }
@@ -579,22 +575,77 @@
     @apply text-center text-lavender-ink;
   }
   .profile-settings-card {
-    @apply rounded-2xl border border-line bg-card p-4;
+    @apply min-w-0 rounded-2xl border border-line bg-card p-3;
+  }
+  dialog:has(.profile-settings-card) {
+    @apply p-4 sm:p-5;
+  }
+  .profile-settings-card label {
+    @apply text-xs;
+  }
+  .profile-settings-card input {
+    @apply min-h-11 w-full min-w-0 max-w-full px-2.5 py-2;
+  }
+  .profile-settings-card + [data-admin-access] {
+    @apply mt-3 mb-0 min-h-9 px-3 py-2 text-xs;
   }
   .profile-settings-summary {
-    @apply flex items-center gap-4;
+    @apply flex min-w-0 items-center gap-3;
   }
   .profile-settings-avatar {
-    @apply size-16 shrink-0 text-2xl;
+    @apply size-12 shrink-0 text-lg;
   }
   .profile-settings-identity {
     @apply flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1;
   }
   .profile-settings-name {
+    @apply min-w-0 flex-1;
+  }
+  .profile-settings-name:has(#profile-name-editor:not([hidden])) {
+    @apply basis-full;
+  }
+  #profile-name-display {
     @apply flex min-w-0 flex-wrap items-center gap-x-2;
   }
+  #profile-name-display[hidden] {
+    display: none;
+  }
+  #profile-name-editor {
+    @apply m-0 min-w-0;
+  }
+  #profile-name-editor:not([hidden]) {
+    @apply grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-1.5;
+  }
+  #profile-name-editor > button {
+    @apply m-0 min-h-11 w-10 px-1 py-2 text-sm whitespace-nowrap;
+  }
+  #edit-name-feedback {
+    @apply col-span-full m-0 text-xs;
+  }
+  .profile-settings-summary:has(#profile-name-editor:not([hidden])) {
+    @apply items-start;
+  }
+  .profile-settings-identity:has(#profile-name-editor:not([hidden])) .profile-switch-inline {
+    display: none;
+  }
+  .field-warning {
+    @apply my-2 flex items-start gap-2 rounded-lg border border-loss/30 bg-rose/70 px-2.5 py-2 text-xs leading-5 font-normal text-loss;
+  }
+  .field-warning[hidden] {
+    display: none;
+  }
+  .field-warning::before {
+    content: '!';
+    @apply mt-0.5 inline-grid size-4 shrink-0 place-items-center rounded-full border border-current text-[11px] leading-none font-bold;
+  }
+  input[aria-invalid='true'] {
+    @apply border-loss/60 bg-rose/25;
+  }
+  input[aria-invalid='true']:focus-visible {
+    @apply outline-loss;
+  }
   .profile-settings-name strong {
-    @apply min-w-0 text-xl wrap-anywhere;
+    @apply min-w-0 text-base wrap-anywhere;
   }
   .profile-name-edit,
   .profile-switch-inline {
@@ -604,7 +655,7 @@
     @apply size-9 border-transparent bg-transparent p-0 text-lavender-ink;
   }
   .profile-switch-inline {
-    @apply rounded-full px-2.5 py-1 text-lavender-ink;
+    @apply min-h-8 rounded-full px-2 py-1 text-[11px] text-lavender-ink;
   }
   .profile-name-edit svg {
     @apply size-4;
@@ -613,22 +664,16 @@
     @apply size-3.5 shrink-0;
   }
   .profile-settings-contact {
-    @apply mt-4 border-t border-line pt-3;
+    @apply mt-3 min-w-0 border-t border-line pt-3;
   }
   .profile-settings-contact label {
     @apply mt-0;
   }
   .profile-settings-save {
-    @apply grid grid-cols-[minmax(0,1fr)_auto] gap-2;
-  }
-  .profile-settings-save input {
-    @apply min-w-0;
+    @apply grid w-full min-w-0 grid-cols-[minmax(0,1fr)_3rem] gap-1.5;
   }
   .profile-settings-save .primary {
-    @apply m-0 w-auto px-4;
-  }
-  .profile-modes [aria-pressed='true'] {
-    @apply border-focus bg-lavender text-lavender-ink;
+    @apply m-0 min-h-11 w-full min-w-0 px-2 py-2 text-sm;
   }
   .profile-list {
     @apply max-h-[min(32dvh,18rem)] overflow-y-auto overscroll-contain rounded-xl pr-1;
@@ -636,9 +681,6 @@
   }
   .profile-list:focus-visible {
     @apply outline-2 outline-offset-2 outline-focus;
-  }
-  .divider {
-    @apply my-6 border-0 border-t border-line;
   }
   #toast {
     @apply fixed bottom-6 left-1/2 z-50 hidden w-max max-w-[92%] -translate-x-1/2 rounded-2xl border border-line bg-ink px-5 py-3 text-sm text-paper shadow-xl;
@@ -902,15 +944,6 @@
   .scoring-fields input {
     @apply px-2.5;
   }
-  .settings-top {
-    @apply grid grid-cols-[1fr_1.5fr] items-end gap-3 sm:gap-4;
-  }
-  .settings-top label {
-    @apply mt-0;
-  }
-  .settings-top .balance {
-    @apply max-sm:p-3 max-sm:text-xs;
-  }
   .participant-grid {
     @apply grid gap-5 min-[650px]:grid-cols-2;
   }
@@ -959,9 +992,6 @@
   .participant-grid .card {
     @apply m-0;
   }
-  .participant-own {
-    @apply border-ranking-strip-line bg-ranking-strip/60 min-[650px]:col-span-full;
-  }
   .future-player-grid {
     @apply gap-3 min-[650px]:grid-cols-3;
   }
@@ -989,17 +1019,6 @@
   .result-score-fields,
   .result-notes {
     @apply min-w-0;
-  }
-  @media (min-width: 850px) {
-    .participant-own .result-entry-grid {
-      @apply grid-cols-2;
-    }
-    .participant-own .result-notes {
-      @apply flex flex-col;
-    }
-    .participant-own .result-notes textarea {
-      @apply min-h-32 flex-1;
-    }
   }
   .participant h3 {
     @apply wrap-anywhere;
@@ -1066,20 +1085,8 @@
   button.primary.danger {
     @apply border-loss/20 bg-rose text-loss hover:bg-rose/70;
   }
-  .cash-summary {
-    @apply mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-3 text-sm;
-  }
-  .cash-summary:has(.positive) {
-    @apply bg-mint;
-  }
-  .cash-summary:has(.negative) {
-    @apply bg-rose;
-  }
   .session-settings > button {
     @apply mt-4;
-  }
-  .session-rules {
-    @apply leading-8;
   }
   @media (max-width: 639px) {
     body {
@@ -1132,9 +1139,6 @@
     }
     .brand {
       @apply text-xl;
-    }
-    .tile {
-      @apply text-2xl;
     }
     header,
     footer {

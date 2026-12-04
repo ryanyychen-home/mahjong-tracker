@@ -1,11 +1,7 @@
+import { escapeHtml as esc, pencilIcon } from './ui.js';
 import { moneyMicros, moneyMarkup } from './money.js';
 import { sessionPhase } from './session-time.js';
 import { playerTotals } from './stats.js';
-const esc = (v) =>
-  String(v ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 export function scoringFields(s = {}, prefix = 'settings') {
   return /* HTML */ `
     <div class="scoring-fields">
@@ -94,8 +90,16 @@ export function resultFields(s, p, prefix = 'entry') {
               step="1"
               ${selected === 'zero' ? 'disabled' : 'required'}
               placeholder="輸入點數"
+              aria-describedby="${prefix}-points-warning"
               value="${p.points === null ? '' : Math.abs(p.points) / 100}"
             />
+            <p
+              id="${prefix}-points-warning"
+              class="field-warning"
+              data-field-warning="magnitude"
+              role="alert"
+              hidden
+            ></p>
           </div>
           <div>
             <label for="${prefix}-rounds">參與將數</label>
@@ -109,8 +113,16 @@ export function resultFields(s, p, prefix = 'entry') {
               step="1"
               required
               placeholder="實際參與"
+              aria-describedby="${prefix}-rounds-warning"
               value="${p.rounds ?? ''}"
             />
+            <p
+              id="${prefix}-rounds-warning"
+              class="field-warning"
+              data-field-warning="rounds"
+              role="alert"
+              hidden
+            ></p>
           </div>
         </div>
         <p class="subtle conversion" aria-live="polite">
@@ -125,9 +137,17 @@ export function resultFields(s, p, prefix = 'entry') {
           rows="2"
           maxlength="500"
           placeholder="記下這場牌局的心得…"
+          aria-describedby="${prefix}-note-warning"
         >
 ${esc(p.note || '')}</textarea
         >
+        <p
+          id="${prefix}-note-warning"
+          class="field-warning"
+          data-field-warning="note"
+          role="alert"
+          hidden
+        ></p>
       </div>
     </div>
   `;
@@ -156,7 +176,7 @@ export function sessionHeading(
   const title = esc(s.title || '日常牌局');
   const pencil = (action, label) =>
     detail && admin
-      ? `<button type="button" class="session-rename" data-action="${action}" data-id="${esc(s.id)}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg></button>`
+      ? `<button type="button" class="session-rename" data-action="${action}" data-id="${esc(s.id)}" aria-label="${label}" title="${label}">${pencilIcon}</button>`
       : '';
   const rename = pencil('rename', '更改牌局名稱');
   return `<div class="card-top"><p class="eyebrow session-date">${esc(s.date)}${s.start_time ? `<span class="session-time">${esc(s.start_time)}</span>` : ''}${pencil('date', '更改牌局日期與時間')}</p>${sessionStatus(s)}</div>
@@ -175,6 +195,7 @@ export function resultForm(s, p) {
       data-multiplier="${s.multiplier_units}"
     >
       ${resultFields(s, p, p.id)}
+      <p class="field-warning" data-result-warning role="alert" hidden></p>
       <div class="entry-actions">
         <button class="primary" type="submit">儲存成績</button>
         ${p.points !== null
@@ -292,7 +313,7 @@ export function renderSession(s, state, { amount }) {
     <div class="session-settings-heading">
       <h2>牌局設定</h2>
       ${state.admin && active
-        ? `<button type="button" class="session-rename" data-action="settings" data-id="${esc(s.id)}" aria-label="編輯牌局設定" title="編輯牌局設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg></button>`
+        ? `<button type="button" class="session-rename" data-action="settings" data-id="${esc(s.id)}" aria-label="編輯牌局設定" title="編輯牌局設定">${pencilIcon}</button>`
         : ''}
     </div>
     <div class="session-meta">
@@ -377,7 +398,7 @@ export function renderSession(s, state, { amount }) {
                 </h3>
                 ${editable
                   ? `<div class="participant-result-actions">
-                  <button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="${p.points === null ? '填寫' : '編輯'}${esc(p.name)}的成績" title="${p.points === null ? '填寫' : '編輯'}成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg></button>
+                  <button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="${p.points === null ? '填寫' : '編輯'}${esc(p.name)}的成績" title="${p.points === null ? '填寫' : '編輯'}成績">${pencilIcon}</button>
                   ${own && p.points !== null ? `<button type="button" class="session-rename danger-text" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="刪除自己的成績" title="刪除成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>` : ''}
                 </div>`
                   : ''}
