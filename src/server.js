@@ -373,7 +373,7 @@ export function createApp({
         );
       } else {
         const match = url.pathname.match(
-          /^\/api\/sessions\/([^/]+)\/(join|leave|result|settings|settle|reopen|delete|delete-result|rename|date)$/,
+          /^\/api\/sessions\/([^/]+)\/(join|add-player|leave|result|settings|settle|reopen|delete|delete-result|rename|date)$/,
         );
         if (req.method !== 'POST' || !match) fail(404, '找不到操作。');
         const [, id, action] = match;
@@ -438,11 +438,23 @@ export function createApp({
             sessionPhase(s) === 'future'
           )
             fail(400, '未來牌局尚未開放填寫成績或結算；請於預定開始時間（洛杉磯時間）後再試。');
-          if (action === 'join') {
+          if (action === 'join' || action === 'add-player') {
+            let pid;
+            if (action === 'add-player') {
+              admin();
+              version(s);
+              if (typeof body.playerId !== 'string' || !body.playerId)
+                fail(400, '請選擇要加入的玩家。');
+              if (!get('SELECT 1 FROM players WHERE id=?', body.playerId))
+                fail(404, '找不到玩家。');
+              pid = body.playerId;
+            } else {
+              pid = player();
+            }
             run(
               'INSERT INTO participation(session_id,player_id) VALUES (?,?) ON CONFLICT(session_id,player_id) DO UPDATE SET left_at=NULL WHERE participation.left_at IS NOT NULL',
               id,
-              player(),
+              pid,
             );
             return;
           }

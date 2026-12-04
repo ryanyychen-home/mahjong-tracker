@@ -210,6 +210,78 @@ export function sessionSettingsForm(s) {
   `;
 }
 
+export function addPlayerForm(s, players) {
+  const available = players.filter((p) => !s.participants.some((member) => member.id === p.id));
+  if (!available.length) return '<p class="subtle">所有玩家都已加入此牌局。</p>';
+  return /* HTML */ `
+    <form id="add-player-form">
+      <label for="add-player">選擇玩家</label>
+      <select id="add-player" name="playerId" required>
+        <option value="">請選擇玩家</option>
+        ${available.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}
+      </select>
+      <p class="subtle">加入後不會自動填寫成績；結算前仍需填寫實際淨輸贏與參與將數。</p>
+      <button class="primary" type="submit">確認加入玩家</button>
+    </form>
+  `;
+}
+
+export function sessionHistory(sessions, state, { amount }) {
+  const months = new Map();
+  for (const s of sessions) {
+    const month = s.date.slice(0, 7);
+    if (!months.has(month)) months.set(month, []);
+    months.get(month).push(s);
+  }
+  return [...months]
+    .map(([month, entries]) => {
+      const [year, number] = month.split('-');
+      return /* HTML */ `
+        <section class="history-month" aria-label="${year} 年 ${Number(number)} 月">
+          <h3 class="history-month-title">${year} 年 ${Number(number)} 月</h3>
+          <div class="sessions-grid">
+            ${entries
+              .map((s) => {
+                const me = s.participants.find((p) => p.id === state.playerId);
+                return /* HTML */ `
+                  <a class="card history-card" href="/sessions/${esc(s.id)}">
+                    <div class="history-card-content">
+                      <div class="history-card-heading">
+                        <h4>${esc(s.title || '日常牌局')}</h4>
+                        ${sessionStatus(s)}
+                      </div>
+                      <p class="history-card-meta">
+                        <time datetime="${esc(s.date)}">${esc(s.date)}</time>
+                        · ${s.participants.length} 位玩家 · ${s.total_rounds ?? '待確認'} 將
+                      </p>
+                      ${me
+                        ? `<p class="history-card-result">你的成績：${me.points === null ? '尚未填寫' : `${amount(me.points)} 點`}</p>
+                         ${me.note ? `<p class="history-card-note">${esc(me.note)}</p>` : ''}`
+                        : state.playerId
+                          ? '<p class="history-card-meta">你未參與</p>'
+                          : ''}
+                    </div>
+                    <svg
+                      class="history-card-chevron"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 5 7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </a>
+                `;
+              })
+              .join('')}
+          </div>
+        </section>
+      `;
+    })
+    .join('');
+}
+
 export function renderSession(s, state, { amount }) {
   if (!s) return '<div class="empty">找不到牌局，可能已被刪除。</div>';
   const active = s.status === 'active',
@@ -254,67 +326,84 @@ export function renderSession(s, state, { amount }) {
         <p class="subtle">實際金額 = 淨輸贏（點）× 倍率，單位為美元（USD）。</p>
       </div>
     </section>
-    <div class="section-head">
+    <div class="section-head session-players-heading">
       <h2>${future ? '報名玩家' : '玩家與成績'}</h2>
       <span class="subtle">${s.participants.length} 位玩家</span>
+      ${state.admin && active
+        ? `<button type="button" data-action="add-player" data-id="${esc(s.id)}">加入其他玩家</button>`
+        : ''}
     </div>
     ${future
       ? `<p class="subtle">可預先加入；牌局當天 ${esc(s.start_time || '08:00')}（洛杉磯時間）起開放填寫成績。</p>`
       : ''}
-    <div class="participant-grid ${future ? 'future-player-grid' : ''}">
+    <div class="${future ? 'participant-grid future-player-grid' : 'participant-results'}">
       ${s.participants
         .slice()
         .sort((a, b) => Number(b.id === state.playerId) - Number(a.id === state.playerId))
         .map((p) => {
-          const canEdit = active && !future && p.id === state.playerId;
-          const totals = future ? playerTotals(state, p) : null;
+          const own = p.id === state.playerId;
+          if (future) {
+            const totals = playerTotals(state, p);
+            return /* HTML */ `
+              <article
+                class="card participant participant-future ${own ? 'participant-current' : ''}"
+              >
+                <div class="card-top">
+                  <h3>
+                    <a href="/players/${esc(p.id)}">${esc(p.name)}</a>
+                    ${own ? ' <small>你</small>' : ''}
+                  </h3>
+                </div>
+                <div class="result-summary">
+                  <div>
+                    <small>累計淨輸贏（點）</small>
+                    <strong>${amount(totals.points)}</strong>
+                  </div>
+                  <div>
+                    <small>累計參與將數</small>
+                    <strong>${totals.rounds} 將</strong>
+                  </div>
+                </div>
+              </article>
+            `;
+          }
+          const editable = active && (own || state.admin);
           return /* HTML */ `
-            <article
-              class="card participant ${canEdit ? 'participant-own' : ''} ${future
-                ? 'participant-future'
-                : ''} ${future && p.id === state.playerId ? 'participant-current' : ''}"
-            >
-              <div class="card-top">
+            <article class="participant-result-row ${own ? 'participant-current' : ''}">
+              <div class="participant-result-heading">
                 <h3>
-                  <a href="/players/${p.id}">${esc(p.name)}</a>
-                  ${p.id === state.playerId ? ' <small>你</small>' : ''}
-                  ${active && !future && state.admin && p.id !== state.playerId
-                    ? `<button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="編輯${esc(p.name)}的成績" title="編輯成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg></button>`
-                    : ''}
+                  <a href="/players/${esc(p.id)}">${esc(p.name)}</a>
+                  ${own ? ' <small>你</small>' : ''}
                 </h3>
-                ${future
-                  ? ''
-                  : p.points === null
-                    ? '<span class="badge">尚未填寫</span>'
-                    : '<span class="badge">已填寫</span>'}
+                ${editable
+                  ? `<div class="participant-result-actions">
+                  <button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="${p.points === null ? '填寫' : '編輯'}${esc(p.name)}的成績" title="${p.points === null ? '填寫' : '編輯'}成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg></button>
+                  ${own && p.points !== null ? `<button type="button" class="session-rename danger-text" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="刪除自己的成績" title="刪除成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>` : ''}
+                </div>`
+                  : ''}
               </div>
-              ${canEdit
-                ? resultForm(s, p)
-                : !future
-                  ? /* HTML */ `
-                      <div class="result-summary">
-                        <div>
-                          <small>淨輸贏（點）</small>
-                          <strong>${p.points === null ? '尚未填寫' : amount(p.points)}</strong>
-                        </div>
-                        <div>
-                          <small>參與將數</small>
-                          <strong>${p.rounds ?? '—'}</strong>
-                        </div>
-                      </div>
-                    `
-                  : `<div class="result-summary">
-                      <div><small>累計淨輸贏（點）</small><strong>${amount(totals.points)}</strong></div>
-                      <div><small>累計參與將數</small><strong>${totals.rounds} 將</strong></div>
-                    </div>`}${!future && !canEdit && p.points !== null && p.note
-                ? `<div class="result-note"><small>心得</small><p>${esc(p.note)}</p></div>`
-                : ''}${!future && p.points !== null
-                ? /* HTML */ `
-                    <div class="cash-summary">
-                      實際金額
-                      <strong>${moneyMarkup(moneyMicros(p.points, s.multiplier_units))}</strong>
-                    </div>
-                  `
+              <dl class="participant-result-values">
+                <div>
+                  <dt>淨輸贏（點）</dt>
+                  <dd>
+                    ${p.points === null ? '<span class="subtle">尚未填寫</span>' : amount(p.points)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>參與將數</dt>
+                  <dd>${p.rounds === null ? '—' : `${p.rounds} 將`}</dd>
+                </div>
+                <div>
+                  <dt>金額（USD）</dt>
+                  <dd>
+                    ${p.points === null
+                      ? '—'
+                      : moneyMarkup(moneyMicros(p.points, s.multiplier_units))}
+                  </dd>
+                </div>
+              </dl>
+              ${p.points !== null && p.note
+                ? `<p class="participant-result-note">${esc(p.note)}</p>`
                 : ''}
             </article>
           `;

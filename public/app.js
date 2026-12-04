@@ -7,6 +7,8 @@ import {
   sessionSettingsForm,
   resultForm,
   sessionStatus,
+  addPlayerForm,
+  sessionHistory,
 } from './session-ui.js';
 import {
   settledSessions,
@@ -17,10 +19,10 @@ import {
   trendValues,
 } from './stats.js';
 import { playerNameKey, comparePlayerNames } from './player-name.js';
+import { formatZelle, zelleMarkup } from './zelle.js';
 import { resolveRoute, isAppPath, legacyDestination } from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
 import { enableLightDismiss } from './dialog.js';
-import { enableNotePreviews } from './note-preview.js';
 import { pacificDate, sessionPhase } from './session-time.js';
 let paymentView = null,
   paymentLoading = false,
@@ -158,7 +160,7 @@ function currentProfileModal() {
       <input
         id="edit-zelle"
         name="zelle"
-        value="${esc(player.zelle)}"
+        value="${esc(formatZelle(player.zelle))}"
         maxlength="254"
         placeholder="電話號碼或電子郵件"
       />
@@ -200,7 +202,7 @@ function profileModal() {
         (p) => /* HTML */ `
           <button type="button" class="choice" data-select="${p.id}">
             ${esc(p.name)}
-            <small>${esc(p.zelle || '尚未填寫 Zelle')}</small>
+            <small>${esc(formatZelle(p.zelle) || '尚未填寫 Zelle')}</small>
           </button>
         `,
       )
@@ -350,29 +352,6 @@ function sessionCard(s) {
           <strong>${s.total_rounds ?? '待確認'}</strong>
         </span>
       </div>
-      ${s.status === 'settled'
-        ? `<div class="session-results-preview" aria-label="本局淨輸贏">
-        <p class="subtle">淨輸贏（點）</p>
-        <dl>${s.participants
-          .slice()
-          .sort(comparePlayerNames)
-          .map(
-            (p) => `<div>
-          <dt><a href="/players/${esc(p.id)}" title="${esc(p.name)}">${esc(p.name)}</a>${p.id === state.playerId ? ' <small>你</small>' : ''}</dt>
-          <dd>${p.points === null ? '尚未填寫' : amount(p.points, false)}</dd>
-          ${
-            p.points !== null && p.note
-              ? `<dd class="session-preview-note"><div data-note-preview>
-            <span class="note-preview-text" id="preview-note-${esc(s.id)}-${esc(p.id)}">${esc(p.note)}</span>
-            <button type="button" class="note-preview-toggle" data-note-toggle hidden aria-expanded="false" aria-controls="preview-note-${esc(s.id)}-${esc(p.id)}" aria-label="展開心得"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m4 6 4 4 4-4"/></svg></button>
-          </div></dd>`
-              : ''
-          }
-        </div>`,
-          )
-          .join('')}</dl>
-      </div>`
-        : ''}
       <div class="session-foot">
         <div class="avatars">
           ${avatarPlayers
@@ -463,7 +442,7 @@ function home() {
       <h2>已結算紀錄</h2>
       <span class="subtle">${history.length} 場牌局</span>
     </div>
-    <div class="sessions-grid">${history.slice(0, historyLimit).map(sessionCard).join('')}</div>
+    ${sessionHistory(history.slice(0, historyLimit), state, { amount })}
     ${history.length > historyLimit
       ? /* HTML */ `
           <details class="session-history">
@@ -480,9 +459,7 @@ function home() {
                 <path d="m5 7.5 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </summary>
-            <div class="sessions-grid">
-              ${history.slice(historyLimit).map(sessionCard).join('')}
-            </div>
+            ${sessionHistory(history.slice(historyLimit), state, { amount })}
           </details>
         `
       : ''}
@@ -622,7 +599,7 @@ function playerPage(id) {
       ← ${back === '/rankings' ? '返回排行榜' : '返回牌局'}
     </a>
     <h1>${esc(p.name)}</h1>
-    <p class="profile-zelle">Zelle：${esc(p.zelle || '尚未填寫')}</p>
+    <p class="profile-zelle">Zelle：${esc(formatZelle(p.zelle) || '尚未填寫')}</p>
     <div class="stats">
       <div class="stat">
         <span>累計淨輸贏（點）</span>
@@ -955,7 +932,6 @@ function render() {
               ? playerPage(route.id)
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局紀錄</a>';
   $('#app').innerHTML = nav(route.section) + content;
-  enableNotePreviews($('#app'));
   const selectAll = $('[data-chart-all]');
   if (selectAll) {
     const choices = [...document.querySelectorAll('[data-chart]')];
@@ -1036,6 +1012,9 @@ async function adminAccess() {
   );
   bindForm('#admin-form', (data) => api('admin/login', { password: data.get('password') }));
 }
+document.addEventListener('focusout', (e) => {
+  if (e.target.matches('input[name="zelle"]')) e.target.value = formatZelle(e.target.value);
+});
 document.addEventListener('change', (e) => {
   if (e.target.matches('[data-chart-all]')) {
     chartPlayers = new Set(
@@ -1055,6 +1034,19 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const copyZelle = e.target.closest('[data-copy-zelle]');
+  if (copyZelle) {
+    copyZelle.disabled = true;
+    try {
+      await navigator.clipboard.writeText(copyZelle.dataset.copyZelle);
+      toast('已複製 Zelle。');
+    } catch {
+      toast('複製失敗，請手動複製 Zelle 資料。');
+    } finally {
+      copyZelle.disabled = false;
+    }
+    return;
+  }
   if (e.target.closest('[data-admin-access]')) {
     await adminAccess();
     return;
@@ -1164,7 +1156,7 @@ document.addEventListener('click', async (e) => {
         <div class="balance">
           <strong>${paymentMoney(transfer.amountMicros)}</strong>
           <p class="profile-zelle">
-            收款人 Zelle：${esc(players.get(transfer.payeeId)?.zelle || '尚未填寫')}
+            收款人 Zelle：${zelleMarkup(players.get(transfer.payeeId)?.zelle)}
           </p>
         </div>
         <p class="subtle">請確認款項已實際轉出。此操作只標記紀錄，不會執行轉帳。</p>
@@ -1253,7 +1245,7 @@ document.addEventListener('click', async (e) => {
       <p>你確定要以這位玩家的身分使用嗎？</p>
       <div class="balance profile-zelle">
         <h3>${esc(player.name)}</h3>
-        <p class="subtle">Zelle：${esc(player.zelle || '尚未填寫')}</p>
+        <p class="subtle">Zelle：${esc(formatZelle(player.zelle) || '尚未填寫')}</p>
       </div>
       <form id="confirm-profile-form">
         <button class="primary" type="submit">確認，這是我</button>
@@ -1273,14 +1265,28 @@ document.addEventListener('click', async (e) => {
   const { action, id, player } = b.dataset,
     s = state.sessions.find((s) => s.id === id);
   try {
+    if (action === 'add-player') {
+      if (!state.admin || s.status !== 'active') return;
+      modal(`<h2>加入其他玩家</h2>${addPlayerForm(s, state.players)}`);
+      if ($('#add-player-form'))
+        bindForm(
+          '#add-player-form',
+          (data) =>
+            api(`sessions/${id}/add-player`, {
+              playerId: data.get('playerId'),
+              version: s.version,
+            }),
+          '已加入玩家。',
+        );
+    }
     if (action === 'settings') {
       if (!state.admin || s.status !== 'active') return;
       modal(`<h2>編輯牌局設定</h2>${sessionSettingsForm(s)}`);
     }
     if (action === 'edit-result') {
-      if (!state.admin || sessionPhase(s) !== 'active') return;
+      if (sessionPhase(s) !== 'active') return;
       const participant = s.participants.find((p) => p.id === player);
-      if (!participant) return;
+      if (!participant || (!state.admin && participant.id !== state.playerId)) return;
       modal(`<h2>編輯${esc(participant.name)}的成績</h2>${resultForm(s, participant)}`);
     }
     if (action === 'date') {

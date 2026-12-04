@@ -29,6 +29,7 @@ configMapGenerator:
         public/player-name.js,
         public/router.js,
         public/payments-ui.js,
+        public/zelle.js,
         public/dialog.js,
         public/note-preview.js,
         public/style.css,

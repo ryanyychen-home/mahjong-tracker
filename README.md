@@ -13,6 +13,8 @@ A mobile-friendly mahjong tracker in Traditional Chinese for recording results, 
 
 Players can remove their own results before settlement and leave a session once they have no result recorded. They can rejoin later.
 
+Admins can add existing players to future or live sessions from **加入其他玩家**, without switching their own profile. Added players start without results and must have complete results before settlement. Settled sessions must be reopened before adding players.
+
 Players select a profile without verification. Profile information is public. Admin access is separate and stays with the browser when switching players.
 
 ## Results and payments
