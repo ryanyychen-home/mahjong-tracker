@@ -909,12 +909,6 @@ function trend() {
 }
 function render() {
   const route = resolveRoute(location.pathname);
-  const currentName = state.players.find((p) => p.id === state.playerId)?.name;
-  $('#identity').innerHTML = currentName
-    ? `${esc(currentName)}<span class="identity-suffix"> · 個人資料</span>`
-    : '選擇玩家';
-  $('#identity').setAttribute('aria-label', currentName ? `${currentName}的個人資料` : '選擇玩家');
-  $('#identity').title = currentName ? `${currentName}的個人資料` : '選擇玩家';
   const content =
     route.page === 'sessions'
       ? home()

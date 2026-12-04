@@ -390,6 +390,9 @@
       line-height: var(--tw-leading, var(--text-4xl--line-height));
     }
   }
+  #app h1[tabindex='-1']:focus {
+    outline: none;
+  }
   h2 {
     margin-bottom: calc(var(--spacing) * 4);
     font-size: var(--text-xl);
@@ -678,15 +681,10 @@
     display: none;
   }
   #identity {
-    max-width: calc(var(--spacing) * 60);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    flex-shrink: 0;
     font-size: var(--text-xs);
     line-height: var(--tw-leading, var(--text-xs--line-height));
-    @media (width >= 40rem) {
-      max-width: calc(var(--spacing) * 72);
-    }
+    white-space: nowrap;
   }
   .brand {
     display: flex;
@@ -2590,9 +2588,6 @@
       max-width: 72px;
       padding-inline: calc(var(--spacing) * 2);
       font-size: 11px;
-    }
-    .identity-suffix {
-      display: none;
     }
     .theme-switch {
       display: none;

@@ -131,6 +131,7 @@ export function createApp({
             '.html': 'text/html; charset=utf-8',
             '.css': 'text/css',
             '.js': 'text/javascript',
+            '.webmanifest': 'application/manifest+json; charset=utf-8',
             '.svg': 'image/svg+xml',
             '.png': 'image/png',
             '.ttf': 'font/ttf',

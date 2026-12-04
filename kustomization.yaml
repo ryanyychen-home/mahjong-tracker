@@ -13,6 +13,7 @@ configMapGenerator:
     files:
       [
         public/index.html,
+        public/manifest.webmanifest,
         public/logo.png,
         public/favicon-16.png,
         public/favicon-32.png,

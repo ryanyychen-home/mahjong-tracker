@@ -170,6 +170,9 @@
   h1 {
     @apply my-3 text-3xl leading-snug font-bold tracking-wide sm:text-4xl;
   }
+  #app h1[tabindex='-1']:focus {
+    outline: none;
+  }
   h2 {
     @apply mb-4 text-xl font-bold;
   }
@@ -271,7 +274,7 @@
     display: none;
   }
   #identity {
-    @apply max-w-60 truncate text-xs sm:max-w-72;
+    @apply shrink-0 whitespace-nowrap text-xs;
   }
   .brand {
     @apply flex items-center gap-5 text-[32px] font-extrabold tracking-[3px];
@@ -1120,9 +1123,6 @@
     }
     #identity {
       @apply col-start-3 row-start-1 min-h-10 max-w-[72px] px-2 text-[11px];
-    }
-    .identity-suffix {
-      display: none;
     }
     .theme-switch {
       display: none;
