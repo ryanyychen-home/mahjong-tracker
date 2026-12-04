@@ -601,12 +601,14 @@
     @apply inline-flex min-h-9 shrink-0 items-center justify-center gap-1 text-xs;
   }
   .profile-name-edit {
-    @apply border-transparent bg-transparent px-1 text-muted;
+    @apply size-9 border-transparent bg-transparent p-0 text-lavender-ink;
   }
   .profile-switch-inline {
     @apply rounded-full px-2.5 py-1 text-lavender-ink;
   }
-  .profile-name-edit svg,
+  .profile-name-edit svg {
+    @apply size-4;
+  }
   .profile-switch-inline svg {
     @apply size-3.5 shrink-0;
   }

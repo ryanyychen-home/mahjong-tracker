@@ -188,6 +188,7 @@ function currentProfileModal() {
               type="button"
               class="profile-name-edit"
               aria-label="更改姓名"
+              title="更改姓名"
               aria-controls="profile-name-editor"
               aria-expanded="false"
             >
@@ -204,7 +205,6 @@ function currentProfileModal() {
                   d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"
                 />
               </svg>
-              改名
             </button>
           </div>
           <button id="switch-profile" class="profile-switch-inline" type="button">

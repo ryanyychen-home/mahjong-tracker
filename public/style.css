@@ -1488,10 +1488,12 @@
     line-height: var(--tw-leading, var(--text-xs--line-height));
   }
   .profile-name-edit {
+    width: calc(var(--spacing) * 9);
+    height: calc(var(--spacing) * 9);
     border-color: transparent;
     background-color: transparent;
-    padding-inline: var(--spacing);
-    color: var(--muted);
+    padding: 0px;
+    color: var(--lavender-ink);
   }
   .profile-switch-inline {
     border-radius: calc(infinity * 1px);
@@ -1499,7 +1501,11 @@
     padding-block: var(--spacing);
     color: var(--lavender-ink);
   }
-  .profile-name-edit svg, .profile-switch-inline svg {
+  .profile-name-edit svg {
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+  }
+  .profile-switch-inline svg {
     width: calc(var(--spacing) * 3.5);
     height: calc(var(--spacing) * 3.5);
     flex-shrink: 0;
