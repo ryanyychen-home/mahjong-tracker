@@ -246,14 +246,17 @@
   .header-actions {
     @apply flex items-center justify-end gap-3;
   }
-  .appearance-settings h3 {
-    @apply mb-3 text-base;
+  .appearance-settings {
+    @apply mb-4 flex items-center justify-between gap-3 text-sm text-muted;
   }
   .appearance-options {
-    @apply grid grid-cols-3 gap-1 rounded-2xl border border-line bg-paper p-1;
+    @apply inline-grid shrink-0 grid-cols-3 gap-0.5 rounded-xl border border-line bg-paper p-0.5;
   }
   .appearance-options button {
-    @apply min-w-0 border-transparent bg-transparent px-2 text-sm;
+    @apply grid size-9 min-h-9 place-items-center rounded-lg border-transparent bg-transparent p-0;
+  }
+  .appearance-options svg {
+    @apply size-[18px];
   }
   .appearance-options button[aria-pressed='true'] {
     @apply border-lavender-hover bg-lavender text-lavender-ink;
