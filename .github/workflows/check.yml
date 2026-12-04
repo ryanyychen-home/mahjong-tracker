@@ -65,8 +65,12 @@ jobs:
           IMAGE: ghcr.io/ryanyychen-home/mahjong-tracker:sha-${{ github.sha }}
         run: |
           docker tag mahjong-tracker:verified "$IMAGE"
-          docker push "$IMAGE"
-          reference=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")
+          digest=$(docker push --quiet "$IMAGE")
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "Registry did not return an immutable image digest."
+            exit 1
+          fi
+          reference="${IMAGE%:*}@$digest"
           # Verify the public registry path without the workflow's login credentials.
           anonymous_config=$(mktemp -d)
           docker --config "$anonymous_config" manifest inspect "$reference" > /tmp/published-manifest.json
