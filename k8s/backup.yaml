@@ -28,7 +28,7 @@ spec:
                   topologyKey: kubernetes.io/hostname
           containers:
             - name: backup
-              image: node:24-alpine
+              image: ghcr.io/ryanyychen-home/mahjong-tracker
               workingDir: /app
               command: [node, src/backup.js]
               env:
@@ -47,22 +47,11 @@ spec:
                   cpu: 500m
                   memory: 128Mi
               volumeMounts:
-                - name: src
-                  mountPath: /app/src
-                - name: package
-                  mountPath: /app/package.json
-                  subPath: package.json
                 - name: data
                   mountPath: /data
                 - name: backups
                   mountPath: /backups
           volumes:
-            - name: src
-              configMap:
-                name: mahjong-src
-            - name: package
-              configMap:
-                name: mahjong-package
             - name: data
               persistentVolumeClaim:
                 claimName: mahjong-data

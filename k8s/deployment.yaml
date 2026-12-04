@@ -20,40 +20,10 @@ spec:
         runAsGroup: 1000
         fsGroup: 1000
         runAsNonRoot: true
-      initContainers:
-        - name: prepare-public
-          image: node:24-alpine
-          command: [node, /source/prepare-public.js, /public-source, /font-parts, /public-ready]
-          volumeMounts:
-            - name: src
-              mountPath: /source
-              readOnly: true
-            - name: public-source
-              mountPath: /public-source
-              readOnly: true
-            - name: font-parts
-              mountPath: /font-parts
-              readOnly: true
-            - name: public-assets
-              mountPath: /public-ready
-          resources:
-            requests:
-              cpu: 50m
-              memory: 64Mi
-            limits:
-              cpu: '1'
-              memory: 128Mi
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: [ALL]
-            readOnlyRootFilesystem: true
       containers:
         - name: app
-          image: node:24-alpine
+          image: ghcr.io/ryanyychen-home/mahjong-tracker
           workingDir: /app
-          # ConfigMap files are symlinks; retain /app/src as the entry point path.
-          command: [node, --preserve-symlinks-main, src/server.js]
           ports:
             - containerPort: 3000
           env:
@@ -71,16 +41,6 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-            - name: src
-              mountPath: /app/src
-            - name: public-assets
-              mountPath: /app/public
-              readOnly: true
-            - name: migrations
-              mountPath: /app/migrations
-            - name: package
-              mountPath: /app/package.json
-              subPath: package.json
           readinessProbe:
             httpGet:
               path: /api/health
@@ -103,32 +63,6 @@ spec:
               drop: [ALL]
             readOnlyRootFilesystem: true
       volumes:
-        - name: src
-          configMap:
-            name: mahjong-src
-        - name: public-assets
-          emptyDir:
-            sizeLimit: 32Mi
-        - name: public-source
-          configMap:
-            name: mahjong-public
-        - name: font-parts
-          projected:
-            sources:
-              - configMap:
-                  name: mahjong-font-0
-              - configMap:
-                  name: mahjong-font-1
-              - configMap:
-                  name: mahjong-font-2
-              - configMap:
-                  name: mahjong-font-3
-        - name: migrations
-          configMap:
-            name: mahjong-migrations
-        - name: package
-          configMap:
-            name: mahjong-package
         - name: data
           persistentVolumeClaim:
             claimName: mahjong-data

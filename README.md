@@ -6,7 +6,7 @@ A mobile-friendly mahjong tracker in Traditional Chinese for recording results, 
 
 ## Features
 
-- **牌局紀錄** — Join sessions, enter net points, participation, and optional 心得 notes, and browse settled history.
+- **牌局大廳** — Join sessions, enter net points, participation, and optional 心得 notes, and browse settled history.
 - **排行與走勢** — Compare total points, points per game, and cumulative trends.
 - **付款與收款** — View outstanding USD balances and a payment plan that minimizes transfers. Zero balances appear in a separate table.
 - Remembered player profiles, editable names and Zelle details, and light/system/dark themes.
@@ -47,7 +47,15 @@ Built with Node.js, SQLite, and Tailwind CSS. The rounded Chinese font is [Hunin
 
 ## Deployment and backups
 
-Pushing to `main` deploys through the existing K3s / Argo CD setup. Run checks and rebuild styles before pushing. Deployment files are in [k8s/](k8s/) and [kustomization.yaml](kustomization.yaml). The admin password is supplied through the cluster's `mahjong-admin` secret, never committed to Git.
+Pushing to `main` runs tests, checks styles and manifests, and builds a Docker image. CI starts that exact image as a non-root container with a read-only filesystem, verifies all pages, APIs and public assets, and runs a database backup before publishing it to the public [GitHub Container Registry package](https://github.com/ryanyychen-home/mahjong-tracker/pkgs/container/mahjong-tracker).
+
+Each image is tagged `sha-<full-source-commit>`. After publishing succeeds, the workflow commits its immutable `sha256` digest to [k8s/kustomization.yaml](k8s/kustomization.yaml). Argo CD syncs that commit, and K3s pulls and runs the image. Both the app and daily backup job use the same digest. Application code, migrations, icons and fonts are inside the image; no source ConfigMaps or startup asset assembly are needed.
+
+The workflow uses GitHub's short-lived `GITHUB_TOKEN` to publish and update the deployment file; no personal token is needed. The package must remain public so the cluster can pull anonymously. Pull requests only verify; manually running the workflow on another branch publishes a preview image without changing the live deployment. Deployment commits include `[skip ci]` to prevent a release loop, and a release cannot overwrite a newer commit on `main`.
+
+Run checks and rebuild styles before pushing. Deployment files are in [k8s/](k8s/) and [kustomization.yaml](kustomization.yaml). The admin password is supplied through the cluster's `mahjong-admin` secret, never committed to Git. Database files, backups and secrets are excluded from the image.
+
+To roll back, restore a previously verified image digest in `k8s/kustomization.yaml` and commit it with `[skip ci]`. Argo CD will reconcile that pinned image without building another release. Registry images must be retained for any releases you may need to restore.
 
 - Database storage persists across deployments. Three previous deployment revisions are retained.
 - Daily backups run at **3 AM PST / 4 AM PDT**, keeping the **30 newest snapshots** and checking each for integrity.

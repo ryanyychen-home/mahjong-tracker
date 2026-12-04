@@ -4,3 +4,7 @@ resources:
   - storage.yaml
   - deployment.yaml
   - backup.yaml
+# Updated by the release workflow only after the image is published and smoke-tested.
+images:
+  - name: ghcr.io/ryanyychen-home/mahjong-tracker
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

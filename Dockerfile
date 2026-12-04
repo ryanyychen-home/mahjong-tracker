@@ -1,4 +1,8 @@
 FROM node:24-alpine
+ARG REVISION=local
+LABEL org.opencontainers.image.source="https://github.com/ryanyychen-home/mahjong-tracker" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.title="Mahjong Tracker"
 ENV NODE_ENV=production PORT=3000 DB_PATH=/data/mahjong.sqlite
 WORKDIR /app
 COPY --chown=node:node package.json ./
