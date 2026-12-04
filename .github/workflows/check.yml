@@ -24,7 +24,7 @@ jobs:
       - run: npm test
       - run: kubectl kustomize . > /tmp/mahjong-manifests.yaml
       - name: Build release image
-        run: docker build --build-arg REVISION="$GITHUB_SHA" -t mahjong-tracker:verified .
+        run: docker build --platform linux/amd64 --provenance=false --build-arg REVISION="$GITHUB_SHA" -t mahjong-tracker:verified .
       - name: Smoke-test packaged app and backup with production restrictions
         run: bash scripts/smoke-image.sh mahjong-tracker:verified
       - name: Save verified image
