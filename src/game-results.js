@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { completedGameRanges } from '../public/game-progress.js';
 
 const fail = (status, message) => {
   throw Object.assign(new Error(message), { status });
@@ -74,16 +75,15 @@ export function gameResultService(db, parsePoints) {
     if (body.entryId !== undefined && (typeof body.entryId !== 'string' || !body.entryId))
       fail(400, '分段紀錄編號無效。');
     const entryId = body.entryId || randomUUID();
-    if (
-      body.entryId &&
-      !get(
-        'SELECT 1 FROM game_results WHERE id=? AND session_id=? AND player_id=? AND deleted=0',
-        entryId,
-        session.id,
-        playerId,
-      )
-    )
-      fail(404, '找不到這筆分段成績。');
+    const original = body.entryId
+      ? get(
+          'SELECT start_game,end_game FROM game_results WHERE id=? AND session_id=? AND player_id=? AND deleted=0',
+          entryId,
+          session.id,
+          playerId,
+        )
+      : null;
+    if (body.entryId && !original) fail(404, '找不到這筆分段成績。');
     if (
       get(
         'SELECT 1 FROM game_results WHERE session_id=? AND player_id=? AND deleted=0 AND id<>? AND start_game<=? AND end_game>=?',
@@ -95,6 +95,19 @@ export function gameResultService(db, parsePoints) {
       )
     )
       fail(400, '這些將數已有成績，請編輯原紀錄，避免重複計算。');
+    const completed = completedGameRanges(
+      db
+        .prepare(
+          'SELECT g.player_id,g.start_game,g.end_game FROM game_results g JOIN participation p ON p.session_id=g.session_id AND p.player_id=g.player_id WHERE g.session_id=? AND g.player_id<>? AND g.deleted=0 AND p.left_at IS NULL AND g.start_game<=? AND g.end_game>=?',
+        )
+        .all(session.id, playerId, endGame, startGame),
+    );
+    for (const [start, end] of completed) {
+      const first = Math.max(start, startGame),
+        last = Math.min(end, endGame);
+      if (!original || first < original.start_game || last > original.end_game)
+        fail(409, `第 ${first} 將已有四位玩家填寫，已完成，不能再新增玩家成績。請重新整理。`);
+    }
     const points = parsePoints(body.points);
     const note = body.note ?? '';
     if (typeof note !== 'string' || note.length > 500) fail(400, '心得最多 500 字。');

@@ -266,7 +266,7 @@ export function createApp({
           ).map((s) => ({
             ...s,
             participants: all(
-              "SELECT p.id,p.name,p.zelle,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,CASE WHEN r.deleted=0 THEN r.note ELSE '' END AS note,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? AND t.left_at IS NULL ORDER BY p.created_at,p.id",
+              "SELECT p.id,p.name,p.zelle,t.rowid AS join_order,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,CASE WHEN r.deleted=0 THEN r.note ELSE '' END AS note,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? AND t.left_at IS NULL ORDER BY p.created_at,p.id",
               s.id,
             ).map((p) => ({
               ...p,

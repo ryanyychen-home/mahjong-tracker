@@ -35,6 +35,7 @@ import { pacificDate, sessionPhase } from './session-time.js';
 import { playerNoteCloud } from './player-notes.js';
 import { enableQuoteCanvas } from './quote-canvas.js';
 import { gameResultLedger, nextGameEntry, gameRangeLabel } from './game-ranges.js';
+import { handleGameSelection, gameRangeFromForm } from './game-selector.js';
 let paymentView = null,
   paymentLoading = false,
   paymentError = '',
@@ -1485,6 +1486,16 @@ document.addEventListener('click', async (e) => {
   const { action, id, player } = b.dataset,
     s = state.sessions.find((s) => s.id === id);
   try {
+    if (action === 'add-game') {
+      if (!state.admin || s.status !== 'active' || b.disabled) return;
+      b.disabled = true;
+      await api(`sessions/${id}/settings`, {
+        version: s.version,
+        totalRounds: (s.total_rounds ?? 0) + 1,
+      });
+      await refresh();
+      toast('總將數已增加 1 將。');
+    }
     if (action === 'add-player') {
       if (!state.admin || s.status !== 'active') return;
       modal(`<h2>加入其他玩家</h2>${addPlayerForm(s, state.players)}`);
@@ -1796,8 +1807,7 @@ document.addEventListener('submit', async (e) => {
         note: data.get('note'),
         ...(form.dataset.ranges
           ? {
-              startGame: Number(data.get('startGame')),
-              endGame: Number(data.get('endGame')),
+              ...gameRangeFromForm(form),
               ...(form.dataset.entry ? { entryId: form.dataset.entry } : {}),
             }
           : {}),
@@ -1857,6 +1867,8 @@ document.addEventListener('submit', async (e) => {
   }
 });
 document.addEventListener('input', updateResultPreview);
+document.addEventListener('click', handleGameSelection);
+document.addEventListener('change', handleGameSelection);
 document.addEventListener('change', updateResultPreview);
 function updateResultPreview(e) {
   const editable = e.target.closest('[data-result-form],[data-settings-form]');

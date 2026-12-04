@@ -4,6 +4,8 @@ import { sessionPhase } from './session-time.js';
 import { playerTotals } from './stats.js';
 import { sessionChatShell } from './session-chat.js';
 import { gameRangeLabel } from './game-ranges.js';
+import { gameSelector } from './game-selector.js';
+import { sessionCompletedGames } from './game-progress.js';
 export function scoringFields(s = {}, prefix = 'settings') {
   return /* HTML */ `
     <div class="scoring-fields">
@@ -104,10 +106,7 @@ export function resultFields(s, p, prefix = 'entry') {
             ></p>
           </div>
           ${s.recording_mode === 'ranges'
-            ? `<div class="game-range-fields">
-            <div><label for="${prefix}-start">起始將</label><input id="${prefix}-start" name="startGame" type="number" inputmode="numeric" min="1" max="${s.total_rounds || 1000000}" step="1" required value="${p.start_game ?? ''}" /></div>
-            <div><label for="${prefix}-end">結束將</label><input id="${prefix}-end" name="endGame" type="number" inputmode="numeric" min="1" max="${s.total_rounds || 1000000}" step="1" required value="${p.end_game ?? ''}" /></div>
-          </div>`
+            ? gameSelector(s, p)
             : `<div>
             <label for="${prefix}-rounds">參與將數</label>
             <input
@@ -342,9 +341,19 @@ export function renderSession(s, state, { amount }) {
       <span>
         總將數
         <strong>${s.total_rounds ?? '待確認'}</strong>
+        ${state.admin && active
+          ? `<button type="button" class="session-add-game" data-action="add-game" data-id="${esc(s.id)}" aria-label="總將數增加一將" ${s.total_rounds >= 1000000 ? 'disabled' : ''}>＋1 將</button>`
+          : ''}
       </span>
     </div>
     <p class="subtle">總將數${s.finalized ? '已確認' : '待管理員確認'} · 參與 ${rounds} 將</p>
+    ${s.recording_mode === 'ranges' && !future
+      ? `<p class="subtle">已完成：${
+          sessionCompletedGames(s)
+            .map(([start, end]) => gameRangeLabel({ start_game: start, end_game: end }))
+            .join('、') || '尚無'
+        }（四位玩家已填寫）</p>`
+      : ''}
   `;
   return /* HTML */ `
     <a href="/sessions" class="back-button">← 返回牌局大廳</a>

@@ -50,3 +50,65 @@ test('settled notes are display-only and empty sessions show an appropriate stat
   assert.match(html, /今晚很開心/);
   assert.doesNotMatch(html, /data-result-form|data-action="edit-result"|chat-compose/);
 });
+
+test('chat groups notes by the last reported game, then session join order, including combined reports', () => {
+  const entry = (start, end, note) => ({ start_game: start, end_game: end, points: 0, note });
+  const session = {
+    status: 'active',
+    recording_mode: 'ranges',
+    participants: [
+      {
+        id: 'a',
+        name: 'Alice',
+        join_order: 8,
+        points: 0,
+        entries: [
+          entry(3, 4, 'Combined late'),
+          entry(1, 1, 'First late'),
+          entry(2, 2, 'Second late'),
+        ],
+      },
+      {
+        id: 'z',
+        name: 'Zoe',
+        join_order: 2,
+        points: 0,
+        entries: [
+          entry(2, 2, 'Second early'),
+          entry(1, 1, 'First early'),
+          entry(4, 4, 'Combined early'),
+        ],
+      },
+    ],
+  };
+  const html = sessionChatShell(session, { playerId: 'a' });
+  const expected = [
+    '第 1 將',
+    'First early',
+    'First late',
+    '第 2 將',
+    'Second early',
+    'Second late',
+    '第 4 將',
+    'Combined early',
+    'Combined late',
+  ];
+  for (let i = 1; i < expected.length; i++)
+    assert.ok(html.indexOf(expected[i - 1]) < html.indexOf(expected[i]), expected[i]);
+  assert.equal((html.match(/class="chat-game-group"/g) || []).length, 3);
+  assert.equal((html.match(/Combined early/g) || []).length, 1);
+  assert.doesNotMatch(html, /第 3–4 將/);
+  const legacy = sessionChatShell(
+    {
+      status: 'settled',
+      participants: [
+        { id: 'z', name: 'Zoe', join_order: 1, points: 0, note: 'Legacy early' },
+        { id: 'a', name: 'Alice', join_order: 2, points: 0, note: 'Legacy late' },
+      ],
+    },
+    { playerId: null },
+  );
+  assert.match(legacy, /整場心得/);
+  assert.ok(legacy.indexOf('Legacy early') < legacy.indexOf('Legacy late'));
+  assert.doesNotMatch(legacy, /第 1 將/);
+});

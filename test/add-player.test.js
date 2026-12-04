@@ -138,9 +138,10 @@ test('add-player controls are admin-only for open sessions and exclude current p
   for (const date of ['2000-01-01', '2099-01-01']) {
     s.date = date;
     assert.match(renderSession(s, state, { amount: String }), /data-action="add-player"/);
+    assert.match(renderSession(s, state, { amount: String }), /data-action="add-game"/);
     assert.doesNotMatch(
       renderSession(s, { ...state, admin: false }, { amount: String }),
-      /data-action="add-player"/,
+      /data-action="add-player"|data-action="add-game"/,
     );
   }
   const html = addPlayerForm(s, [
@@ -152,5 +153,8 @@ test('add-player controls are admin-only for open sessions and exclude current p
   assert.match(html, /&lt;Bob &amp; friends&gt;/);
   assert.doesNotMatch(addPlayerForm(s, [{ id: 'a' }]), /<form/);
   s.status = 'settled';
-  assert.doesNotMatch(renderSession(s, state, { amount: String }), /data-action="add-player"/);
+  assert.doesNotMatch(
+    renderSession(s, state, { amount: String }),
+    /data-action="add-player"|data-action="add-game"/,
+  );
 });

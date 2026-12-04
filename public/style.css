@@ -2528,10 +2528,107 @@
     overflow: hidden;
     padding: 0px;
   }
-  .game-range-fields {
+  .game-selector {
+    margin: 0px;
+    min-width: 0px;
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+    padding: 0px;
+  }
+  .game-selector legend {
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+    @media (width >= 40rem) {
+      font-size: var(--text-lg);
+      line-height: var(--tw-leading, var(--text-lg--line-height));
+    }
+  }
+  .game-choice-hint {
+    margin-top: var(--spacing);
+    margin-bottom: calc(var(--spacing) * 3);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--muted);
+  }
+  .game-choice-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: calc(var(--spacing) * 3);
+    gap: calc(var(--spacing) * 2);
+    @media (width >= 40rem) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .result-entry-grid .result-fields .game-choice {
+    margin: 0px;
+    display: flex;
+    min-height: calc(var(--spacing) * 12);
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--spacing) * 1.5);
+    border-radius: var(--radius-xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: var(--line);
+    background-color: var(--canvas);
+    padding-inline: calc(var(--spacing) * 1.5);
+    padding-block: calc(var(--spacing) * 2);
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+    &:has(*:checked) {
+      border-color: var(--focus);
+    }
+    &:has(*:checked) {
+      background-color: var(--lavender);
+    }
+    &:has(*:checked) {
+      color: var(--lavender-ink);
+    }
+    &:has(*:disabled) {
+      cursor: default;
+    }
+    &:has(*:disabled) {
+      opacity: 45%;
+    }
+  }
+  .game-choice span {
+    text-align: center;
+    white-space: nowrap;
+  }
+  .game-choice input[type='checkbox'] {
+    margin: 0px;
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+    min-height: 0px;
+    flex-shrink: 0;
+  }
+  .game-choice small {
+    display: block;
+    font-size: 10px;
+  }
+  .game-choice-summary {
+    margin-top: calc(var(--spacing) * 3);
+    margin-bottom: 0px;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--muted);
+  }
+  .game-choice-pages {
+    margin-top: calc(var(--spacing) * 2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--muted);
+  }
+  .game-choice-pages button {
+    min-height: calc(var(--spacing) * 9);
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: var(--spacing);
   }
   .my-score-actions {
     margin-bottom: calc(var(--spacing) * 4);
@@ -2549,6 +2646,34 @@
     }
     @media (width >= 40rem) {
       gap: calc(var(--spacing) * 4);
+    }
+  }
+  .session-add-game {
+    margin-left: var(--spacing);
+    display: inline-flex;
+    min-height: calc(var(--spacing) * 8);
+    align-items: center;
+    border-radius: var(--radius-lg);
+    border-color: var(--focus);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--focus) 30%, transparent);
+    }
+    background-color: var(--lavender);
+    padding-inline: calc(var(--spacing) * 2);
+    padding-block: var(--spacing);
+    vertical-align: middle;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    --tw-font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-bold);
+    color: var(--lavender-ink);
+    &:hover {
+      @media (hover: hover) {
+        background-color: var(--lavender);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, var(--lavender) 70%, transparent);
+        }
+      }
     }
   }
   .my-score-actions button {
@@ -2986,6 +3111,48 @@
       padding: calc(var(--spacing) * 5);
     }
   }
+  .chat-game-group {
+    margin-bottom: calc(var(--spacing) * 6);
+    &:last-child {
+      margin-bottom: 0px;
+    }
+  }
+  .chat-game-heading {
+    margin-bottom: calc(var(--spacing) * 4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--spacing) * 3);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    --tw-font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-bold);
+    color: var(--muted);
+    &::before {
+      content: var(--tw-content);
+      height: 1px;
+    }
+    &::before {
+      content: var(--tw-content);
+      flex: 1;
+    }
+    &::before {
+      content: var(--tw-content);
+      background-color: var(--line);
+    }
+    &::after {
+      content: var(--tw-content);
+      height: 1px;
+    }
+    &::after {
+      content: var(--tw-content);
+      flex: 1;
+    }
+    &::after {
+      content: var(--tw-content);
+      background-color: var(--line);
+    }
+  }
   .chat-empty {
     display: flex;
     min-height: calc(var(--spacing) * 44);
@@ -3237,6 +3404,9 @@
     display: grid;
     grid-template-columns: 1.2fr 1fr;
     gap: calc(var(--spacing) * 3);
+  }
+  .result-fields:has(.game-selector) {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
   }
   .result-summary {
     margin-block: calc(var(--spacing) * 5);
@@ -3699,6 +3869,11 @@
   inherits: false;
   initial-value: 0;
 }
+@property --tw-content {
+  syntax: "*";
+  initial-value: "";
+  inherits: false;
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -3750,6 +3925,7 @@
       --tw-translate-x: 0;
       --tw-translate-y: 0;
       --tw-translate-z: 0;
+      --tw-content: "";
     }
   }
 }

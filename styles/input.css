@@ -1037,11 +1037,44 @@
   .card.session-chat {
     @apply overflow-hidden p-0;
   }
-  .game-range-fields {
-    @apply grid grid-cols-2 gap-3;
+  .game-selector {
+    @apply m-0 min-w-0 border-0 p-0;
+  }
+  .game-selector legend {
+    @apply text-base sm:text-lg;
+  }
+  .game-choice-hint {
+    @apply mt-1 mb-3 text-xs text-muted;
+  }
+  .game-choice-grid {
+    @apply grid grid-cols-2 gap-2 sm:grid-cols-4;
+  }
+  .result-entry-grid .result-fields .game-choice {
+    @apply m-0 flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas px-1.5 py-2 text-sm transition-colors has-checked:border-focus has-checked:bg-lavender has-checked:text-lavender-ink has-disabled:cursor-default has-disabled:opacity-45;
+  }
+  .game-choice span {
+    @apply text-center whitespace-nowrap;
+  }
+  .game-choice input[type='checkbox'] {
+    @apply m-0 size-4 min-h-0 shrink-0;
+  }
+  .game-choice small {
+    @apply block text-[10px];
+  }
+  .game-choice-summary {
+    @apply mt-3 mb-0 text-xs text-muted;
+  }
+  .game-choice-pages {
+    @apply mt-2 flex items-center justify-between text-xs text-muted;
+  }
+  .game-choice-pages button {
+    @apply min-h-9 px-3 py-1;
   }
   .my-score-actions {
     @apply mb-4 rounded-2xl border border-ranking-strip-line bg-ranking-strip p-3 sm:flex sm:items-center sm:gap-4;
+  }
+  .session-add-game {
+    @apply ml-1 inline-flex min-h-8 items-center rounded-lg border-focus/30 bg-lavender px-2 py-1 align-middle text-xs font-bold text-lavender-ink hover:bg-lavender/70;
   }
   .my-score-actions button {
     @apply shrink-0 max-sm:w-full;
@@ -1193,6 +1226,12 @@
   .chat-thread {
     @apply max-h-[28rem] min-h-56 overflow-y-auto overscroll-contain border-y border-line bg-canvas/45 p-4 outline-offset-[-3px] sm:p-5;
   }
+  .chat-game-group {
+    @apply mb-6 last:mb-0;
+  }
+  .chat-game-heading {
+    @apply mb-4 flex items-center justify-center gap-3 text-xs font-bold text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line;
+  }
   .chat-empty {
     @apply flex min-h-44 flex-col items-center justify-center gap-2 text-center text-sm text-muted;
   }
@@ -1308,6 +1347,9 @@
   .result-fields,
   .result-summary {
     @apply grid grid-cols-[1.2fr_1fr] gap-3;
+  }
+  .result-fields:has(.game-selector) {
+    @apply grid-cols-1;
   }
   .result-summary {
     @apply my-5;

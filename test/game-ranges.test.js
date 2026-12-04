@@ -47,7 +47,12 @@ test('range reporting supports rotation, combined games, correction, concurrency
   const session = async () => (await admin('state')).data.sessions[0];
   const id = (await session()).id,
     path = `sessions/${id}`;
-  for (const call of players) await call(path + '/join', {});
+  for (const call of players.toReversed()) await call(path + '/join', {});
+  const joinOrder = (await session()).participants.toSorted((a, b) => a.join_order - b.join_order);
+  assert.deepEqual(
+    joinOrder.map((p) => p.id),
+    ids.toReversed(),
+  );
   const member = async (index) => (await session()).participants.find((p) => p.id === ids[index]);
   const save = async (index, startGame, endGame, points, note = '', extra = {}, status = 200) =>
     players[index](
@@ -179,25 +184,22 @@ test('range forms, ledgers and notes distinguish per-range results from session 
     ],
   };
   const next = nextGameEntry(s, p);
-  assert.equal(next.start_game, 2);
+  assert.equal(next.start_game, '');
+  assert.equal(next.end_game, '');
   assert.equal(next.points, null);
   const form = resultForm(s, next);
-  assert.match(form, /name="startGame"/);
-  assert.match(form, /name="endGame"/);
+  assert.match(form, /name="selectedGame"/);
+  assert.match(form, /這次記錄哪幾將/);
+  assert.doesNotMatch(form, /name="startGame"|name="endGame"/);
   assert.doesNotMatch(form, /name="rounds"/);
-  assert.equal(nextGameEntry(s, { joined_game: 3, entries: [] }).start_game, 3);
-  assert.equal(
-    nextGameEntry(s, { joined_game: 3, entries: [{ start_game: 3, end_game: 3 }] }).start_game,
-    4,
-  );
-  assert.equal(nextGameEntry(s, { joined_game: 5, entries: [] }).start_game, '');
+  assert.doesNotMatch(form, /data-game-choice checked/);
   assert.match(gameResultLedger(s, p, { amount: String }), /要更正已填寫的成績/);
   assert.match(gameResultLedger(s, p, { amount: String }), /第 3–4 將/);
   s.participants = [p];
   const chat = sessionChatShell(s, { playerId: 'p' });
   assert.match(chat, /First/);
   assert.match(chat, /Returned/);
-  assert.match(chat, /第 3–4 將/);
+  assert.match(chat, /第 4 將/);
 });
 
 test('players manage scores through their main button while row controls are admin-only', () => {

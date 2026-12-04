@@ -6,18 +6,13 @@ export const gameRangeLabel = (entry) =>
     : `第 ${entry.start_game}–${entry.end_game} 將`;
 
 export function nextGameEntry(s, p) {
-  let start = p.joined_game || 1;
-  for (const entry of p.entries || []) {
-    if (entry.start_game > start) break;
-    start = Math.max(start, entry.end_game + 1);
-  }
   return {
     ...p,
     points: null,
     rounds: null,
     note: '',
-    start_game: s.total_rounds && start > s.total_rounds ? '' : start,
-    end_game: s.total_rounds && start > s.total_rounds ? '' : start,
+    start_game: '',
+    end_game: '',
   };
 }
 
