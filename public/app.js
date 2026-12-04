@@ -25,6 +25,7 @@ import { resolveRoute, isAppPath, legacyDestination } from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
 import { enableLightDismiss } from './dialog.js';
 import { pacificDate, sessionPhase } from './session-time.js';
+import { playerNoteCloud } from './player-notes.js';
 let paymentView = null,
   paymentLoading = false,
   paymentError = '',
@@ -781,6 +782,7 @@ function playerPage(id) {
         </strong>
       </div>
     </div>
+    ${playerNoteCloud(state.sessions, id, { amount })}
     <div class="section-head">
       <h2>牌局歷史</h2>
       ${recordSortButton(`player:${id}`)}
