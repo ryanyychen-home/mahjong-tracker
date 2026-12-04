@@ -28,42 +28,70 @@ export function playerNotes(sessions, playerId) {
 
 export function playerNoteCloud(sessions, playerId, { amount }) {
   const notes = playerNotes(sessions, playerId);
+  const quoteWidths = notes.map(({ result }) =>
+    Math.min(
+      640,
+      Math.max(
+        120,
+        ...result.note
+          .split('\n')
+          .map((line) =>
+            Array.from(line).reduce(
+              (width, char) => width + (/[^\u0000-\u00ff]/.test(char) ? 20 : 10),
+              90,
+            ),
+          ),
+      ),
+    ),
+  );
+  const canvasWidth = Math.max(
+    760,
+    Math.min(
+      2800,
+      Math.ceil(Math.sqrt(quoteWidths.reduce((sum, width) => sum + width, 0) * 120) / 100) * 100,
+    ),
+  );
   return /* HTML */ `
     <section class="card player-note-section" aria-labelledby="player-notes-heading">
-      <div class="section-head"><h2 id="player-notes-heading">牌桌語錄</h2></div>
+      <div class="section-head">
+        <h2 id="player-notes-heading">牌桌語錄</h2>
+        <span class="subtle">${notes.length} 則</span>
+      </div>
       ${notes.length
-        ? `<div class="player-note-cloud">${notes
-            .map(
-              ({ session, result, range }) => /* HTML */ `
-                <details
-                  class="player-note-entry ${result.note.trim().length > 40
-                    ? 'player-note-long'
-                    : ''}"
-                >
-                  <summary title="${esc(session.date)} · ${esc(session.title || '日常牌局')}">
-                    <span class="player-note-quote">${esc(result.note.trim())}</span>
-                    <span class="player-note-score">${amount(result.points, false)} 點</span>
-                  </summary>
-                  <div class="player-note-details">
-                    <div class="player-note-meta">
-                      ${range ? `<span>${range}</span>` : ''}
-                      <time datetime="${esc(session.date)}">${esc(session.date)}</time>
-                      <span>${session.status === 'settled' ? '已結算' : '進行中'}</span>
-                    </div>
-                    <div class="player-note-meta">
-                      <span>
-                        ${moneyMarkup(moneyMicros(result.points, session.multiplier_units))}
-                      </span>
-                      <span>${result.rounds} 將</span>
-                    </div>
-                    <a href="/sessions/${esc(session.id)}">
-                      ${esc(session.title || '日常牌局')} ↗
-                    </a>
+        ? `<div class="quote-canvas-toolbar" role="group" aria-label="語錄畫布縮放">
+          <button type="button" data-quote-zoom="out" aria-label="縮小語錄" title="縮小">−</button>
+          <output data-quote-zoom-label aria-live="polite" aria-label="縮放比例"></output>
+          <button type="button" data-quote-zoom="in" aria-label="放大語錄" title="放大">＋</button>
+          <button type="button" data-quote-zoom="reset" aria-label="重設語錄視野" title="重設縮放並置中">重設視野</button>
+        </div>
+        <div class="quote-canvas-viewport" data-quote-viewport role="region" aria-label="玩家語錄畫布" aria-describedby="quote-canvas-help" tabindex="0">
+        <div class="player-note-cloud" data-quote-board data-quote-width="${canvasWidth}">${notes
+          .map(
+            ({ session, result, range }) => /* HTML */ `
+              <details class="player-note-entry">
+                <summary title="${esc(session.date)} · ${esc(session.title || '日常牌局')}">
+                  <span class="player-note-quote">${esc(result.note.trim())}</span>
+                  <span class="player-note-score">${amount(result.points, false)} 點</span>
+                </summary>
+                <div class="player-note-details">
+                  <div class="player-note-meta">
+                    ${range ? `<span>${range}</span>` : ''}
+                    <time datetime="${esc(session.date)}">${esc(session.date)}</time>
+                    <span>${session.status === 'settled' ? '已結算' : '進行中'}</span>
                   </div>
-                </details>
-              `,
-            )
-            .join('')}</div>`
+                  <div class="player-note-meta">
+                    <span>
+                      ${moneyMarkup(moneyMicros(result.points, session.multiplier_units))}
+                    </span>
+                    <span>${result.rounds} 將</span>
+                  </div>
+                  <a href="/sessions/${esc(session.id)}">${esc(session.title || '日常牌局')} ↗</a>
+                </div>
+              </details>
+            `,
+          )
+          .join('')}</div></div>
+            <p id="quote-canvas-help" class="quote-canvas-help"><span class="quote-desktop-hint">拖曳移動 · ＋／− 縮放 · 方向鍵移動</span><span class="quote-touch-hint">單指捲動頁面 · 雙指移動畫布或縮放</span></p>`
         : '<div class="empty">還沒有留下心得，下一場來寫一句吧。</div>'}
     </section>
   `;

@@ -1,7 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveRoute, isAppPath, legacyDestination } from '../public/router.js';
+import { resolveRoute, isAppPath, legacyDestination, profileReturn } from '../public/router.js';
 import { createApp } from '../src/server.js';
+
+test('profile return preserves app pages and selected tabs, with a lobby fallback', () => {
+  assert.deepEqual(profileReturn('/payments#plan'), {
+    href: '/payments#plan',
+    label: '返回付款與收款',
+  });
+  assert.deepEqual(profileReturn('/rankings#average'), {
+    href: '/rankings#average',
+    label: '返回排行榜',
+  });
+  assert.equal(profileReturn('/sessions/session-1').label, '返回牌局');
+  assert.equal(profileReturn('/players/player-1').label, '返回玩家頁面');
+  for (const source of [undefined, null, 'https://example.com', '//example.com', '/missing'])
+    assert.deepEqual(profileReturn(source), { href: '/sessions', label: '返回牌局大廳' });
+});
 
 test('SPA routes distinguish session and ranking pages and preserve old hash links', () => {
   assert.deepEqual(resolveRoute('/sessions'), { page: 'sessions', section: 'sessions' });

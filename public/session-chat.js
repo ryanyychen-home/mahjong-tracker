@@ -1,4 +1,4 @@
-import { escapeHtml as esc } from './ui.js';
+import { escapeHtml as esc, playerLink } from './ui.js';
 import { comparePlayerNames } from './player-name.js';
 import { gameRangeLabel } from './game-ranges.js';
 
@@ -38,7 +38,7 @@ export function sessionChatShell(session, state) {
                 ) => `<article class="chat-message ${p.id === state.playerId ? 'chat-message-own' : ''}">
               <span class="chat-avatar" aria-hidden="true">${esc(p.name.slice(0, 1))}</span>
               <div class="chat-message-content">
-                <div class="chat-message-meta"><a href="/players/${esc(p.id)}">${esc(p.name)}</a>${p.id === state.playerId ? '<span>你</span>' : ''}</div>
+                <div class="chat-message-meta">${playerLink(p)}${p.id === state.playerId ? '<span>你</span>' : ''}</div>
                 ${p.gameRange ? `<div class="chat-message-meta">${p.gameRange}</div>` : ''}
                 <div class="chat-bubble"><p>${esc(p.note)}</p></div>
               </div>

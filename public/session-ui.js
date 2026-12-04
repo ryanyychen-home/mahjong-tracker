@@ -1,4 +1,4 @@
-import { escapeHtml as esc, pencilIcon } from './ui.js';
+import { escapeHtml as esc, pencilIcon, playerLink, playerAvatars } from './ui.js';
 import { moneyMicros, moneyMarkup } from './money.js';
 import { sessionPhase } from './session-time.js';
 import { playerTotals } from './stats.js';
@@ -288,6 +288,7 @@ export function sessionHistory(sessions, state, { amount }) {
                         <time datetime="${esc(s.date)}">${esc(s.date)}</time>
                         · ${s.participants.length} 位玩家 · ${s.total_rounds ?? '待確認'} 將
                       </p>
+                      ${playerAvatars(s.participants, state.playerId)}
                       ${me
                         ? `<p class="history-card-result">你的成績：${me.points === null ? '尚未填寫' : `${amount(me.points)} 點`}</p>
                          ${me.note ? `<p class="history-card-note">${esc(me.note)}</p>` : ''}`
@@ -387,10 +388,7 @@ export function renderSession(s, state, { amount }) {
                 class="card participant participant-future ${own ? 'participant-current' : ''}"
               >
                 <div class="card-top">
-                  <h3>
-                    <a href="/players/${esc(p.id)}">${esc(p.name)}</a>
-                    ${own ? ' <small>你</small>' : ''}
-                  </h3>
+                  <h3>${playerLink(p)} ${own ? ' <small>你</small>' : ''}</h3>
                   ${removePlayer}
                 </div>
                 <div class="result-summary">
@@ -410,10 +408,7 @@ export function renderSession(s, state, { amount }) {
           return /* HTML */ `
             <article class="participant-result-row ${own ? 'participant-current' : ''}">
               <div class="participant-result-heading">
-                <h3>
-                  <a href="/players/${esc(p.id)}">${esc(p.name)}</a>
-                  ${own ? ' <small>你</small>' : ''}
-                </h3>
+                <h3>${playerLink(p)} ${own ? ' <small>你</small>' : ''}</h3>
                 ${editable
                   ? `<div class="participant-result-actions">
                   ${removePlayer}

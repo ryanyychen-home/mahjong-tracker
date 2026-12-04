@@ -507,6 +507,10 @@
   .avatars {
     @apply flex flex-wrap gap-1.5;
   }
+  .history-card .avatars,
+  .profile-history-card .avatars {
+    @apply mt-3;
+  }
   .avatar {
     @apply inline-grid size-8 place-items-center rounded-full bg-lavender text-xs text-lavender-ink;
   }
@@ -593,6 +597,33 @@
   }
   .profile-settings-card {
     @apply min-w-0 rounded-2xl border border-line bg-card p-3;
+  }
+  .player-link {
+    @apply inline-flex max-w-full items-center gap-0.5 rounded align-baseline text-lavender-ink underline decoration-lavender-ink/50 decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+  }
+  .player-link-name {
+    @apply min-w-0 text-lavender-ink wrap-anywhere;
+  }
+  .player-link svg {
+    @apply size-3 shrink-0 text-lavender-ink;
+  }
+  .ranking-player {
+    @apply flex items-baseline gap-1.5;
+  }
+  .ranking-place {
+    @apply shrink-0 text-xs text-muted tabular-nums;
+  }
+  .ranking-player .player-link {
+    @apply min-w-0 flex-1;
+  }
+  .ranking-player .player-link-name {
+    @apply max-sm:text-xs max-sm:leading-5;
+  }
+  .ranking-player .player-link svg {
+    @apply max-sm:hidden;
+  }
+  .view-my-profile {
+    @apply mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-lavender-hover bg-lavender px-3 py-2 text-sm text-lavender-ink hover:bg-lavender-hover focus-visible:outline-2 focus-visible:outline-focus;
   }
   dialog:has(.profile-settings-card) {
     @apply p-4 sm:p-5;
@@ -1043,28 +1074,57 @@
     @apply my-7;
   }
   .player-note-cloud {
-    @apply flex min-h-60 flex-wrap content-center items-center justify-center gap-x-5 gap-y-8 px-3 py-9 sm:gap-x-8 sm:gap-y-10 sm:px-5;
+    @apply absolute top-0 left-0 flex w-[var(--quote-board-width)] origin-top-left flex-wrap items-center justify-center gap-y-6 px-10 py-12 select-none will-change-transform;
+  }
+  .quote-canvas-viewport {
+    @apply relative isolate h-[320px] w-full cursor-grab overflow-hidden rounded-xl border border-line bg-canvas/35 outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus sm:h-[420px];
+    scrollbar-width: none;
+  }
+  .quote-canvas-viewport::-webkit-scrollbar {
+    display: none;
+  }
+  .quote-canvas-viewport.is-panning,
+  .quote-canvas-viewport.is-panning summary {
+    @apply cursor-grabbing;
+  }
+  .quote-canvas-toolbar {
+    @apply mb-3 flex items-center justify-end gap-1.5;
+  }
+  .quote-canvas-toolbar button {
+    @apply min-h-10 min-w-10 rounded-xl border-line bg-paper px-2 py-1 text-sm text-lavender-ink hover:bg-lavender;
+  }
+  .quote-canvas-toolbar output {
+    @apply w-12 text-center text-xs text-muted tabular-nums;
+  }
+  .quote-canvas-help {
+    @apply mt-2 mb-0 text-center text-xs text-muted;
+  }
+  .quote-desktop-hint {
+    @apply hidden sm:inline;
+  }
+  .quote-touch-hint {
+    @apply sm:hidden;
   }
   .player-note-entry {
-    @apply relative min-w-0 max-w-[92%] -rotate-6 text-xl text-lavender-ink transition-transform focus-within:z-10 hover:z-10 hover:scale-[1.03] motion-reduce:transition-none sm:max-w-[65%] sm:text-2xl;
+    @apply relative -mx-1 w-max min-w-0 max-w-[640px] -rotate-6 text-xl text-lavender-ink transition-transform focus-within:z-10 hover:z-10 hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none;
+  }
+  .player-note-entry.is-placed {
+    @apply absolute m-0;
   }
   .player-note-entry:nth-child(4n + 2) {
-    @apply mt-3 rotate-[8deg] text-2xl text-win sm:text-3xl;
+    @apply mt-3 rotate-[8deg] text-win;
   }
   .player-note-entry:nth-child(4n + 3) {
-    @apply -rotate-[9deg] text-lg text-peach-ink sm:mt-4 sm:text-xl;
+    @apply -rotate-[9deg] text-peach-ink;
   }
   .player-note-entry:nth-child(4n) {
-    @apply mt-2 rotate-[5deg] text-2xl text-loss sm:text-4xl;
+    @apply mt-2 rotate-[5deg] text-loss;
   }
   .player-note-entry:nth-child(7n) {
     @apply rotate-[11deg];
   }
   .player-note-entry:nth-child(7n + 5) {
-    @apply -rotate-3 text-lg sm:text-2xl;
-  }
-  .player-note-entry.player-note-long {
-    @apply text-base sm:text-lg;
+    @apply -rotate-3;
   }
   .player-note-entry summary {
     @apply relative cursor-pointer list-none rounded-sm border border-line/40 bg-lavender px-3 py-2 text-center leading-relaxed shadow-[1px_3px_5px_#00000014] wrap-anywhere focus-visible:outline-2 focus-visible:outline-focus;

@@ -1,4 +1,11 @@
-import { escapeHtml as esc, pencilIcon, setFieldWarning, fieldValidationMessage } from './ui.js';
+import {
+  escapeHtml as esc,
+  pencilIcon,
+  playerLink,
+  playerAvatars,
+  setFieldWarning,
+  fieldValidationMessage,
+} from './ui.js';
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import {
   renderSession,
@@ -21,11 +28,12 @@ import {
 } from './stats.js';
 import { playerNameKey, comparePlayerNames } from './player-name.js';
 import { formatZelle, zelleMarkup } from './zelle.js';
-import { resolveRoute, isAppPath, legacyDestination } from './router.js';
+import { resolveRoute, isAppPath, legacyDestination, profileReturn } from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
 import { enableLightDismiss } from './dialog.js';
 import { pacificDate, sessionPhase } from './session-time.js';
 import { playerNoteCloud } from './player-notes.js';
+import { enableQuoteCanvas } from './quote-canvas.js';
 import { gameResultLedger, nextGameEntry, gameRangeLabel } from './game-ranges.js';
 let paymentView = null,
   paymentLoading = false,
@@ -35,6 +43,7 @@ let state,
   chartPlayers = new Set(),
   chartPlayerId,
   chartSelection = null;
+let disposeQuoteCanvas = () => {};
 const recordOrder = new Map();
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
 const $ = (s) => document.querySelector(s);
@@ -277,6 +286,10 @@ function currentProfileModal() {
         </div>
         <p id="edit-zelle-feedback" class="field-warning" role="alert" hidden></p>
       </form>
+      <a id="view-my-profile" class="view-my-profile" href="/players/${esc(player.id)}">
+        查看我的玩家頁面
+        <span aria-hidden="true">→</span>
+      </a>
     </section>
     ${adminAccessButton()}
   `);
@@ -382,6 +395,11 @@ function currentProfileModal() {
   bindProfileField(nameEditor, 'name');
   bindProfileField($('#profile-zelle-form'), 'zelle');
   $('#switch-profile').onclick = () => profileModal({ onDismiss: currentProfileModal });
+  $('#view-my-profile').onclick = (event) => {
+    event.preventDefault();
+    close();
+    navigate(`/players/${player.id}`);
+  };
 }
 function profileModal({ onDismiss = null, query = '' } = {}) {
   const choices = (players) =>
@@ -499,9 +517,6 @@ function nav(active) {
   `;
 }
 function sessionCard(s) {
-  const avatarPlayers = s.participants.slice(0, 6);
-  const me = s.participants.find((p) => p.id === state.playerId);
-  if (me && !avatarPlayers.includes(me)) avatarPlayers[avatarPlayers.length - 1] = me;
   return /* HTML */ `
     <article class="card session-card">
       ${sessionHeading(s)}
@@ -519,28 +534,7 @@ function sessionCard(s) {
           <strong>${s.total_rounds ?? '待確認'}</strong>
         </span>
       </div>
-      <div class="session-foot">
-        <div class="avatars">
-          ${avatarPlayers
-            .map(
-              (p) => /* HTML */ `
-                <span
-                  class="avatar ${p.id === state.playerId ? 'avatar-self' : ''}"
-                  role="img"
-                  aria-label="${esc(p.name)}${p.id === state.playerId ? ' · 你已參與此牌局' : ''}"
-                  title="${esc(p.name)}${p.id === state.playerId ? ' · 你已參與此牌局' : ''}"
-                >
-                  ${esc(p.name.slice(0, 1))}
-                </span>
-              `,
-            )
-            .join('') || '<span class="muted">等待玩家加入</span>'}${s.participants.length > 6
-            ? /* HTML */ `
-                <span>+${s.participants.length - 6}</span>
-              `
-            : ''}
-        </div>
-      </div>
+      <div class="session-foot">${playerAvatars(s.participants, state.playerId)}</div>
     </article>
   `;
 }
@@ -689,8 +683,10 @@ function rankings() {
                       (p, i) => /* HTML */ `
                         <tr class="${p.id === state.playerId ? 'current-player-row' : ''}">
                           <td>
-                            ${i + 1}　
-                            <a href="/players/${p.id}">${esc(p.name)}</a>
+                            <div class="ranking-player">
+                              <span class="ranking-place">${i + 1}</span>
+                              ${playerLink(p)}
+                            </div>
                           </td>
                           <td>${amount(p.points, false)}</td>
                           <td>${amount(p.points / p.rounds, false)}</td>
@@ -717,7 +713,7 @@ function rankings() {
         </div>
         <div>
           <dt>姓名</dt>
-          <dd>${me ? `<a href="/players/${me.id}">${esc(me.name)}</a>` : '尚未選擇'}</dd>
+          <dd>${me ? playerLink(me) : '尚未選擇'}</dd>
         </div>
         <div>
           <dt>累計淨輸贏（點）</dt>
@@ -764,6 +760,35 @@ function rankings() {
     </div>
   `;
 }
+function playerHistoryCards(sessions, playerId) {
+  return `<div class="sessions-grid">${sessions
+    .map((s) => {
+      const r = s.participants.find((r) => r.id === playerId);
+      return /* HTML */ `
+        <a href="/sessions/${esc(s.id)}">
+          <article class="card profile-history-card">
+            <div class="card-top">
+              <div>
+                <small>${s.date}</small>
+                <h3>${esc(s.title || '日常牌局')}</h3>
+                <small>參與 ${r.rounds} 將</small>
+              </div>
+              <div>
+                <strong>${amount(r.points)}</strong>
+                <p>${moneyMarkup(moneyMicros(r.points, s.multiplier_units))}</p>
+                <small>
+                  ${s.multiplier_units / 10000}× · 底／台
+                  ${s.base_units / 100}／${s.tai_units / 100}
+                </small>
+              </div>
+            </div>
+            ${playerAvatars(s.participants, state.playerId)}
+          </article>
+        </a>
+      `;
+    })
+    .join('')}</div>`;
+}
 function playerPage(id) {
   const p = state.players.find((p) => p.id === id);
   if (!p) return '<p>找不到玩家。</p>';
@@ -772,15 +797,10 @@ function playerPage(id) {
       settled().filter((s) => s.participants.some((r) => r.id === id)),
       `player:${id}`,
     );
-  const source = window.history.state?.profileSource;
-  const back =
-    typeof source === 'string' && resolveRoute(source.split(/[?#]/)[0]).page === 'session'
-      ? source
-      : '/rankings';
+  const back = profileReturn(window.history.state?.profileSource);
+  const historyLimit = twoColumnSessions.matches ? 6 : 3;
   return /* HTML */ `
-    <a href="${esc(back)}" class="back-button">
-      ← ${back === '/rankings' ? '返回排行榜' : '返回牌局'}
-    </a>
+    <a href="${esc(back.href)}" class="back-button" data-profile-back>← ${back.label}</a>
     <h1>${esc(p.name)}</h1>
     <p class="profile-zelle">Zelle：${esc(formatZelle(p.zelle) || '尚未填寫')}</p>
     <div class="stats">
@@ -808,33 +828,14 @@ function playerPage(id) {
       ${recordSortButton(`player:${id}`)}
     </div>
     ${history.length
-      ? history
-          .map((s) => {
-            const r = s.participants.find((r) => r.id === id);
-            return /* HTML */ `
-              <a href="/sessions/${s.id}">
-                <article class="card">
-                  <div class="card-top">
-                    <div>
-                      <small>${s.date}</small>
-                      <h3>${esc(s.title || '日常牌局')}</h3>
-                      <small>參與 ${r.rounds} 將</small>
-                    </div>
-                    <div>
-                      <strong>${amount(r.points)}</strong>
-                      <p>${moneyMarkup(moneyMicros(r.points, s.multiplier_units))}</p>
-                      <small>
-                        ${s.multiplier_units / 10000}× · 底／台
-                        ${s.base_units / 100}／${s.tai_units / 100}
-                      </small>
-                    </div>
-                  </div>
-                </article>
-              </a>
-            `;
-          })
-          .join('')
+      ? playerHistoryCards(history.slice(0, historyLimit), id)
       : '<div class="empty">尚無已結算的參與紀錄，勝率將於首次結算後顯示。</div>'}
+    ${history.length > historyLimit
+      ? `<details class="session-history profile-session-history">
+      <summary><span class="history-expand">查看其餘 ${history.length - historyLimit} 場牌局</span><span class="history-collapse">收合其餘牌局</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" /></svg></summary>
+      ${playerHistoryCards(history.slice(historyLimit), id)}
+    </details>`
+      : ''}
   `;
 }
 const colors = [
@@ -1109,7 +1110,9 @@ function render() {
             : route.page === 'player'
               ? playerPage(route.id)
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
+  disposeQuoteCanvas();
   $('#app').innerHTML = nav(route.section) + content;
+  disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
   const selectAll = $('[data-chart-all]');
   if (selectAll) {
     const choices = [...document.querySelectorAll('[data-chart]')];
@@ -1123,11 +1126,10 @@ function render() {
 function navigate(destination, replace = false) {
   const navigationState = {};
   if (resolveRoute(destination.split(/[?#]/)[0]).page === 'player') {
+    if (destination === location.pathname + location.search + location.hash) return;
     const current = resolveRoute(location.pathname);
-    if (current.page === 'session')
+    if (current.page !== 'not-found')
       navigationState.profileSource = location.pathname + location.search + location.hash;
-    else if (current.page === 'player' && history.state?.profileSource)
-      navigationState.profileSource = history.state.profileSource;
   }
   history[replace ? 'replaceState' : 'pushState'](navigationState, '', destination);
   if (state) {
@@ -1237,7 +1239,7 @@ document.addEventListener('click', async (e) => {
     copyZelle.disabled = true;
     try {
       await navigator.clipboard.writeText(copyZelle.dataset.copyZelle);
-      toast('已複製 Zelle。');
+      toast(`已複製：${copyZelle.dataset.copyZelle}`);
     } catch {
       toast('複製失敗，請手動複製 Zelle 資料。');
     } finally {
@@ -1438,6 +1440,14 @@ document.addEventListener('click', async (e) => {
     const url = new URL(link.href);
     if (url.origin === location.origin && isAppPath(url.pathname)) {
       e.preventDefault();
+      if (
+        link.hasAttribute('data-profile-back') &&
+        history.state?.profileSource &&
+        history.length > 1
+      ) {
+        history.back();
+        return;
+      }
       navigate(url.pathname + url.search + url.hash);
       return;
     }
@@ -1910,7 +1920,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pageshow', refreshSessionTime);
 
 twoColumnSessions.addEventListener('change', () => {
-  if (!state || resolveRoute(location.pathname).page !== 'sessions') return;
+  if (!state || !['sessions', 'player'].includes(resolveRoute(location.pathname).page)) return;
   const expanded = $('.session-history')?.open;
   render();
   if (expanded && $('.session-history')) $('.session-history').open = true;

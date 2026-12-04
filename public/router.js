@@ -16,6 +16,21 @@ export function resolveRoute(pathname) {
 
 export const isAppPath = (pathname) => resolveRoute(pathname).page !== 'not-found';
 
+export function profileReturn(source) {
+  if (typeof source !== 'string') return { href: '/sessions', label: '返回牌局大廳' };
+  const page = resolveRoute(source.split(/[?#]/)[0]).page;
+  const labels = {
+    sessions: '返回牌局大廳',
+    session: '返回牌局',
+    rankings: '返回排行榜',
+    payments: '返回付款與收款',
+    player: '返回玩家頁面',
+  };
+  return labels[page]
+    ? { href: source, label: labels[page] }
+    : { href: '/sessions', label: '返回牌局大廳' };
+}
+
 export function legacyDestination(hash) {
   if (hash === '#home' || !hash) return '/sessions';
   if (hash === '#rankings') return '/rankings';
