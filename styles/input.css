@@ -244,34 +244,19 @@
     @apply flex-wrap;
   }
   .header-actions {
-    @apply flex w-full items-center justify-between gap-3 sm:w-auto;
+    @apply flex items-center justify-end gap-3;
   }
-  .theme-switch {
-    @apply relative isolate inline-flex shrink-0 gap-1 rounded-2xl border border-line bg-paper p-1;
+  .appearance-settings h3 {
+    @apply mb-3 text-base;
   }
-  .theme-indicator {
-    @apply pointer-events-none absolute top-1 left-1 z-0 size-11 rounded-xl border border-lavender-hover bg-lavender transition-transform duration-200 ease-out motion-reduce:transition-none;
+  .appearance-options {
+    @apply grid grid-cols-3 gap-1 rounded-2xl border border-line bg-paper p-1;
   }
-  .theme-switch:has([data-theme-choice='light'][aria-pressed='true']) .theme-indicator {
-    @apply translate-x-0;
+  .appearance-options button {
+    @apply min-w-0 border-transparent bg-transparent px-2 text-sm;
   }
-  .theme-switch:has([data-theme-choice='system'][aria-pressed='true']) .theme-indicator {
-    @apply translate-x-12;
-  }
-  .theme-switch:has([data-theme-choice='dark'][aria-pressed='true']) .theme-indicator {
-    @apply translate-x-24;
-  }
-  .theme-switch button {
-    @apply relative z-10 grid size-11 min-h-11 place-items-center rounded-xl border-transparent bg-transparent p-0 text-muted hover:bg-transparent;
-  }
-  .theme-switch button[aria-pressed='true'] {
-    @apply text-lavender-ink;
-  }
-  .theme-switch svg {
-    @apply size-5;
-  }
-  .theme-cycle {
-    display: none;
+  .appearance-options button[aria-pressed='true'] {
+    @apply border-lavender-hover bg-lavender text-lavender-ink;
   }
   #identity {
     @apply shrink-0 whitespace-nowrap text-xs;
@@ -1104,7 +1089,7 @@
       @apply py-4;
     }
     header {
-      @apply grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 py-3;
+      @apply grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-3;
     }
     .brand {
       @apply col-start-1 row-start-1 min-w-0 gap-2 overflow-hidden text-lg tracking-normal;
@@ -1122,21 +1107,7 @@
       display: contents;
     }
     #identity {
-      @apply col-start-3 row-start-1 min-h-10 max-w-[72px] px-2 text-[11px];
-    }
-    .theme-switch {
-      display: none;
-    }
-    .theme-cycle {
-      @apply col-start-2 row-start-1 grid size-10 min-h-10 place-items-center rounded-xl border border-line bg-paper p-0 text-lavender-ink;
-    }
-    .theme-cycle svg {
-      @apply hidden size-[18px];
-    }
-    .theme-cycle[data-theme-mode='light'] .theme-cycle-light,
-    .theme-cycle[data-theme-mode='system'] .theme-cycle-system,
-    .theme-cycle[data-theme-mode='dark'] .theme-cycle-dark {
-      display: block;
+      @apply col-start-2 row-start-1 min-h-10 max-w-[72px] px-2 text-[11px];
     }
     main {
       @apply mt-2;

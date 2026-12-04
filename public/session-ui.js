@@ -312,7 +312,7 @@ export function renderSession(s, state, { amount }) {
     <p class="subtle">總將數${s.finalized ? '已確認' : '待管理員確認'} · 參與 ${rounds} 將</p>
   `;
   return /* HTML */ `
-    <a href="/sessions" class="back-button">← 返回主頁面</a>
+    <a href="/sessions" class="back-button">← 返回牌局大廳</a>
     <section class="card session-detail-card">
       ${sessionHeading(s, {
         detail: true,

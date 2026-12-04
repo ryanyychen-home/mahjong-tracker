@@ -594,19 +594,18 @@
   }
   .header-actions {
     display: flex;
-    width: 100%;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: calc(var(--spacing) * 3);
-    @media (width >= 40rem) {
-      width: auto;
-    }
   }
-  .theme-switch {
-    position: relative;
-    isolation: isolate;
-    display: inline-flex;
-    flex-shrink: 0;
+  .appearance-settings h3 {
+    margin-bottom: calc(var(--spacing) * 3);
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+  }
+  .appearance-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--spacing);
     border-radius: var(--radius-2xl);
     border-style: var(--tw-border-style);
@@ -615,70 +614,18 @@
     background-color: var(--paper);
     padding: var(--spacing);
   }
-  .theme-indicator {
-    pointer-events: none;
-    position: absolute;
-    top: var(--spacing);
-    left: var(--spacing);
-    z-index: 0;
-    width: calc(var(--spacing) * 11);
-    height: calc(var(--spacing) * 11);
-    border-radius: var(--radius-xl);
-    border-style: var(--tw-border-style);
-    border-width: 1px;
-    border-color: var(--lavender-hover);
-    background-color: var(--lavender);
-    transition-property: transform, translate, scale, rotate;
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-    --tw-duration: 200ms;
-    transition-duration: 200ms;
-    --tw-ease: var(--ease-out);
-    transition-timing-function: var(--ease-out);
-    @media (prefers-reduced-motion: reduce) {
-      transition-property: none;
-    }
-  }
-  .theme-switch:has([data-theme-choice='light'][aria-pressed='true']) .theme-indicator {
-    --tw-translate-x: 0px;
-    translate: var(--tw-translate-x) var(--tw-translate-y);
-  }
-  .theme-switch:has([data-theme-choice='system'][aria-pressed='true']) .theme-indicator {
-    --tw-translate-x: calc(var(--spacing) * 12);
-    translate: var(--tw-translate-x) var(--tw-translate-y);
-  }
-  .theme-switch:has([data-theme-choice='dark'][aria-pressed='true']) .theme-indicator {
-    --tw-translate-x: calc(var(--spacing) * 24);
-    translate: var(--tw-translate-x) var(--tw-translate-y);
-  }
-  .theme-switch button {
-    position: relative;
-    z-index: 10;
-    display: grid;
-    width: calc(var(--spacing) * 11);
-    height: calc(var(--spacing) * 11);
-    min-height: calc(var(--spacing) * 11);
-    place-items: center;
-    border-radius: var(--radius-xl);
+  .appearance-options button {
+    min-width: 0px;
     border-color: transparent;
     background-color: transparent;
-    padding: 0px;
-    color: var(--muted);
-    &:hover {
-      @media (hover: hover) {
-        background-color: transparent;
-      }
-    }
+    padding-inline: calc(var(--spacing) * 2);
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
   }
-  .theme-switch button[aria-pressed='true'] {
+  .appearance-options button[aria-pressed='true'] {
+    border-color: var(--lavender-hover);
+    background-color: var(--lavender);
     color: var(--lavender-ink);
-  }
-  .theme-switch svg {
-    width: calc(var(--spacing) * 5);
-    height: calc(var(--spacing) * 5);
-  }
-  .theme-cycle {
-    display: none;
   }
   #identity {
     flex-shrink: 0;
@@ -2545,7 +2492,7 @@
     }
     header {
       display: grid;
-      grid-template-columns: minmax(0,1fr) auto auto;
+      grid-template-columns: minmax(0,1fr) auto;
       gap: calc(var(--spacing) * 2);
       padding-block: calc(var(--spacing) * 3);
     }
@@ -2582,39 +2529,12 @@
       display: contents;
     }
     #identity {
-      grid-column-start: 3;
+      grid-column-start: 2;
       grid-row-start: 1;
       min-height: calc(var(--spacing) * 10);
       max-width: 72px;
       padding-inline: calc(var(--spacing) * 2);
       font-size: 11px;
-    }
-    .theme-switch {
-      display: none;
-    }
-    .theme-cycle {
-      grid-column-start: 2;
-      grid-row-start: 1;
-      display: grid;
-      width: calc(var(--spacing) * 10);
-      height: calc(var(--spacing) * 10);
-      min-height: calc(var(--spacing) * 10);
-      place-items: center;
-      border-radius: var(--radius-xl);
-      border-style: var(--tw-border-style);
-      border-width: 1px;
-      border-color: var(--line);
-      background-color: var(--paper);
-      padding: 0px;
-      color: var(--lavender-ink);
-    }
-    .theme-cycle svg {
-      display: none;
-      width: 18px;
-      height: 18px;
-    }
-    .theme-cycle[data-theme-mode='light'] .theme-cycle-light, .theme-cycle[data-theme-mode='system'] .theme-cycle-system, .theme-cycle[data-theme-mode='dark'] .theme-cycle-dark {
-      display: block;
     }
     main {
       margin-top: calc(var(--spacing) * 2);
@@ -2853,11 +2773,23 @@
   syntax: "*";
   inherits: false;
 }
-@property --tw-duration {
+@property --tw-ordinal {
   syntax: "*";
   inherits: false;
 }
-@property --tw-ease {
+@property --tw-slashed-zero {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-figure {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-spacing {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-fraction {
   syntax: "*";
   inherits: false;
 }
@@ -2876,23 +2808,11 @@
   inherits: false;
   initial-value: 0;
 }
-@property --tw-ordinal {
+@property --tw-duration {
   syntax: "*";
   inherits: false;
 }
-@property --tw-slashed-zero {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-numeric-figure {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-numeric-spacing {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-numeric-fraction {
+@property --tw-ease {
   syntax: "*";
   inherits: false;
 }
@@ -2927,16 +2847,16 @@
       --tw-backdrop-opacity: initial;
       --tw-backdrop-saturate: initial;
       --tw-backdrop-sepia: initial;
-      --tw-duration: initial;
-      --tw-ease: initial;
-      --tw-translate-x: 0;
-      --tw-translate-y: 0;
-      --tw-translate-z: 0;
       --tw-ordinal: initial;
       --tw-slashed-zero: initial;
       --tw-numeric-figure: initial;
       --tw-numeric-spacing: initial;
       --tw-numeric-fraction: initial;
+      --tw-translate-x: 0;
+      --tw-translate-y: 0;
+      --tw-translate-z: 0;
+      --tw-duration: initial;
+      --tw-ease: initial;
     }
   }
 }

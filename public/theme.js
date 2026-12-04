@@ -14,6 +14,7 @@
   }
 
   function apply() {
+    document.documentElement.dataset.appearance = preference;
     document.documentElement.dataset.theme =
       preference === 'system' ? (system.matches ? 'dark' : 'light') : preference;
     document.querySelectorAll('[data-theme-choice]').forEach((button) => {

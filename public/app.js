@@ -138,11 +138,34 @@ function bindForm(id, fn, successMessage = '已儲存。') {
 function adminAccessButton() {
   return `<button type="button" class="choice profile-switch" data-admin-access>${state.admin ? '退出管理員模式' : '管理員登入'}</button>`;
 }
+function appearanceSettings() {
+  const selected = document.documentElement.dataset.appearance || 'system';
+  return /* HTML */ `
+    <section class="appearance-settings" aria-label="外觀設定">
+      <h3>外觀</h3>
+      <div class="appearance-options" role="group" aria-label="外觀主題">
+        ${[
+          ['light', '淺色'],
+          ['system', '跟隨系統'],
+          ['dark', '深色'],
+        ]
+          .map(
+            ([value, label]) =>
+              `<button type="button" data-theme-choice="${value}" aria-pressed="${value === selected}">${label}</button>`,
+          )
+          .join('')}
+      </div>
+    </section>
+  `;
+}
 function currentProfileModal() {
   const player = state.players.find((p) => p.id === state.playerId);
   if (!player) return profileModal();
   modal(/* HTML */ `
-    <h2>我的玩家資料</h2>
+    <h2>個人設定</h2>
+    ${appearanceSettings()}
+    <hr class="divider" />
+    <h3>玩家資料</h3>
     <p class="subtle">姓名與 Zelle 資訊皆公開。修改後會同步顯示於牌局紀錄與排行榜。</p>
     <form id="edit-profile-form">
       <label for="edit-name">姓名 *</label>
@@ -211,7 +234,7 @@ function profileModal() {
     <div class="eyebrow">歡迎來到 Pei了U來 麻將館</div>
     <h2>今天，你是哪位玩家？</h2>
     <p class="muted">選擇後，這個瀏覽器會記住你。玩家姓名與 Zelle 資訊皆公開。</p>
-    ${adminAccessButton()}
+    ${appearanceSettings()} ${adminAccessButton()}
     <div class="profile-modes" role="group" aria-label="玩家身分">
       <button
         type="button"
@@ -312,7 +335,7 @@ function nav(active) {
         class="${active === 'sessions' ? 'selected' : ''}"
         ${active === 'sessions' ? 'aria-current="page"' : ''}
       >
-        牌局紀錄
+        牌局大廳
       </a>
       <a
         href="/rankings"
@@ -924,7 +947,7 @@ function render() {
             ? sessionPage(route.id)
             : route.page === 'player'
               ? playerPage(route.id)
-              : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局紀錄</a>';
+              : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
   $('#app').innerHTML = nav(route.section) + content;
   const selectAll = $('[data-chart-all]');
   if (selectAll) {
@@ -932,7 +955,7 @@ function render() {
     const count = choices.filter((input) => input.checked).length;
     selectAll.indeterminate = count > 0 && count < choices.length;
   }
-  document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局紀錄'} · Pei了U來 麻將館`;
+  document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
   if (route.page === 'payments' && !paymentView && !paymentLoading && !paymentError)
     void loadPayments();
 }
