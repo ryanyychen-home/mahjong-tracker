@@ -17,6 +17,7 @@ import {
   sessionStatus,
   addPlayerForm,
   sessionHistory,
+  sessionBalanceWarning,
 } from './session-ui.js';
 import {
   settledSessions,
@@ -535,6 +536,7 @@ function sessionCard(s) {
           <strong>${s.total_rounds ?? '待確認'}</strong>
         </span>
       </div>
+      ${sessionBalanceWarning(s)}
       <div class="session-foot">${playerAvatars(s.participants, state.playerId)}</div>
     </article>
   `;
@@ -565,29 +567,27 @@ function home() {
       </div>
       ${state.admin ? '<button class="primary" data-action="create">＋ 建立牌局</button>' : ''}
     </div>
-    <div class="stats">
-      <div class="stat">
-        <span>我的累計淨輸贏</span>
-        <strong>${t ? moneyMarkup(t.money) : '—'}</strong>
-        <small>${t ? points(t.points) + ' 點 · ' : ''}僅計入已結算牌局</small>
+    <section class="stat home-summary" aria-label="我的已結算成績">
+      <div>
+        <span>
+          <span class="sm:hidden">淨輸贏</span>
+          <span class="hidden sm:inline">我的累計淨輸贏</span>
+        </span>
+        <strong>${t ? moneyMarkup(t.money, false) : '—'}</strong>
+        <small>${t ? points(t.points) + ' 點' : '僅計入已結算牌局'}</small>
       </div>
-      <div class="stat">
-        <span>我的參與將數</span>
+      <div>
+        <span>
+          <span class="sm:hidden">參與</span>
+          <span class="hidden sm:inline">我的參與將數</span>
+        </span>
         <strong>
           ${t ? t.rounds : '—'}
           <small>將</small>
         </strong>
         <small>${t ? t.count : 0} 場已結算牌局</small>
       </div>
-      <div class="stat">
-        <span>進行中的牌局</span>
-        <strong>
-          ${active.length}
-          <small>場</small>
-        </strong>
-        <small>隨時加入，一起開桌</small>
-      </div>
-    </div>
+    </section>
     <div class="section-head">
       <h2>進行中的牌局</h2>
       <span class="subtle">${active.length} 場牌局</span>
@@ -1299,7 +1299,7 @@ document.addEventListener('click', async (e) => {
         .join('');
       const requestId = crypto.randomUUID();
       modal(`<h2>記錄既有付款</h2>
-        <p>記錄已實際轉出的款項，可與建議付款方案不同。儲存後將重新計算待付款項，不影響牌局成績。</p>
+        <p>記錄已實際轉出的款項，可與建議轉帳安排不同。儲存後將重新計算待付款項，不影響牌局成績。</p>
         <form id="record-payment-form">
           <label for="record-payer">付款人</label>
           <select id="record-payer" name="payerId" required><option value="">請選擇付款人</option>${options}</select>
@@ -1375,7 +1375,7 @@ document.addEventListener('click', async (e) => {
           ${esc(players.get(record.payer_id)?.name)} → ${esc(players.get(record.payee_id)?.name)} ·
           ${paymentMoney(record.amount_micros)}
         </p>
-        <p>此付款將從紀錄列表移除，款項將重新計入付款方案。此操作不會退回已轉出的金額。</p>
+        <p>此付款將從紀錄列表移除，款項將重新列為待付款。此操作不會退回已轉出的金額。</p>
         <form id="payment-confirm">
           <button type="submit" class="primary danger">確認撤銷標記</button>
         </form>

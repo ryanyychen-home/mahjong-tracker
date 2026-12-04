@@ -5,7 +5,18 @@ import { playerTotals } from './stats.js';
 import { sessionChatShell } from './session-chat.js';
 import { gameRangeLabel } from './game-ranges.js';
 import { gameSelector } from './game-selector.js';
-import { sessionCompletedGames } from './game-progress.js';
+import { sessionCompletedGames, gameBalanceWarnings } from './game-progress.js';
+
+export function sessionBalanceWarning(session) {
+  const warnings = gameBalanceWarnings(session);
+  if (!warnings.length) return '';
+  const balance = (units) => {
+    const absolute = units < 0n ? -units : units;
+    const fraction = (absolute % 100n).toString().padStart(2, '0').replace(/0+$/, '');
+    return `${units < 0n ? '−' : '+'}${(absolute / 100n).toLocaleString('zh-TW')}${fraction ? '.' + fraction : ''}`;
+  };
+  return `<div class="session-balance-warning" role="status"><span aria-hidden="true">⚠</span><div><strong>成績點數不平衡</strong>${warnings.map((warning) => `<p>${gameRangeLabel(warning)}已完成填寫，點數合計 ${balance(warning.points)} 點，請確認成績。</p>`).join('')}</div></div>`;
+}
 export function scoringFields(s = {}, prefix = 'settings') {
   return /* HTML */ `
     <div class="scoring-fields">
@@ -287,7 +298,7 @@ export function sessionHistory(sessions, state, { amount }) {
                         <time datetime="${esc(s.date)}">${esc(s.date)}</time>
                         · ${s.participants.length} 位玩家 · ${s.total_rounds ?? '待確認'} 將
                       </p>
-                      ${playerAvatars(s.participants, state.playerId)}
+                      ${playerAvatars(s.participants, state.playerId)} ${sessionBalanceWarning(s)}
                       ${me
                         ? `<p class="history-card-result">你的成績：${me.points === null ? '尚未填寫' : `${amount(me.points)} 點`}</p>
                          ${me.note ? `<p class="history-card-note">${esc(me.note)}</p>` : ''}`
@@ -366,7 +377,7 @@ export function renderSession(s, state, { amount }) {
           active && joined && s.participants.find((p) => p.id === state.playerId).points === null,
       })}
       <div class="session-detail-settings">
-        ${settings}
+        ${settings} ${sessionBalanceWarning(s)}
         <p class="subtle">實際金額 = 淨輸贏（點）× 倍率，單位為美元（USD）。</p>
       </div>
     </section>

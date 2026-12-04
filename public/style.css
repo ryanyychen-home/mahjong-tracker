@@ -229,6 +229,14 @@
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
+  @media (width >= 40rem) {
+    .sm\:hidden {
+      display: none;
+    }
+    .sm\:inline {
+      display: inline;
+    }
+  }
 }
 @font-face {
   font-family: 'Huninn';
@@ -900,6 +908,98 @@
     line-height: var(--tw-leading, var(--text-xs--line-height));
     --tw-leading: calc(var(--spacing) * 6);
     line-height: calc(var(--spacing) * 6);
+  }
+  .stat.home-summary {
+    margin-block: calc(var(--spacing) * 3);
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: calc(var(--spacing) * 2);
+    border-color: var(--ranking-strip-line);
+    background-color: var(--ranking-strip);
+    padding-block: calc(var(--spacing) * 2);
+    @media (width >= 40rem) {
+      margin-block: calc(var(--spacing) * 4);
+    }
+    @media (width >= 40rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @media (width >= 40rem) {
+      gap: calc(var(--spacing) * 5);
+    }
+    @media (width >= 40rem) {
+      padding-block: calc(var(--spacing) * 4);
+    }
+  }
+  .home-summary > div {
+    display: flex;
+    min-width: 0px;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+    @media (width >= 40rem) {
+      display: block;
+    }
+  }
+  .home-summary > div > small {
+    display: none;
+    @media (width >= 40rem) {
+      display: inline;
+    }
+  }
+  .home-summary > div + div {
+    border-left-style: var(--tw-border-style);
+    border-left-width: 1px;
+    border-color: var(--ranking-strip-line);
+    padding-left: calc(var(--spacing) * 3);
+    @media (width >= 40rem) {
+      padding-left: calc(var(--spacing) * 5);
+    }
+  }
+  .session-balance-warning {
+    margin-block: calc(var(--spacing) * 3);
+    display: flex;
+    align-items: flex-start;
+    gap: calc(var(--spacing) * 2);
+    border-radius: var(--radius-xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: var(--peach-ink);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--peach-ink) 25%, transparent);
+    }
+    background-color: var(--peach);
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 2);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--peach-ink);
+  }
+  .session-balance-warning p {
+    margin-top: var(--spacing);
+    margin-bottom: 0px;
+    --tw-leading: calc(var(--spacing) * 5);
+    line-height: calc(var(--spacing) * 5);
+  }
+  .home-summary > div > span {
+    flex-shrink: 0;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    @media (width >= 40rem) {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
+    }
+  }
+  .stat.home-summary strong {
+    margin-block: 0px;
+    min-width: 0px;
+    font-size: clamp(0.75rem, 3.4vw, 1rem);
+    white-space: nowrap;
+    @media (width >= 40rem) {
+      margin-block: var(--spacing);
+    }
+    @media (width >= 40rem) {
+      font-size: var(--text-2xl);
+      line-height: var(--tw-leading, var(--text-2xl--line-height));
+    }
   }
   .tabs {
     margin-block: calc(var(--spacing) * 7);

@@ -343,6 +343,30 @@
   .stat small {
     @apply text-xs leading-6;
   }
+  .stat.home-summary {
+    @apply my-3 grid grid-cols-[1.4fr_1fr] gap-2 border-ranking-strip-line bg-ranking-strip py-2 sm:my-4 sm:grid-cols-2 sm:gap-5 sm:py-4;
+  }
+  .home-summary > div {
+    @apply flex min-w-0 items-center gap-2 sm:block;
+  }
+  .home-summary > div > small {
+    @apply hidden sm:inline;
+  }
+  .home-summary > div + div {
+    @apply border-l border-ranking-strip-line pl-3 sm:pl-5;
+  }
+  .session-balance-warning {
+    @apply my-3 flex items-start gap-2 rounded-xl border border-peach-ink/25 bg-peach px-3 py-2 text-xs text-peach-ink;
+  }
+  .session-balance-warning p {
+    @apply mt-1 mb-0 leading-5;
+  }
+  .home-summary > div > span {
+    @apply shrink-0 text-xs sm:text-sm;
+  }
+  .stat.home-summary strong {
+    @apply my-0 min-w-0 text-[clamp(0.75rem,3.4vw,1rem)] whitespace-nowrap sm:my-1 sm:text-2xl;
+  }
   .tabs {
     @apply my-7 flex gap-3 border-b border-line text-[13px] sm:gap-6 sm:text-sm;
   }

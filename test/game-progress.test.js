@@ -1,8 +1,41 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
-import { completedGameRanges, sessionCompletedGames } from '../public/game-progress.js';
+import {
+  completedGameRanges,
+  sessionCompletedGames,
+  gameBalanceWarnings,
+} from '../public/game-progress.js';
 import { gameSelector } from '../public/game-selector.js';
+import { sessionBalanceWarning } from '../public/session-ui.js';
+
+test('balance warnings check completed games exactly, keeping combined reports intact', () => {
+  const session = {
+    recording_mode: 'ranges',
+    participants: Array.from({ length: 4 }, (_, i) => ({
+      id: String(i),
+      entries: [
+        { start_game: 1, end_game: 1, points: [100, -100, 0, 0][i] },
+        { start_game: 2, end_game: 2, points: [100, -200, 0, 0][i] },
+      ],
+    })),
+  };
+  assert.deepEqual(gameBalanceWarnings(session), [{ start_game: 2, end_game: 2, points: -100n }]);
+  assert.match(sessionBalanceWarning(session), /第 2 將已完成填寫，點數合計 −1 點/);
+  session.participants[3].entries.pop();
+  assert.equal(sessionBalanceWarning(session), ''); // Three reports do not trigger a warning.
+  session.participants[3].entries = [{ start_game: 1, end_game: 2, points: 101 }];
+  assert.deepEqual(gameBalanceWarnings(session), [{ start_game: 1, end_game: 2, points: 1n }]);
+  assert.match(sessionBalanceWarning(session), /第 1–2 將已完成填寫，點數合計 \+0\.01 點/);
+  session.participants[3].entries[0].points = 100;
+  assert.equal(sessionBalanceWarning(session), ''); // No invented per-game split.
+  session.participants[0].entries.push({ start_game: 3, end_game: 4, points: 500 });
+  session.participants[1].entries.push({ start_game: 3, end_game: 3, points: -100 });
+  session.participants[2].entries.push({ start_game: 3, end_game: 3, points: 0 });
+  session.participants[3].entries.push({ start_game: 3, end_game: 3, points: 0 });
+  assert.equal(sessionBalanceWarning(session), ''); // Game 4 is still missing reports.
+  assert.equal(sessionBalanceWarning({ recording_mode: 'total' }), '');
+});
 
 test('completion counts distinct players for each game across long and overlapping reports', () => {
   const entries = [

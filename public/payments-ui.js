@@ -19,8 +19,8 @@ export function renderPayments(
   const heading =
     '<h1 class="sr-only">付款與收款</h1>' +
     `<div class="ranking-tabs payment-tabs" role="tablist" aria-label="款項檢視">${[
-      ['balances', '款項總覽'],
-      ['plan', '付款方案'],
+      ['balances', '帳本'],
+      ['plan', '轉帳安排'],
     ]
       .map(
         ([key, label]) =>
@@ -32,7 +32,7 @@ export function renderPayments(
     return (
       heading +
       panel +
-      `<div class="empty" role="status">${error ? esc(error) : loading ? '正在計算最少付款方案…' : '正在載入付款資料…'}</div></div>`
+      `<div class="empty" role="status">${error ? esc(error) : loading ? '正在計算轉帳安排…' : '正在載入付款資料…'}</div></div>`
     );
   const players = new Map(data.players.map((p) => [p.id, p]));
   const me = state.playerId;
@@ -107,7 +107,7 @@ export function renderPayments(
     panel +
     `
     ${me ? `<div class="section-head"><h2>與我有關</h2></div><div class="payment-list" role="list" aria-label="與我有關的付款">${myTransfers.map(row).join('')}</div>${!myTransfers.length ? '<div class="empty">目前沒有與你相關的待付款項。</div>' : ''}` : '<div class="balance">選擇玩家後，你的付款與收款會置頂顯示。<button data-action="payment-profile">選擇玩家</button></div>'}
-    <div class="section-head"><h2>${me ? '其他待付款項' : '全體付款方案'}</h2></div>
+    <div class="section-head"><h2>${me ? '其他待付款項' : '全體轉帳安排'}</h2></div>
     <div class="payment-list" role="list" aria-label="其他付款">${others.map(row).join('')}</div>
     ${!data.transfers.length ? '<div class="empty">目前所有款項皆已結清，或尚無已結算牌局。</div>' : !others.length ? '<p class="subtle">沒有其他待付款項。</p>' : ''}
     <div class="section-head"><h2>付款紀錄</h2>${state.admin ? '<button data-action="record-payment">記錄既有付款</button>' : ''}</div>

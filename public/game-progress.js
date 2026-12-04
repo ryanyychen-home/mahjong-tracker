@@ -38,3 +38,31 @@ export function sessionCompletedGames(session) {
     ),
   );
 }
+
+// A combined score cannot be split between games. Check whole connected report
+// ranges only after every game in that range has four reporters.
+export function gameBalanceWarnings(session) {
+  if (session.recording_mode !== 'ranges') return [];
+  const completed = sessionCompletedGames(session);
+  const entries = (session.participants || [])
+    .flatMap((p) => p.entries || [])
+    .toSorted((a, b) => a.start_game - b.start_game || a.end_game - b.end_game);
+  const groups = [];
+  for (const entry of entries) {
+    const previous = groups.at(-1);
+    if (previous && entry.start_game <= previous.end_game) {
+      previous.end_game = Math.max(previous.end_game, entry.end_game);
+      previous.points += BigInt(entry.points);
+    } else
+      groups.push({
+        start_game: entry.start_game,
+        end_game: entry.end_game,
+        points: BigInt(entry.points),
+      });
+  }
+  return groups.filter(
+    (group) =>
+      group.points !== 0n &&
+      completed.some(([start, end]) => start <= group.start_game && end >= group.end_game),
+  );
+}
