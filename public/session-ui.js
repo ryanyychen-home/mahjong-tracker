@@ -330,7 +330,7 @@ export function mySessionResults(s, state, { amount }) {
     return '<div class="empty">你已報名此牌局，開始後即可在這裡填寫成績。</div>';
   const editable = s.status === 'active';
   const summary = `<dl class="my-session-totals"><div><dt>淨輸贏（點）</dt><dd>${participant.points === null ? '尚未填寫' : amount(participant.points)}</dd></div><div><dt>參與將數</dt><dd>${participant.rounds === null ? '—' : `${participant.rounds} 將`}</dd></div></dl>`;
-  return `<section class="card my-session-results" aria-label="我的成績紀錄">
+  return `<section class="my-session-results" aria-label="我的成績紀錄">
     ${summary}
     ${!editable ? '<p class="subtle">牌局已結算。需要更正時，請由管理員重新開放牌局。</p>' : ''}
     ${
@@ -442,9 +442,7 @@ export function renderSession(s, state, { amount, view }) {
             if (future) {
               const totals = playerTotals(state, p);
               return /* HTML */ `
-                <article
-                  class="card participant participant-future ${own ? 'participant-current' : ''}"
-                >
+                <article class="participant participant-future ${own ? 'participant-current' : ''}">
                   <div class="card-top">
                     <h3>${playerLink(p)} ${own ? ' <small>你</small>' : ''}</h3>
                     ${removePlayer}
@@ -509,7 +507,7 @@ export function renderSession(s, state, { amount, view }) {
       ${!future ? sessionChatShell(s, state) : ''}
       ${state.admin
         ? /* HTML */ `
-            <div class="card">
+            <div class="session-admin-controls">
               <h2>管理員控制</h2>
               <div class="actions">
                 ${active && !future

@@ -39,6 +39,16 @@ import { gameResultLedger, nextGameEntry, gameRangeLabel } from './game-ranges.j
 import { handleGameSelection, gameRangeFromForm } from './game-selector.js';
 import { enablePullToRefresh } from './pull-refresh.js';
 import { selectSessionView } from './session-tabs.js';
+import { chartSessionDetails, toggleChartResults } from './chart-details.js';
+import {
+  defaultChartRange,
+  presetChartRange,
+  validateChartRange,
+  chartRangeData,
+  chartRangeControls,
+} from './chart-range.js';
+let chartRange = defaultChartRange();
+let chartRangePreset = '14';
 let paymentView = null,
   paymentLoading = false,
   paymentError = '',
@@ -669,8 +679,7 @@ function rankings() {
         .findIndex((p) => p.id === me.id) + 1
     : null;
   const table = () => /* HTML */ `
-    <div class="card">
-      <h2>玩家排行</h2>
+    <div class="rankings-content">
       ${rows.length
         ? /* HTML */ `
             <div class="table-wrap">
@@ -680,12 +689,16 @@ function rankings() {
                     <th>名次／玩家</th>
                     <th aria-sort="${average ? 'none' : 'descending'}">
                       <button class="ranking-sort" data-ranking-sort="total">
-                        累計（點）${average ? '' : ' ↓'}
+                        <span class="sm:hidden">累計</span>
+                        <span class="hidden sm:inline">累計（點）</span>
+                        ${average ? '' : '<span aria-hidden="true">↓</span>'}
                       </button>
                     </th>
                     <th aria-sort="${average ? 'descending' : 'none'}">
                       <button class="ranking-sort" data-ranking-sort="average">
-                        每將（點）${average ? ' ↓' : ''}
+                        <span class="sm:hidden">每將</span>
+                        <span class="hidden sm:inline">每將（點）</span>
+                        ${average ? '<span aria-hidden="true">↓</span>' : ''}
                       </button>
                     </th>
                     <th>參與將數</th>
@@ -783,7 +796,7 @@ function playerHistoryCards(sessions, playerId) {
       const r = s.participants.find((r) => r.id === playerId);
       return /* HTML */ `
         <a href="/sessions/${esc(s.id)}">
-          <article class="card profile-history-card">
+          <article class="profile-history-card">
             <div class="card-top">
               <div>
                 <small>${s.date}</small>
@@ -887,7 +900,9 @@ function trend() {
     chartPlayerId = state.playerId;
     chartSelection = null;
   }
-  const sessions = settled();
+  const allSessions = settled();
+  const ranged = chartRangeData(allSessions, chartRange);
+  const sessions = ranged.sessions;
   const timeline = trendTimeline(sessions);
   const selected = players.filter((p) => chartPlayers.has(p.id));
   const records = sortedRecords(
@@ -897,11 +912,13 @@ function trend() {
     'trend',
   );
   const detail =
-    chartSelection && chartPlayers.has(chartSelection.playerId)
-      ? trendPointDetails(sessions, chartSelection.playerId, chartSelection.sessionId)
+    chartSelection &&
+    chartPlayers.has(chartSelection.playerId) &&
+    sessions.some((s) => s.id === chartSelection.sessionId)
+      ? trendPointDetails(allSessions, chartSelection.playerId, chartSelection.sessionId)
       : null;
   if (!detail) chartSelection = null;
-  const series = selected.map((p) => ({ p, values: trendValues(sessions, p.id) }));
+  const series = selected.map((p) => ({ p, values: ranged.values(p.id) }));
   const values = series.flatMap((s) => s.values),
     min = Math.min(0, ...values),
     max = Math.max(100, ...values),
@@ -909,11 +926,9 @@ function trend() {
     x = timeline.x,
     y = (v) => 220 - ((v - min) * 180) / range;
   return /* HTML */ `
-    <section id="trend" aria-labelledby="trend-heading">
-      <div class="section-head"><h2 id="trend-heading">輸贏走勢</h2></div>
-      <p class="muted">已結算牌局後的累計點數。依日期、建立時間、牌局編號固定排序。</p>
-      <div class="card">
-        <h2>累計淨輸贏</h2>
+    <section id="trend" aria-label="輸贏走勢">
+      <div class="trend-content">
+        ${chartRangeControls(chartRange, chartRangePreset)}
         <div class="legend">
           <label>
             <span class="chart-choice">
@@ -964,7 +979,7 @@ function trend() {
             )
             .join('')}
         </div>
-        ${players.length && selected.length
+        ${players.length && selected.length && sessions.length
           ? /* HTML */ `
               <svg
                 class="chart"
@@ -1039,18 +1054,9 @@ function trend() {
                 </text>
               </svg>
               ${detail
-                ? `<section class="chart-details" aria-label="所選牌局成績" aria-live="polite">
-                <div class="chart-details-heading"><h3>${detail.session.date}</h3><a href="/sessions/${esc(detail.session.id)}">${esc(detail.session.title || '日常牌局')}</a></div>
-                <p class="subtle">本局淨輸贏（點）</p>
-                <dl>${detail.session.participants
-                  .slice()
-                  .sort(comparePlayerNames)
-                  .map(
-                    (p) =>
-                      `<div class="${p.id === chartSelection.playerId ? 'chart-selected-player' : ''}"><dt>${esc(p.name)}</dt><dd>${amount(p.points, false)}</dd></div>`,
-                  )
-                  .join('')}</dl>
-              </section>`
+                ? chartSessionDetails(detail.session, chartPlayers, chartSelection.playerId, {
+                    amount,
+                  })
                 : ''}
               <div class="section-head">
                 <h3>本局淨輸贏（點）</h3>
@@ -1104,7 +1110,11 @@ function trend() {
             `
           : /* HTML */ `
               <div class="empty">
-                ${players.length ? '請選擇想查看的玩家。' : '結算第一場牌局後，就能查看輸贏走勢。'}
+                ${!players.length
+                  ? '結算第一場牌局後，就能查看輸贏走勢。'
+                  : !selected.length
+                    ? '請選擇想查看的玩家。'
+                    : '所選日期範圍內沒有已結算牌局。'}
               </div>
             `}
       </div>
@@ -1225,6 +1235,26 @@ document.addEventListener('focusout', (e) => {
   if (e.target.matches('input[name="zelle"]')) e.target.value = formatZelle(e.target.value);
 });
 document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-chart-date]')) {
+    const range = {
+      from: $('[data-chart-date="from"]').value,
+      to: $('[data-chart-date="to"]').value,
+    };
+    try {
+      validateChartRange(range);
+      chartRange = range;
+      chartRangePreset = null;
+      chartSelection = null;
+      const field = e.target.dataset.chartDate;
+      render();
+      $(`[data-chart-date="${field}"]`).focus({ preventScroll: true });
+    } catch (error) {
+      const warning = $('[data-chart-range-warning]');
+      warning.textContent = error.message;
+      warning.hidden = false;
+    }
+    return;
+  }
   if (e.target.matches('[data-chart-all]')) {
     chartPlayers = new Set(
       e.target.checked
@@ -1243,6 +1273,20 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const chartPreset = e.target.closest('[data-chart-preset]');
+  if (chartPreset) {
+    chartRangePreset = chartPreset.dataset.chartPreset;
+    chartRange = presetChartRange(chartRangePreset, settled());
+    chartSelection = null;
+    render();
+    $(`[data-chart-preset="${chartRangePreset}"]`).focus({ preventScroll: true });
+    return;
+  }
+  const expandChartResults = e.target.closest('[data-chart-expand]');
+  if (expandChartResults) {
+    toggleChartResults(expandChartResults);
+    return;
+  }
   const sessionTab = e.target.closest('[data-session-view]');
   if (sessionTab) {
     selectSessionView(document, sessionTab.dataset.sessionView);

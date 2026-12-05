@@ -52,7 +52,7 @@ export function playerNoteCloud(sessions, playerId, { amount }) {
     ),
   );
   return /* HTML */ `
-    <section class="card player-note-section" aria-labelledby="player-notes-heading">
+    <section class="player-note-section" aria-labelledby="player-notes-heading">
       <div class="section-head">
         <h2 id="player-notes-heading">牌桌語錄</h2>
         <span class="subtle">${notes.length} 則</span>

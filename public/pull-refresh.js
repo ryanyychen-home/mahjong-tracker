@@ -21,7 +21,7 @@ export function enablePullToRefresh(
     const progress = Math.min(1, distance / PULL_REFRESH_THRESHOLD);
     root.style.setProperty('--pull-offset', `${Math.min(80, distance * 0.6)}px`);
     indicator.hidden = false;
-    indicator.style.opacity = String(Math.min(1, distance / 25));
+    indicator.style.opacity = '1';
     icon.style.transform = `rotate(${progress * 300}deg)`;
     indicator.classList.toggle('is-refreshing', refreshing);
     const text = refreshing

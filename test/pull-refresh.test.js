@@ -95,6 +95,7 @@ test('refresh triggers once only on release past the threshold and pulling back 
   );
   f.event('touchstart', 100);
   assert.equal(f.event('touchmove', 150).prevented, true);
+  assert.equal(f.indicator.style.opacity, '1');
   f.event('touchend', 150);
   await f.flush();
   assert.equal(f.calls(), 0);

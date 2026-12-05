@@ -7,7 +7,8 @@
       "Courier New", monospace;
     --color-slate-950: oklch(12.9% 0.042 264.695);
     --spacing: 0.25rem;
-    --container-6xl: 72rem;
+    --container-xl: 36rem;
+    --container-7xl: 80rem;
     --text-xs: 0.75rem;
     --text-xs--line-height: calc(1 / 0.75);
     --text-sm: 0.875rem;
@@ -40,7 +41,6 @@
     --radius-3xl: 1.5rem;
     --ease-out: cubic-bezier(0, 0, 0.2, 1);
     --animate-spin: spin 1s linear infinite;
-    --blur-sm: 8px;
     --default-transition-duration: 150ms;
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     --default-font-family: 'Huninn', system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
@@ -534,17 +534,14 @@
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-slate-950) 45%, transparent);
     }
-    --tw-backdrop-blur: blur(var(--blur-sm));
-    -webkit-backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
-    backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
   }
 }
 @layer components {
   .site-shell {
     margin-inline: auto;
-    margin-block: calc(var(--spacing) * 6);
-    width: calc(100% - 2rem);
-    max-width: var(--container-6xl);
+    margin-block: calc(var(--spacing) * 2);
+    width: calc(100% - 1rem);
+    max-width: var(--container-7xl);
     border-radius: var(--radius-3xl);
     border-style: var(--tw-border-style);
     border-width: 1px;
@@ -563,10 +560,10 @@
       --tw-shadow-color: color-mix(in oklab, color-mix(in oklab, var(--lavender-ink) 10%, transparent) var(--tw-shadow-alpha), transparent);
     }
     @media (width >= 40rem) {
-      margin-block: calc(var(--spacing) * 8);
+      margin-block: calc(var(--spacing) * 4);
     }
     @media (width >= 40rem) {
-      width: calc(100% - 3rem);
+      width: calc(100% - 2rem);
     }
     @media (width >= 40rem) {
       border-radius: 2rem;
@@ -581,7 +578,7 @@
   header, footer {
     margin-inline: auto;
     display: flex;
-    max-width: var(--container-6xl);
+    max-width: var(--container-7xl);
     align-items: center;
     justify-content: space-between;
     gap: calc(var(--spacing) * 4);
@@ -718,7 +715,7 @@
     margin-top: calc(var(--spacing) * 4);
     margin-bottom: calc(var(--spacing) * 16);
     min-height: 70vh;
-    max-width: var(--container-6xl);
+    max-width: var(--container-7xl);
     padding-inline: calc(var(--spacing) * 4);
     @media (width >= 40rem) {
       margin-top: calc(var(--spacing) * 6);
@@ -847,6 +844,10 @@
       transition-duration: var(--tw-duration, var(--default-transition-duration));
     }
     top: calc(env(safe-area-inset-top, 0px) + 10px);
+    isolation: isolate;
+    filter: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .pull-refresh-indicator[hidden] {
     display: none;
@@ -1006,6 +1007,24 @@
     line-height: var(--tw-leading, var(--text-xs--line-height));
     --tw-leading: calc(var(--spacing) * 6);
     line-height: calc(var(--spacing) * 6);
+  }
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: calc(var(--spacing) * 3);
+    border-block-style: var(--tw-border-style);
+    border-block-width: 1px;
+    border-color: var(--line);
+    padding-block: calc(var(--spacing) * 3);
+  }
+  .stats .stat {
+    grid-column: span 1 / span 1;
+    border-radius: 0;
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+    background-color: transparent;
+    padding: 0px;
+    --tw-shadow: 0 0 #0000;
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .stat.home-summary {
     margin-block: calc(var(--spacing) * 3);
@@ -1167,13 +1186,31 @@
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
   }
   .player-rankings .ranking-sort {
-    white-space: normal;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--spacing);
+    white-space: nowrap;
   }
   .payment-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .payment-balances {
+    margin-block: calc(var(--spacing) * 5);
     width: 100%;
+  }
+  .profile-history-card {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1px;
+    border-color: var(--line);
+    padding-block: calc(var(--spacing) * 3);
+  }
+  .session-admin-controls {
+    margin-block: calc(var(--spacing) * 4);
+    border-top-style: var(--tw-border-style);
+    border-top-width: 1px;
+    border-color: var(--line);
+    padding-top: calc(var(--spacing) * 3);
   }
   .payment-balances th:not(:first-child), .payment-balances td {
     text-align: right;
@@ -2166,15 +2203,10 @@
   }
   .chart-details {
     margin-block: calc(var(--spacing) * 4);
-    border-radius: var(--radius-2xl);
-    border-style: var(--tw-border-style);
-    border-width: 1px;
+    border-block-style: var(--tw-border-style);
+    border-block-width: 1px;
     border-color: var(--ranking-strip-line);
-    background-color: var(--ranking-strip);
-    padding: calc(var(--spacing) * 3);
-    @media (width >= 40rem) {
-      padding: calc(var(--spacing) * 4);
-    }
+    padding-block: calc(var(--spacing) * 3);
   }
   .chart-details-heading {
     display: flex;
@@ -2234,6 +2266,77 @@
     margin-top: var(--spacing);
     --tw-numeric-spacing: tabular-nums;
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+  .chart-date-range {
+    margin-block: calc(var(--spacing) * 4);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: flex-end;
+    gap: calc(var(--spacing) * 2);
+    @media (width >= 40rem) {
+      max-width: var(--container-xl);
+    }
+    @media (width >= 40rem) {
+      gap: calc(var(--spacing) * 3);
+    }
+  }
+  .chart-date-range label {
+    margin-top: 0px;
+    margin-bottom: var(--spacing);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--muted);
+  }
+  .chart-date-range input {
+    min-height: calc(var(--spacing) * 10);
+    min-width: 0px;
+    padding-inline: calc(var(--spacing) * 2);
+    padding-block: var(--spacing);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    @media (width >= 40rem) {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
+    }
+  }
+  .chart-date-range button {
+    min-height: calc(var(--spacing) * 10);
+    padding-inline: calc(var(--spacing) * 2);
+    padding-block: var(--spacing);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--lavender-ink);
+  }
+  .chart-date-range .field-warning {
+    grid-column: 1 / -1;
+  }
+  .chart-range-presets {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: calc(var(--spacing) * 2);
+  }
+  .chart-range-presets button[aria-pressed='true'] {
+    border-color: var(--lavender-ink);
+    background-color: var(--lavender);
+    color: var(--lavender-ink);
+  }
+  .chart-details dl > div[hidden] {
+    display: none;
+  }
+  .chart-expand-results {
+    margin-top: calc(var(--spacing) * 2);
+    min-height: calc(var(--spacing) * 9);
+    border-color: var(--lavender-ink);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--lavender-ink) 30%, transparent);
+    }
+    background-color: var(--lavender);
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 1.5);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--lavender-ink);
   }
   .legend {
     margin-block: calc(var(--spacing) * 4);
@@ -2334,12 +2437,9 @@
     line-height: var(--tw-leading, var(--text-xs--line-height));
   }
   .payment-list {
-    overflow: hidden;
-    border-radius: var(--radius-2xl);
-    border-style: var(--tw-border-style);
-    border-width: 1px;
+    border-block-style: var(--tw-border-style);
+    border-block-width: 1px;
     border-color: var(--line);
-    background-color: var(--card);
   }
   .payment-list:empty {
     display: none;
@@ -2349,14 +2449,11 @@
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
     border-color: var(--line);
-    padding-inline: calc(var(--spacing) * 3);
+    padding-inline: var(--spacing);
     padding-block: calc(var(--spacing) * 2.5);
     &:last-child {
       border-bottom-style: var(--tw-border-style);
       border-bottom-width: 0px;
-    }
-    @media (width >= 40rem) {
-      padding-inline: calc(var(--spacing) * 4);
     }
     @media (width >= 40rem) {
       padding-block: calc(var(--spacing) * 3);
@@ -2711,7 +2808,7 @@
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
     border-color: var(--line);
-    padding-inline: calc(var(--spacing) * 4);
+    padding-inline: var(--spacing);
     padding-block: calc(var(--spacing) * 3);
     &:last-child {
       border-bottom-style: var(--tw-border-style);
@@ -2719,9 +2816,6 @@
     }
     @media (width >= 40rem) {
       grid-template-columns: minmax(8rem,1fr) minmax(0,2fr);
-    }
-    @media (width >= 40rem) {
-      padding-inline: calc(var(--spacing) * 5);
     }
   }
   .participant-result-heading {
@@ -2784,9 +2878,8 @@
     margin-bottom: 0px;
     overflow-wrap: anywhere;
   }
-  .card.session-chat {
-    overflow: hidden;
-    padding: 0px;
+  .session-chat {
+    margin-block: calc(var(--spacing) * 5);
   }
   .game-selector {
     margin: 0px;
@@ -2999,11 +3092,8 @@
     margin-block: calc(var(--spacing) * 4);
   }
   .my-session-results {
-    border-color: var(--ranking-strip-line);
-    background-color: var(--ranking-strip);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--ranking-strip) 30%, transparent);
-    }
+    margin-block: calc(var(--spacing) * 4);
+    min-width: 0px;
   }
   .my-session-totals {
     margin: 0px;
@@ -3024,15 +3114,13 @@
     line-height: var(--tw-leading, var(--text-lg--line-height));
   }
   .inline-score-editor {
-    margin-top: calc(var(--spacing) * 4);
-    border-radius: var(--radius-2xl);
-    border-style: var(--tw-border-style);
-    border-width: 1px;
-    border-color: var(--ranking-strip-line);
-    background-color: var(--paper);
-    padding: calc(var(--spacing) * 3);
+    margin-block: calc(var(--spacing) * 4);
+    border-block-style: var(--tw-border-style);
+    border-block-width: 1px;
+    border-color: var(--line);
+    padding-block: calc(var(--spacing) * 3);
     @media (width >= 40rem) {
-      padding: calc(var(--spacing) * 5);
+      padding-block: calc(var(--spacing) * 4);
     }
   }
   .inline-score-heading {
@@ -3060,12 +3148,14 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: calc(var(--spacing) * 3);
-    border-radius: var(--radius-2xl);
-    border-style: var(--tw-border-style);
-    border-width: 1px;
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1px;
     border-color: var(--line);
-    background-color: var(--paper);
-    padding: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 3);
+    &:last-child {
+      border-bottom-style: var(--tw-border-style);
+      border-bottom-width: 0px;
+    }
   }
   .range-ledger-entry strong {
     margin-right: calc(var(--spacing) * 3);
@@ -3421,15 +3511,8 @@
     border-block-style: var(--tw-border-style);
     border-block-width: 1px;
     border-color: var(--line);
-    background-color: var(--canvas);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--canvas) 45%, transparent);
-    }
-    padding: calc(var(--spacing) * 4);
+    padding-block: calc(var(--spacing) * 3);
     outline-offset: -3px;
-    @media (width >= 40rem) {
-      padding: calc(var(--spacing) * 5);
-    }
   }
   .chat-game-group {
     margin-bottom: calc(var(--spacing) * 6);
@@ -3584,10 +3667,11 @@
     }
   }
   .participant-grid .participant-future {
-    padding: calc(var(--spacing) * 3);
-    @media (width >= 40rem) {
-      padding: calc(var(--spacing) * 4);
-    }
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1px;
+    border-color: var(--line);
+    padding-inline: var(--spacing);
+    padding-block: calc(var(--spacing) * 3);
   }
   .participant-future .card-top h3 {
     margin-bottom: 0px;
@@ -4136,42 +4220,6 @@
   inherits: false;
   initial-value: 0 0 #0000;
 }
-@property --tw-backdrop-blur {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-brightness {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-contrast {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-grayscale {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-hue-rotate {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-invert {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-opacity {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-saturate {
-  syntax: "*";
-  inherits: false;
-}
-@property --tw-backdrop-sepia {
-  syntax: "*";
-  inherits: false;
-}
 @property --tw-duration {
   syntax: "*";
   inherits: false;
@@ -4252,15 +4300,6 @@
       --tw-ring-offset-width: 0px;
       --tw-ring-offset-color: #fff;
       --tw-ring-offset-shadow: 0 0 #0000;
-      --tw-backdrop-blur: initial;
-      --tw-backdrop-brightness: initial;
-      --tw-backdrop-contrast: initial;
-      --tw-backdrop-grayscale: initial;
-      --tw-backdrop-hue-rotate: initial;
-      --tw-backdrop-invert: initial;
-      --tw-backdrop-opacity: initial;
-      --tw-backdrop-saturate: initial;
-      --tw-backdrop-sepia: initial;
       --tw-duration: initial;
       --tw-ease: initial;
       --tw-translate-x: 0;

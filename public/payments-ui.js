@@ -58,7 +58,7 @@ export function renderPayments(
           return `<tr class="${p.id === me ? 'current-player-row' : ''}"><th scope="row">${playerLink(p)}${p.id === me ? ' <small>你</small>' : ''}</th><td>${balanceMarkup(value)}</td></tr>`;
         })
         .join('');
-      return `<section class="card payment-balances"><h2>${title}</h2>${rows ? `<div class="table-wrap"><table><caption class="sr-only">${title}，單位為美元</caption><thead><tr><th scope="col">玩家</th><th scope="col">待結金額（USD）</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${empty}</div>`}</section>`;
+      return `<section class="payment-balances"><h2>${title}</h2>${rows ? `<div class="table-wrap"><table><caption class="sr-only">${title}，單位為美元</caption><thead><tr><th scope="col">玩家</th><th scope="col">待結金額（USD）</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${empty}</div>`}</section>`;
     };
     return (
       heading +

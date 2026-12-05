@@ -221,18 +221,18 @@
     @apply fixed inset-0 m-auto max-h-[90dvh] w-[440px] max-w-[calc(100%-28px)] overflow-y-auto rounded-3xl border border-line bg-card p-7 text-ink shadow-2xl;
   }
   dialog::backdrop {
-    @apply bg-slate-950/45 backdrop-blur-sm;
+    @apply bg-slate-950/45;
   }
 }
 
 /* Reusable components are composed from Tailwind utilities. */
 @layer components {
   .site-shell {
-    @apply mx-auto my-6 w-[calc(100%-2rem)] max-w-6xl rounded-3xl border border-line/80 bg-paper/50 shadow-xl shadow-lavender-ink/10 sm:my-8 sm:w-[calc(100%-3rem)] sm:rounded-[2rem] dark:bg-paper/65;
+    @apply mx-auto my-2 w-[calc(100%-1rem)] max-w-7xl rounded-3xl border border-line/80 bg-paper/50 shadow-xl shadow-lavender-ink/10 sm:my-4 sm:w-[calc(100%-2rem)] sm:rounded-[2rem] dark:bg-paper/65;
   }
   header,
   footer {
-    @apply mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-5 sm:px-7 sm:py-6;
+    @apply mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-5 sm:px-7 sm:py-6;
   }
   header {
     @apply flex-wrap;
@@ -277,7 +277,7 @@
     @apply size-16 shrink-0 object-contain;
   }
   main {
-    @apply mx-auto mt-4 mb-16 min-h-[70vh] max-w-6xl px-4 sm:mt-6 sm:px-7;
+    @apply mx-auto mt-4 mb-16 min-h-[70vh] max-w-7xl px-4 sm:mt-6 sm:px-7;
   }
   .eyebrow {
     @apply text-[11px] font-bold tracking-[3px] text-lavender-ink;
@@ -310,6 +310,10 @@
   .pull-refresh-indicator {
     @apply pointer-events-none fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-ranking-strip-line bg-ranking-strip px-3 py-2 text-xs whitespace-nowrap text-ink shadow-md motion-safe:transition-opacity;
     top: calc(env(safe-area-inset-top, 0px) + 10px);
+    isolation: isolate;
+    filter: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .pull-refresh-indicator[hidden] {
     @apply hidden;
@@ -378,6 +382,12 @@
   .stat small {
     @apply text-xs leading-6;
   }
+  .stats {
+    @apply grid-cols-3 gap-3 border-y border-line py-3;
+  }
+  .stats .stat {
+    @apply col-span-1 rounded-none border-0 bg-transparent p-0 shadow-none;
+  }
   .stat.home-summary {
     @apply my-3 grid grid-cols-[1.4fr_1fr] gap-2 border-ranking-strip-line bg-ranking-strip py-2 sm:my-4 sm:grid-cols-2 sm:gap-5 sm:py-4;
   }
@@ -429,13 +439,20 @@
     @apply w-[18.75%] text-right tabular-nums;
   }
   .player-rankings .ranking-sort {
-    @apply whitespace-normal;
+    @apply inline-flex items-center justify-end gap-1 whitespace-nowrap;
   }
   .payment-tabs {
     @apply grid-cols-2;
   }
   .payment-balances {
+    @apply my-5;
     @apply w-full;
+  }
+  .profile-history-card {
+    @apply border-b border-line py-3;
+  }
+  .session-admin-controls {
+    @apply my-4 border-t border-line pt-3;
   }
   .payment-balances th:not(:first-child),
   .payment-balances td {
@@ -862,7 +879,7 @@
     @apply pointer-events-none fill-lavender-ink font-bold;
   }
   .chart-details {
-    @apply my-4 rounded-2xl border border-ranking-strip-line bg-ranking-strip p-3 sm:p-4;
+    @apply my-4 border-y border-ranking-strip-line py-3;
   }
   .chart-details-heading {
     @apply flex flex-wrap items-center justify-between gap-2;
@@ -890,6 +907,33 @@
   }
   .chart-details dd {
     @apply m-0 mt-1 tabular-nums;
+  }
+  .chart-date-range {
+    @apply my-4 grid grid-cols-2 items-end gap-2 sm:max-w-xl sm:gap-3;
+  }
+  .chart-date-range label {
+    @apply mt-0 mb-1 text-xs text-muted;
+  }
+  .chart-date-range input {
+    @apply min-h-10 min-w-0 px-2 py-1 text-xs sm:text-sm;
+  }
+  .chart-date-range button {
+    @apply min-h-10 px-2 py-1 text-xs text-lavender-ink;
+  }
+  .chart-date-range .field-warning {
+    @apply col-span-full;
+  }
+  .chart-range-presets {
+    @apply col-span-full grid grid-cols-4 gap-2;
+  }
+  .chart-range-presets button[aria-pressed='true'] {
+    @apply border-lavender-ink bg-lavender text-lavender-ink;
+  }
+  .chart-details dl > div[hidden] {
+    @apply hidden;
+  }
+  .chart-expand-results {
+    @apply mt-2 min-h-9 border-lavender-ink/30 bg-lavender px-3 py-1.5 text-xs text-lavender-ink;
   }
   .legend {
     @apply my-4 flex flex-wrap gap-3;
@@ -941,13 +985,13 @@
     @apply bg-transparent px-3 py-2 text-xs;
   }
   .payment-list {
-    @apply overflow-hidden rounded-2xl border border-line bg-card;
+    @apply border-y border-line;
   }
   .payment-list:empty {
     @apply hidden;
   }
   .payment-row {
-    @apply min-w-0 border-b border-line px-3 py-2.5 last:border-b-0 sm:px-4 sm:py-3;
+    @apply min-w-0 border-b border-line px-1 py-2.5 last:border-b-0 sm:py-3;
   }
   .payment-mine {
     @apply bg-ranking-strip/60;
@@ -1087,7 +1131,7 @@
     @apply hidden;
   }
   .participant-result-row {
-    @apply grid gap-x-6 gap-y-2 border-b border-line px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)] sm:px-5;
+    @apply grid gap-x-6 gap-y-2 border-b border-line px-1 py-3 last:border-b-0 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)];
   }
   .participant-result-heading {
     @apply flex min-w-0 items-center justify-between gap-2;
@@ -1119,8 +1163,8 @@
   .participant-result-values dd {
     @apply mt-1 mb-0 wrap-anywhere;
   }
-  .card.session-chat {
-    @apply overflow-hidden p-0;
+  .session-chat {
+    @apply my-5;
   }
   .game-selector {
     @apply m-0 min-w-0 border-0 p-0;
@@ -1183,7 +1227,7 @@
     @apply my-4;
   }
   .my-session-results {
-    @apply border-ranking-strip-line bg-ranking-strip/30;
+    @apply my-4 min-w-0;
   }
   .my-session-totals {
     @apply m-0 mb-4 grid grid-cols-2 gap-4;
@@ -1195,7 +1239,7 @@
     @apply m-0 mt-1 text-lg;
   }
   .inline-score-editor {
-    @apply mt-4 rounded-2xl border border-ranking-strip-line bg-paper p-3 sm:p-5;
+    @apply my-4 border-y border-line py-3 sm:py-4;
   }
   .inline-score-heading {
     @apply flex items-center justify-between gap-3;
@@ -1213,7 +1257,7 @@
     @apply min-w-0;
   }
   .range-ledger-entry {
-    @apply flex items-start justify-between gap-3 rounded-2xl border border-line bg-paper p-3;
+    @apply flex items-start justify-between gap-3 border-b border-line py-3 last:border-b-0;
   }
   .range-ledger-entry strong {
     @apply mr-3 text-base;
@@ -1342,7 +1386,7 @@
     @apply mt-1 shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] text-muted;
   }
   .chat-thread {
-    @apply max-h-[28rem] min-h-56 overflow-y-auto overscroll-contain border-y border-line bg-canvas/45 p-4 outline-offset-[-3px] sm:p-5;
+    @apply max-h-[28rem] min-h-56 overflow-y-auto overscroll-contain border-y border-line py-3 outline-offset-[-3px];
   }
   .chat-game-group {
     @apply mb-6 last:mb-0;
@@ -1396,7 +1440,7 @@
     @apply gap-3 min-[650px]:grid-cols-3;
   }
   .participant-grid .participant-future {
-    @apply p-3 sm:p-4;
+    @apply border-b border-line px-1 py-3;
   }
   .participant-future .card-top h3 {
     @apply mb-0 text-base;
