@@ -38,6 +38,7 @@ test('result notes are optional, public, safely rendered, versioned, and locked 
   await admin('sessions', { date: '2026-12-02', title: '心得測試', totalRounds: 1 });
   let s = (await a('state')).sessions[0];
   const path = `sessions/${s.id}`;
+  db.prepare("UPDATE sessions SET recording_mode='total' WHERE id=?").run(s.id);
   await a(path + '/join', {});
   await b(path + '/join', {});
   const entry = (version, note) => ({

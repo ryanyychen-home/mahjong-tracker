@@ -102,6 +102,7 @@ test('configurable scoring, result deletion tombstones, and concurrent session r
   assert.equal(s.tai_units, 100);
   assert.equal(s.multiplier_units, 2500);
   const path = `sessions/${s.id}`;
+  db.prepare("UPDATE sessions SET recording_mode='total' WHERE id=?").run(s.id);
   await player(path + '/delete', { version: 0, revision: 0 }, 403);
   await player(path + '/join', {});
   await admin(path + '/delete', { version: 0, revision: 0 }, 409);
@@ -161,13 +162,13 @@ test('migration preserves existing players, sessions and results', async (t) => 
   let app = createApp({ dbPath: file, password: 'migration-password' });
   let s = app.db.prepare('SELECT * FROM sessions').get();
   assert.equal(s.status, 'settled');
-  assert.equal(s.recording_mode, 'total');
+  assert.equal(s.recording_mode, 'ranges');
   assert.equal(s.multiplier_units, 2500);
   assert.equal(app.db.prepare('SELECT points FROM results').get().points, 0);
   assert.equal(app.db.prepare('SELECT note FROM results').get().note, '');
   app.db.close();
   app = createApp({ dbPath: file, password: 'migration-password' });
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 9);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 10);
   assert.equal(
     app.db.prepare('SELECT start_time FROM sessions WHERE id=?').get('s').start_time,
     null,

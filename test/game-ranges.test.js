@@ -193,7 +193,7 @@ test('range forms, ledgers and notes distinguish per-range results from session 
   assert.doesNotMatch(form, /name="startGame"|name="endGame"/);
   assert.doesNotMatch(form, /name="rounds"/);
   assert.doesNotMatch(form, /data-game-choice checked/);
-  assert.match(gameResultLedger(s, p, { amount: String }), /要更正已填寫的成績/);
+  assert.doesNotMatch(gameResultLedger(s, p, { amount: String }), /要更正已填寫的成績/);
   assert.match(gameResultLedger(s, p, { amount: String }), /第 3–4 將/);
   s.participants = [p];
   const chat = sessionChatShell(s, { playerId: 'p' });
@@ -202,7 +202,7 @@ test('range forms, ledgers and notes distinguish per-range results from session 
   assert.match(chat, /第 4 將/);
 });
 
-test('players manage scores through their main button while row controls are admin-only', () => {
+test('players manage their inline records in My Results while overview row controls are admin-only', () => {
   const s = {
     id: 'session',
     date: '2000-01-01',
@@ -219,11 +219,12 @@ test('players manage scores through their main button while row controls are adm
   };
   const state = { playerId: 'me', admin: false, sessions: [s] };
   const html = renderSession(s, state, { amount: String });
-  assert.match(html, /填寫／修改我的成績/);
-  assert.equal((html.match(/data-action="edit-result"/g) || []).length, 1);
+  assert.match(html, /我的成績/);
+  assert.match(html, /my-score-editor/);
+  assert.equal((html.match(/data-action="edit-result"/g) || []).length, 0);
   assert.doesNotMatch(html, /participant-result-actions|data-action="delete-result"/);
   const admin = renderSession(s, { ...state, admin: true }, { amount: String });
-  assert.equal((admin.match(/data-action="edit-result"/g) || []).length, 3);
+  assert.equal((admin.match(/data-action="edit-result"/g) || []).length, 2);
   assert.equal((admin.match(/data-action="delete-result"/g) || []).length, 2);
   // Editing/deleting remains available inside the management popup.
   assert.match(

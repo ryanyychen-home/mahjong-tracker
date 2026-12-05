@@ -44,7 +44,7 @@ function choices(ranges, occupied, completed, editing, limit, page) {
     return `<label class="game-choice"><input type="checkbox" name="selectedGame" value="${game}" data-game-choice ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}/><span>第 ${game} 將${disabled ? `<small>${recorded ? '已記錄' : '已完成'}</small>` : ''}</span></label>`;
   }).join('')}</div>
     ${limit > pageSize ? `<div class="game-choice-pages"><button type="button" data-game-page="${page - 1}" aria-label="前八將" ${page === 0 ? 'disabled' : ''}>←</button><span>${start}–${end} 將</span><button type="button" data-game-page="${page + 1}" aria-label="後八將" ${end === limit ? 'disabled' : ''}>→</button></div>` : ''}
-    <p class="game-choice-summary" aria-live="polite">${count ? `已選 ${label} · 共 ${count} 將` : '請選擇要記錄的將數'}</p>
+    <p class="game-choice-summary" aria-live="polite" ${count ? '' : 'hidden'}>${count ? `已選 ${label} · 共 ${count} 將` : ''}</p>
     <p class="field-warning" role="alert" ${ranges.length > 1 ? '' : 'hidden'}>請選擇連續的將數；休息前後的成績請分開記錄。</p>`;
 }
 
@@ -62,7 +62,6 @@ export function gameSelector(session, participant) {
   const page = Math.floor((Math.min(limit, participant.start_game || 1) - 1) / pageSize);
   return `<fieldset class="game-selector" data-game-selector data-limit="${limit}" data-page="${page}" data-selected="${JSON.stringify(ranges)}" data-occupied="${JSON.stringify(occupied)}" data-completed="${JSON.stringify(completed)}" data-editing="${JSON.stringify(editing)}">
     <legend>這次記錄哪幾將？</legend>
-    <p class="game-choice-hint">點選實際參與的將數，可複選連續將數。四人填寫後，該將即完成。</p>
     <div data-game-choices>${choices(ranges, occupied, completed, editing, limit, page)}</div>
   </fieldset>`;
 }

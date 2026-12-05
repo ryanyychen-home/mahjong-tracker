@@ -134,8 +134,8 @@ export function importLegacy(db, plan, apply = false) {
         );
       }
       db.prepare(
-        `INSERT INTO sessions(id,date,title,total_rounds,finalized,status,version,base_units,tai_units,multiplier_units)
-        VALUES (?,?,?, ?,1,'settled',1,300,100,2500)`,
+        `INSERT INTO sessions(id,date,title,total_rounds,finalized,status,version,base_units,tai_units,multiplier_units,recording_mode)
+        VALUES (?,?,?, ?,1,'settled',1,300,100,2500,'ranges')`,
       ).run(session.id, session.date, '歷史紀錄匯入', session.totalRounds);
       for (const player of session.players) {
         const playerId = players.get(player.name);
@@ -146,6 +146,16 @@ export function importLegacy(db, plan, apply = false) {
         db.prepare('INSERT INTO results(session_id,player_id,points,rounds) VALUES (?,?,?,?)').run(
           session.id,
           playerId,
+          player.points,
+          player.rounds,
+        );
+        db.prepare(
+          'INSERT INTO game_results(id,session_id,player_id,start_game,end_game,points,participation_rounds) VALUES (?,?,?,1,?,?,?)',
+        ).run(
+          `whole-session-${session.id}-${playerId}`,
+          session.id,
+          playerId,
+          session.totalRounds,
           player.points,
           player.rounds,
         );

@@ -37,6 +37,8 @@ import { playerNoteCloud } from './player-notes.js';
 import { enableQuoteCanvas } from './quote-canvas.js';
 import { gameResultLedger, nextGameEntry, gameRangeLabel } from './game-ranges.js';
 import { handleGameSelection, gameRangeFromForm } from './game-selector.js';
+import { enablePullToRefresh } from './pull-refresh.js';
+import { selectSessionView } from './session-tabs.js';
 let paymentView = null,
   paymentLoading = false,
   paymentError = '',
@@ -61,7 +63,7 @@ const amount = (v, showLabel = true, decimals = 2) => /* HTML */ `
 const settled = () => settledSessions(state);
 const totals = (p) => playerTotals(state, p);
 const winPercentage = (p, decimals = 2) =>
-  `<span class="${p.count && p.wins * 2 > p.count ? 'positive' : p.count && p.wins * 2 < p.count ? 'negative' : ''}">${p.count ? `${((p.wins / p.count) * 100).toFixed(decimals)}%` : '—'}</span>`;
+  `<span class="${p.wins + p.losses && p.wins > p.losses ? 'positive' : p.wins + p.losses && p.wins < p.losses ? 'negative' : ''}">${p.wins + p.losses ? `${((p.wins / (p.wins + p.losses)) * 100).toFixed(decimals)}%` : '—'}</span>`;
 function sortedRecords(records, key) {
   return recordOrder.get(key) === 'oldest' ? records : records.slice().reverse();
 }
@@ -179,6 +181,20 @@ function adminAccessButton() {
 function refreshAppButton() {
   return `<button type="button" class="app-refresh" data-refresh-app aria-label="重新整理" title="重新整理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"/></svg></button>`;
 }
+let reloadingApp = false;
+async function reloadApp() {
+  if (reloadingApp) return;
+  reloadingApp = true;
+  for (const button of document.querySelectorAll('[data-refresh-app]')) {
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.classList.add('is-refreshing');
+  }
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    await new Promise((resolve) => setTimeout(resolve, 450));
+  window.location.reload();
+}
+enablePullToRefresh(document, window, reloadApp, (error) => toast(error.message));
 function appearanceSettings() {
   const selected = document.documentElement.dataset.appearance || 'system';
   const icons = {
@@ -632,7 +648,7 @@ function sessionPage(id) {
   return renderSession(
     state.sessions.find((s) => s.id === id),
     state,
-    { amount, number },
+    { amount, number, view: location.hash.slice(1) },
   );
 }
 function rankings() {
@@ -813,7 +829,7 @@ function playerPage(id) {
       <div class="stat">
         <span>勝率</span>
         <strong>${winPercentage(t)}</strong>
-        <small>${t.wins} 勝／${t.count} 場已結算牌局（含持平）</small>
+        <small>${t.wins} 將勝／${t.losses} 將負 · 持平不計入勝率</small>
       </div>
       <div class="stat">
         <span>累計參與將數</span>
@@ -918,11 +934,12 @@ function trend() {
           ${players
             .map(
               (p, i) => /* HTML */ `
-                <label>
+                <label class="legend-player" title="${esc(p.name)}">
                   <span class="chart-choice">
                     <input
                       type="checkbox"
                       data-chart="${p.id}"
+                      aria-label="${esc(p.name)}"
                       ${chartPlayers.has(p.id) ? 'checked' : ''}
                     />
                     <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 9 3 3 7-7" /></svg>
@@ -940,7 +957,8 @@ function trend() {
                     />
                     <circle cx="20" cy="6" r="2.5" fill="${colors[i % colors.length]}" />
                   </svg>
-                  ${esc(p.name)} · ${i + 1}
+                  <span class="legend-name">${esc(p.name)}</span>
+                  <span class="legend-number">· ${i + 1}</span>
                 </label>
               `,
             )
@@ -1153,7 +1171,7 @@ document.addEventListener('keydown', (event) => {
     showChartPoint(point);
     return;
   }
-  const tab = event.target.closest('[data-ranking-view],[data-payment-view]');
+  const tab = event.target.closest('[data-ranking-view],[data-payment-view],[data-session-view]');
   if (!tab) return;
   const tabs = [...tab.closest('[role=tablist]').querySelectorAll('[role=tab]')];
   const index = tabs.indexOf(tab);
@@ -1170,6 +1188,7 @@ document.addEventListener('keydown', (event) => {
   if (next !== null) {
     event.preventDefault();
     tabs[next].click();
+    tabs[next].focus();
   }
 });
 $('#identity').onclick = currentProfileModal;
@@ -1224,15 +1243,28 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const sessionTab = e.target.closest('[data-session-view]');
+  if (sessionTab) {
+    selectSessionView(document, sessionTab.dataset.sessionView);
+    history.replaceState(
+      history.state,
+      '',
+      location.pathname + location.search + '#' + sessionTab.dataset.sessionView,
+    );
+    return;
+  }
+  const cancelScore = e.target.closest('[data-cancel-score]');
+  if (cancelScore) {
+    const editor = $('#my-score-editor');
+    editor.innerHTML = '';
+    editor.hidden = true;
+    $('[data-action="range-edit"].range-add')?.focus({ preventScroll: true });
+    return;
+  }
   const refreshApp = e.target.closest('[data-refresh-app]');
   if (refreshApp) {
     if (refreshApp.disabled) return;
-    refreshApp.disabled = true;
-    refreshApp.setAttribute('aria-busy', 'true');
-    refreshApp.classList.add('is-refreshing');
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-      await new Promise((resolve) => setTimeout(resolve, 450));
-    window.location.reload();
+    await reloadApp();
     return;
   }
   const copyZelle = e.target.closest('[data-copy-zelle]');
@@ -1518,6 +1550,10 @@ document.addEventListener('click', async (e) => {
       if (sessionPhase(s) !== 'active') return;
       const participant = s.participants.find((p) => p.id === player);
       if (!participant || (!state.admin && participant.id !== state.playerId)) return;
+      if (player === state.playerId && selectSessionView(document, 'mine')) {
+        history.replaceState(history.state, '', location.pathname + location.search + '#mine');
+        return;
+      }
       if (s.recording_mode === 'ranges') resultLedgerModal(id, player);
       else modal(`<h2>編輯${esc(participant.name)}的成績</h2>${resultForm(s, participant)}`);
     }
@@ -1529,8 +1565,25 @@ document.addEventListener('click', async (e) => {
       const draft = entry
         ? { ...participant, ...entry, id: participant.id, entry_id: entry.id }
         : nextGameEntry(s, participant);
+      const inlineEditor = player === state.playerId ? $('#my-score-editor') : null;
+      if (inlineEditor) {
+        if (
+          inlineEditor.querySelector('form[data-dirty="true"]') &&
+          !window.confirm('尚有未儲存的內容，確定要放棄並切換紀錄？')
+        )
+          return;
+        inlineEditor.innerHTML = `<div class="inline-score-heading"><h3>${entry ? `編輯${gameRangeLabel(entry)}` : '新增成績'}</h3><button type="button" data-cancel-score>取消</button></div>${resultForm(s, draft)}`;
+        inlineEditor.hidden = false;
+        inlineEditor.scrollIntoView({
+          block: 'nearest',
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+        });
+        return;
+      }
       modal(
-        `<h2>${entry ? '編輯' : '新增'}${esc(participant.name)}的分段成績</h2>${resultForm(s, draft)}`,
+        `<h2>${entry ? '編輯' : '新增'}${esc(participant.name)}的成績</h2>${resultForm(s, draft)}`,
         { onDismiss: () => resultLedgerModal(id, player) },
       );
     }
@@ -1541,7 +1594,12 @@ document.addEventListener('click', async (e) => {
       if (!entry) return;
       modal(
         `<h2>刪除${gameRangeLabel(entry)}成績？</h2><p>${esc(participant.name)}的這筆成績與心得會移除，其他分段紀錄會保留。</p><form id="delete-range-form"><button class="primary danger" type="submit">確認刪除</button></form>`,
-        { onDismiss: () => resultLedgerModal(id, player) },
+        {
+          onDismiss:
+            player === state.playerId && $('#my-score-editor')
+              ? null
+              : () => resultLedgerModal(id, player),
+        },
       );
       bindForm('#delete-range-form', () =>
         api(`sessions/${id}/delete-range-result`, {
@@ -1613,10 +1671,6 @@ document.addEventListener('click', async (e) => {
             inputmode="numeric"
           />
           ${scoringFields({}, 'create')}
-          <label class="checkbox-label">
-            <input type="checkbox" name="rangeRecording" checked />
-            按將分段記錄（可一次填寫多將）
-          </label>
           <p class="subtle">金額 = 淨輸贏 × 倍率（美元）。牌局中可直接調整。</p>
           <button class="primary">建立牌局</button>
         </form>
@@ -1631,7 +1685,6 @@ document.addEventListener('click', async (e) => {
           base: f.get('base'),
           tai: f.get('tai'),
           multiplier: f.get('multiplier'),
-          recordingMode: f.has('rangeRecording') ? 'ranges' : 'total',
         }),
       );
     }
@@ -1816,7 +1869,6 @@ document.addEventListener('submit', async (e) => {
       await api(`sessions/${form.dataset.settingsForm}/settings`, {
         version: Number(form.dataset.version),
         totalRounds: data.get('total') ? Number(data.get('total')) : null,
-        finalized: data.has('finalized'),
         base: data.get('base'),
         tai: data.get('tai'),
         multiplier: data.get('multiplier'),

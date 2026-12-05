@@ -1,0 +1,183 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { enablePullToRefresh, PULL_REFRESH_THRESHOLD } from '../public/pull-refresh.js';
+
+function fixture(refresh) {
+  const classes = new Set(),
+    values = new Map(),
+    listeners = new Map();
+  const root = {
+    classList: {
+      add: (...names) => names.forEach((n) => classes.add(n)),
+      remove: (...names) => names.forEach((n) => classes.delete(n)),
+    },
+    style: { setProperty: (k, v) => values.set(k, v), removeProperty: (k) => values.delete(k) },
+  };
+  const label = { textContent: '' },
+    icon = { style: {} };
+  const indicator = {
+    hidden: true,
+    style: {},
+    classList: { toggle() {}, remove() {} },
+    querySelector: (s) => (s === 'svg' ? icon : label),
+  };
+  const body = {},
+    target = { closest: () => null, parentElement: body };
+  const doc = {
+    documentElement: root,
+    body,
+    scrollingElement: { scrollTop: 0 },
+    hidden: false,
+    modal: false,
+    querySelector: (s) => (s === '[data-pull-refresh]' ? indicator : doc.modal),
+    addEventListener: (name, fn, options) => {
+      listeners.set(name, fn);
+      options.signal.addEventListener('abort', () => listeners.delete(name));
+    },
+  };
+  const win = {
+    scrollY: 0,
+    visualViewport: { scale: 1 },
+    getComputedStyle: (el) => el.computed || { overflowX: 'visible', overflowY: 'visible' },
+  };
+  let calls = 0;
+  const errors = [];
+  const dispose = enablePullToRefresh(
+    doc,
+    win,
+    () => {
+      calls++;
+      return refresh?.();
+    },
+    (e) => errors.push(e),
+  );
+  const touch = (y, x = 0, id = 1) => ({ identifier: id, clientX: x, clientY: y });
+  const event = (name, y, options = {}) => {
+    const e = {
+      target,
+      cancelable: true,
+      touches: name === 'touchend' ? [] : [touch(y)],
+      changedTouches: [touch(y)],
+      prevented: false,
+      preventDefault() {
+        this.prevented = true;
+      },
+      stopImmediatePropagation() {},
+      ...options,
+    };
+    listeners.get(name)?.(e);
+    return e;
+  };
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  return {
+    classes,
+    indicator,
+    label,
+    doc,
+    win,
+    target,
+    event,
+    touch,
+    flush,
+    dispose,
+    errors,
+    calls: () => calls,
+  };
+}
+
+test('refresh triggers once only on release past the threshold and pulling back cancels it', async () => {
+  let release;
+  const f = fixture(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  f.event('touchstart', 100);
+  assert.equal(f.event('touchmove', 150).prevented, true);
+  f.event('touchend', 150);
+  await f.flush();
+  assert.equal(f.calls(), 0);
+  f.event('touchstart', 100);
+  f.event('touchmove', 100 + PULL_REFRESH_THRESHOLD);
+  assert.equal(f.label.textContent, '放開以重新整理');
+  assert.equal(f.calls(), 0);
+  f.event('touchend', 100 + PULL_REFRESH_THRESHOLD);
+  await f.flush();
+  assert.equal(f.calls(), 1);
+  f.event('touchstart', 0);
+  f.event('touchmove', 200);
+  f.event('touchend', 200);
+  assert.equal(f.calls(), 1);
+  release();
+  await f.flush();
+  f.event('touchstart', 0);
+  f.event('touchmove', 130);
+  f.event('touchmove', 30);
+  f.event('touchend', 30);
+  await f.flush();
+  assert.equal(f.calls(), 1);
+  f.dispose();
+});
+
+test('ordinary scrolling, horizontal swipes, multiple fingers, dialogs and nested regions never refresh', async () => {
+  const f = fixture();
+  const pull = () => {
+    f.event('touchstart', 0);
+    const move = f.event('touchmove', 150);
+    f.event('touchend', 150);
+    return move;
+  };
+  f.win.scrollY = 25;
+  assert.equal(pull().prevented, false);
+  f.win.scrollY = 0;
+  f.doc.modal = true;
+  assert.equal(pull().prevented, false);
+  f.doc.modal = false;
+  f.win.visualViewport.scale = 2;
+  assert.equal(pull().prevented, false);
+  f.win.visualViewport.scale = 1;
+  f.target.closest = () => ({});
+  assert.equal(pull().prevented, false);
+  f.target.closest = () => null;
+  Object.assign(f.target, {
+    computed: { overflowY: 'auto' },
+    scrollHeight: 200,
+    clientHeight: 100,
+  });
+  assert.equal(pull().prevented, false);
+  f.target.computed = { overflowY: 'visible' };
+  f.event('touchstart', 0);
+  assert.equal(
+    f.event('touchmove', 150, { touches: [f.touch(150), f.touch(150, 20, 2)] }).prevented,
+    false,
+  );
+  f.event('touchend', 150);
+  f.event('touchstart', 0);
+  assert.equal(f.event('touchmove', 10, { touches: [f.touch(10, 70)] }).prevented, false);
+  f.event('touchend', 150);
+  f.event('touchstart', 0);
+  f.event('touchmove', 150);
+  f.event('touchcancel', 150);
+  f.event('touchend', 150);
+  await f.flush();
+  assert.equal(f.calls(), 0);
+  f.dispose();
+});
+
+test('errors recover and listener cleanup prevents future gesture handling', async () => {
+  const f = fixture(() => Promise.reject(new Error('offline')));
+  f.event('touchstart', 0);
+  f.event('touchmove', 100);
+  f.event('touchend', 100);
+  await f.flush();
+  assert.equal(f.errors[0].message, 'offline');
+  f.dispose();
+  assert.equal(f.indicator.hidden, true);
+  assert.equal(f.classes.size, 0);
+  f.event('touchstart', 0);
+  f.event('touchmove', 100);
+  f.event('touchend', 100);
+  await f.flush();
+  assert.equal(f.calls(), 1);
+});

@@ -273,7 +273,7 @@ export function createApp({
               ...(s.recording_mode === 'ranges'
                 ? {
                     entries: all(
-                      'SELECT id,start_game,end_game,points,note FROM game_results WHERE session_id=? AND player_id=? AND deleted=0 ORDER BY start_game,id',
+                      'SELECT id,start_game,end_game,points,note,participation_rounds FROM game_results WHERE session_id=? AND player_id=? AND deleted=0 ORDER BY start_game,id',
                       s.id,
                       p.id,
                     ),
@@ -374,8 +374,9 @@ export function createApp({
         if (rounds !== null && !integer(rounds)) fail(400, '總將數必須為正整數。');
         const [base, tai, multiplier] = scoring();
         const time = startTime(body.startTime, body.date);
-        const mode = body.recordingMode ?? 'total';
-        if (!['total', 'ranges'].includes(mode)) fail(400, '請選擇有效的記錄方式。');
+        if (body.recordingMode !== undefined && body.recordingMode !== 'ranges')
+          fail(400, '牌局統一使用按將記錄，請重新整理後再試。');
+        const mode = 'ranges';
         run(
           'INSERT INTO sessions(id,date,title,total_rounds,base_units,tai_units,multiplier_units,start_time,recording_mode) VALUES (?,?,?,?,?,?,?,?,?)',
           randomUUID(),
@@ -588,7 +589,6 @@ export function createApp({
             if (typeof title !== 'string' || title.length > 100) fail(400, '標題最多 100 字。');
             const total = body.totalRounds === undefined ? s.total_rounds : body.totalRounds;
             if (total !== null && !integer(total)) fail(400, '總將數必須為正整數。');
-            if (total === null && body.finalized) fail(400, '請先填寫總將數。');
             if (
               total !== null &&
               get(
@@ -605,10 +605,9 @@ export function createApp({
               fail(400, '總將數不能低於已填寫的參與將數。');
             const [base, tai, multiplier] = scoring(s);
             run(
-              'UPDATE sessions SET title=?,total_rounds=?,finalized=?,base_units=?,tai_units=?,multiplier_units=?,version=version+1,revision=revision+1 WHERE id=?',
+              'UPDATE sessions SET title=?,total_rounds=?,base_units=?,tai_units=?,multiplier_units=?,version=version+1,revision=revision+1 WHERE id=?',
               title.trim(),
               total,
-              body.finalized === undefined ? s.finalized : body.finalized === true ? 1 : 0,
               base,
               tai,
               multiplier,
@@ -619,7 +618,7 @@ export function createApp({
               'SELECT r.points,r.rounds FROM participation p LEFT JOIN results r ON r.session_id=p.session_id AND r.player_id=p.player_id AND r.deleted=0 WHERE p.session_id=? AND p.left_at IS NULL',
               id,
             );
-            if (!s.finalized || !s.total_rounds) fail(400, '請先確認總將數。');
+            if (!s.total_rounds) fail(400, '請先在牌局設定填寫總將數。');
             if (!rows.length || rows.some((r) => r.points === null || r.rounds > s.total_rounds))
               fail(400, '每位參與玩家都必須填寫完整成績，且參與將數不得超過總將數。');
             if (rows.reduce((sum, r) => sum + BigInt(r.points), 0n) !== 0n)

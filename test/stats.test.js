@@ -88,7 +88,8 @@ test('rankings use total participation denominator, exclude reopened sessions, a
   assert.equal(totals[0].points / totals[0].rounds, 50);
   assert.equal(totals[2].count, 1);
   assert.equal(totals[0].wins, 1);
-  assert.equal(totals[0].wins / totals[0].count, 0.5);
+  assert.equal(totals[0].losses, 9);
+  assert.equal(totals[0].wins / (totals[0].wins + totals[0].losses), 0.1);
   assert.equal(totals[2].wins, 0);
   assert.deepEqual(
     totals.sort(comparePlayers(true)).map((p) => p.id),
@@ -105,4 +106,57 @@ test('rankings use total participation denominator, exclude reopened sessions, a
     totals.sort(comparePlayers(false)).map((p) => p.id),
     ['b', 'c', 'a'],
   );
+});
+
+test('win rate counts games within each report, ignores zero games, and preserves historical attendance', () => {
+  const state = {
+    sessions: [
+      {
+        status: 'settled',
+        participants: [
+          {
+            id: 'a',
+            points: -100,
+            rounds: 9,
+            entries: [
+              { start_game: 1, end_game: 3, points: 100 },
+              { start_game: 4, end_game: 5, points: -200 },
+              { start_game: 6, end_game: 9, points: 0 },
+            ],
+          },
+        ],
+      },
+      {
+        status: 'settled',
+        participants: [
+          {
+            id: 'a',
+            points: 100,
+            rounds: 1,
+            entries: [{ start_game: 1, end_game: 2, participation_rounds: 1, points: 100 }],
+          },
+        ],
+      },
+      { status: 'active', participants: [{ id: 'a', points: 100, rounds: 99 }] },
+    ],
+  };
+  const total = playerTotals(state, { id: 'a' });
+  assert.equal(total.wins, 4);
+  assert.equal(total.losses, 2);
+  assert.equal(total.rounds, 10);
+  assert.equal(total.wins / (total.wins + total.losses), 2 / 3);
+  const zero = playerTotals(
+    {
+      sessions: [
+        {
+          status: 'settled',
+          participants: [
+            { id: 'a', points: 0, rounds: 3, entries: [{ start_game: 1, end_game: 3, points: 0 }] },
+          ],
+        },
+      ],
+    },
+    { id: 'a' },
+  );
+  assert.equal(zero.wins + zero.losses, 0);
 });

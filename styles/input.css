@@ -285,6 +285,41 @@
   .back-button {
     @apply mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-lavender-hover bg-lavender px-4 py-2.5 text-sm font-normal text-lavender-ink shadow-xs transition-colors hover:bg-lavender-hover;
   }
+  .session-detail-top {
+    @apply flex-wrap gap-2;
+  }
+  .session-detail-top .session-back {
+    @apply mb-0 min-h-8 shrink-0 gap-1 rounded-lg px-2 py-1 text-[10px] whitespace-nowrap sm:text-xs;
+  }
+  .session-detail-top .session-date {
+    @apply my-0 flex-1 text-[10px] tracking-normal sm:text-[11px] sm:tracking-wider;
+  }
+  .session-detail-top .session-status {
+    @apply shrink-0;
+  }
+  html.pull-refresh-active {
+    overscroll-behavior-y: none;
+  }
+  .pull-refresh-active .site-shell {
+    transform: translateY(var(--pull-offset, 0px));
+    @apply motion-safe:transition-transform motion-safe:duration-150;
+  }
+  .pull-refresh-dragging .site-shell {
+    transition: none;
+  }
+  .pull-refresh-indicator {
+    @apply pointer-events-none fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-ranking-strip-line bg-ranking-strip px-3 py-2 text-xs whitespace-nowrap text-ink shadow-md motion-safe:transition-opacity;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+  }
+  .pull-refresh-indicator[hidden] {
+    @apply hidden;
+  }
+  .pull-refresh-indicator svg {
+    @apply size-5 shrink-0;
+  }
+  .pull-refresh-indicator.is-refreshing svg {
+    @apply motion-safe:animate-spin;
+  }
   .muted {
     @apply text-muted;
   }
@@ -511,7 +546,27 @@
     @apply size-4 shrink-0;
   }
   .session-detail-settings {
-    @apply mt-4 border-t border-line pt-3;
+    @apply relative mt-2 border-t border-line pt-2;
+  }
+  .card.session-detail-card {
+    @apply mb-3 bg-card p-3 sm:p-4;
+  }
+  :root[data-theme='dark'] .card.session-detail-card {
+    background-color: #535d7c;
+    border-color: #919fc9;
+    box-shadow: 0 5px 18px #151b352e;
+  }
+  .session-detail-card .session-title-row {
+    @apply mt-2 mb-0;
+  }
+  .session-detail-card .session-title-row h1 {
+    @apply my-0 text-xl sm:text-2xl;
+  }
+  .session-detail-settings .session-settings-heading {
+    @apply absolute top-2 right-0;
+  }
+  .session-detail-settings .session-settings-heading h2 {
+    @apply sr-only;
   }
   .session-settings-heading {
     @apply flex items-center gap-1;
@@ -524,6 +579,12 @@
   }
   .session-meta strong {
     @apply text-ink;
+  }
+  .session-detail-settings .session-meta {
+    @apply my-0 items-center gap-x-3 gap-y-1 pr-7 text-xs sm:text-sm;
+  }
+  .session-detail-settings .session-meta > span {
+    @apply inline-flex min-h-8 items-center gap-1.5;
   }
   .session-foot {
     @apply flex items-center justify-between gap-3 border-t border-line pt-4 text-xs;
@@ -1118,6 +1179,39 @@
   .range-ledger {
     @apply my-4 flex flex-col gap-3;
   }
+  .session-views {
+    @apply my-4;
+  }
+  .my-session-results {
+    @apply border-ranking-strip-line bg-ranking-strip/30;
+  }
+  .my-session-totals {
+    @apply m-0 mb-4 grid grid-cols-2 gap-4;
+  }
+  .my-session-totals dt {
+    @apply text-xs text-muted;
+  }
+  .my-session-totals dd {
+    @apply m-0 mt-1 text-lg;
+  }
+  .inline-score-editor {
+    @apply mt-4 rounded-2xl border border-ranking-strip-line bg-paper p-3 sm:p-5;
+  }
+  .inline-score-heading {
+    @apply flex items-center justify-between gap-3;
+  }
+  .inline-score-heading h3 {
+    @apply m-0;
+  }
+  .inline-score-heading button {
+    @apply min-h-9 px-3 py-1;
+  }
+  .my-result-note {
+    @apply whitespace-pre-wrap;
+  }
+  .legend-name {
+    @apply min-w-0;
+  }
   .range-ledger-entry {
     @apply flex items-start justify-between gap-3 rounded-2xl border border-line bg-paper p-3;
   }
@@ -1398,6 +1492,24 @@
     @apply mt-4;
   }
   @media (max-width: 639px) {
+    .legend {
+      @apply grid grid-cols-2 gap-2;
+    }
+    .legend label {
+      @apply min-w-0 gap-1.5 px-2 py-1.5;
+    }
+    .legend .legend-player {
+      @apply text-xs;
+    }
+    .legend-line {
+      @apply w-5;
+    }
+    .legend-name {
+      @apply truncate;
+    }
+    .legend-number {
+      @apply hidden;
+    }
     body {
       @apply text-sm;
     }

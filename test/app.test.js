@@ -54,6 +54,8 @@ test('complete rotating-player lifecycle, persistent identity, permissions and c
   let st = await admin('state'),
     s = st.sessions[0];
   const path = `sessions/${s.id}`;
+  // Retain coverage for old clients editing legacy totals; new sessions use ranges.
+  db.prepare("UPDATE sessions SET recording_mode='total' WHERE id=?").run(s.id);
   for (const { call } of people) await call(path + '/join', {});
   await Promise.all([a.call(path + '/join', {}), a.call(path + '/join', {})]);
   assert.equal((await admin('state')).sessions[0].participants.length, 6);

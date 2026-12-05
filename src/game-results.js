@@ -44,7 +44,10 @@ export function gameResultService(db, parsePoints) {
     if (exactPoints > 100000000000n || exactPoints < -100000000000n)
       fail(400, '累計點數超出範圍。');
     const points = Number(exactPoints);
-    const rounds = entries.reduce((sum, entry) => sum + entry.end_game - entry.start_game + 1, 0);
+    const rounds = entries.reduce(
+      (sum, entry) => sum + (entry.participation_rounds ?? entry.end_game - entry.start_game + 1),
+      0,
+    );
     const note = entries
       .map((entry) => entry.note)
       .filter(Boolean)
@@ -112,7 +115,7 @@ export function gameResultService(db, parsePoints) {
     const note = body.note ?? '';
     if (typeof note !== 'string' || note.length > 500) fail(400, '心得最多 500 字。');
     run(
-      'INSERT INTO game_results(id,session_id,player_id,start_game,end_game,points,note) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET start_game=excluded.start_game,end_game=excluded.end_game,points=excluded.points,note=excluded.note',
+      'INSERT INTO game_results(id,session_id,player_id,start_game,end_game,points,note) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET participation_rounds=CASE WHEN game_results.start_game=excluded.start_game AND game_results.end_game=excluded.end_game THEN game_results.participation_rounds ELSE NULL END,start_game=excluded.start_game,end_game=excluded.end_game,points=excluded.points,note=excluded.note',
       entryId,
       session.id,
       playerId,

@@ -1,6 +1,6 @@
 import { escapeHtml as esc } from './ui.js';
 import { moneyMicros, moneyMarkup } from './money.js';
-import { gameRangeLabel } from './game-ranges.js';
+import { gameRangeLabel, entryRounds } from './game-ranges.js';
 
 // Notes remain paired with their original session result, including explicit zero.
 export function playerNotes(sessions, playerId) {
@@ -13,7 +13,7 @@ export function playerNotes(sessions, playerId) {
           .filter((entry) => entry.note?.trim())
           .map((entry) => ({
             session,
-            result: { ...entry, rounds: entry.end_game - entry.start_game + 1 },
+            result: { ...entry, rounds: entryRounds(entry) },
             range: gameRangeLabel(entry),
           }));
       return result && result.points !== null && result.note?.trim() ? [{ session, result }] : [];

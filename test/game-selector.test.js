@@ -35,7 +35,7 @@ test('new reports select no games; saved games are disabled and editing preserve
   const html = gameSelector(s, p);
   assert.match(html, /value="1"[^>]*disabled/);
   assert.doesNotMatch(html, /\bchecked\b/);
-  assert.match(html, /請選擇要記錄的將數/);
+  assert.doesNotMatch(html, /請選擇要記錄的將數/);
   assert.doesNotMatch(html, /value="5"/);
   const editing = gameSelector(s, { ...p, start_game: 1, end_game: 2, entry_id: 'saved' });
   assert.doesNotMatch(editing, /disabled/);

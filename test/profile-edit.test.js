@@ -43,7 +43,7 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   const session = (await alice('state')).sessions[0];
   const path = `sessions/${session.id}`;
   await alice(path + '/join', {});
-  await alice(path + '/result', { points: '0', rounds: 1, version: 0 });
+  await alice(path + '/result', { points: '0', startGame: 1, endGame: 1, version: 0 });
   await alice(path + '/settings', { totalRounds: 1, finalized: true, version: 0 });
   await alice(path + '/settle', { version: 1, acknowledgeWarning: true });
   const edit = { playerId: aliceId, name: 'Alice Chen', zelle: '555-123-4567', version: 1 };

@@ -38,7 +38,7 @@ test('three-player session settles only after admin acknowledgment of participat
     const player = client();
     await player('players', { name: `三人玩家 ${i + 1}`, zelle: '' });
     await player(path + '/join', {});
-    await player(path + '/result', { points: points[i], rounds: 1, version: 0 });
+    await player(path + '/result', { points: points[i], startGame: 1, endGame: 1, version: 0 });
     players.push(player);
   }
   await admin(path + '/settings', { totalRounds: 1, finalized: true, version: 0 });

@@ -130,8 +130,8 @@ test('session controls offer leaving only without results and expose own-result 
   s.participants[0].points = 0;
   s.participants[0].rounds = 1;
   assert.doesNotMatch(renderSession(s, state, format), /data-action="leave"/);
-  assert.doesNotMatch(renderSession(s, state, format), /data-action="delete-result"/);
-  assert.match(renderSession(s, state, format), /填寫／修改我的成績/);
+  assert.match(renderSession(s, state, format), /data-action="delete-result"/);
+  assert.match(renderSession(s, state, format), /我的成績/);
   assert.match(resultForm(s, s.participants[0]), /data-action="delete-result"/);
   assert.doesNotMatch(
     renderSession(s, { ...state, playerId: 'b' }, format),

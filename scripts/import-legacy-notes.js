@@ -64,7 +64,10 @@ export function importLegacyNotes(db, plan, { apply = false, expectedFingerprint
         participation: db
           .prepare('SELECT * FROM participation ORDER BY session_id,player_id')
           .all(),
-        gameResults: db.prepare('SELECT * FROM game_results ORDER BY id').all(),
+        gameResults: db
+          .prepare('SELECT * FROM game_results ORDER BY id')
+          .all()
+          .map(({ note, ...financial }) => financial),
       });
     const beforeFinancial = financialState();
     const updates = [],
@@ -73,8 +76,7 @@ export function importLegacyNotes(db, plan, { apply = false, expectedFingerprint
       const s = db
         .prepare('SELECT * FROM sessions WHERE id=? AND deleted_at IS NULL')
         .get(session.id);
-      if (!s || s.recording_mode !== 'total')
-        throw new Error(`Session missing or no longer uses totals: ${session.date}`);
+      if (!s) throw new Error(`Session missing: ${session.date}`);
       const records = db
         .prepare(
           'SELECT r.*,p.name FROM results r JOIN players p ON p.id=r.player_id JOIN participation t ON t.session_id=r.session_id AND t.player_id=r.player_id WHERE r.session_id=? AND r.deleted=0 AND t.left_at IS NULL ORDER BY p.name,p.id',
@@ -87,6 +89,22 @@ export function importLegacyNotes(db, plan, { apply = false, expectedFingerprint
         const r = records.find((r) => r.name === player.name);
         if (!r || r.points !== player.points)
           throw new Error(`Scores differ: ${session.date} ${player.name}`);
+        const entries =
+          s.recording_mode === 'ranges'
+            ? db
+                .prepare(
+                  'SELECT * FROM game_results WHERE session_id=? AND player_id=? AND deleted=0',
+                )
+                .all(s.id, r.player_id)
+            : [];
+        if (
+          s.recording_mode === 'ranges' &&
+          (entries.length !== 1 ||
+            entries[0].participation_rounds !== r.rounds ||
+            entries[0].points !== r.points)
+        )
+          throw new Error(`Historical report changed: ${session.date} ${player.name}`);
+        snapshot.push({ entries });
         if (!player.note) continue;
         if (player.note.length > 500) throw new Error('Combined note exceeds 500 characters.');
         if (r.note === player.note) continue;
@@ -99,6 +117,7 @@ export function importLegacyNotes(db, plan, { apply = false, expectedFingerprint
           currentDate: s.date,
           name: player.name,
           note: player.note,
+          entryId: entries[0]?.id,
         });
       }
     }
@@ -106,10 +125,13 @@ export function importLegacyNotes(db, plan, { apply = false, expectedFingerprint
     if (apply && fingerprint !== expectedFingerprint)
       throw new Error('Historical records changed since preview; review again.');
     if (apply)
-      for (const row of updates)
+      for (const row of updates) {
         db.prepare(
           'UPDATE results SET note=?,version=version+1 WHERE session_id=? AND player_id=?',
         ).run(row.note, row.sessionId, row.playerId);
+        if (row.entryId)
+          db.prepare('UPDATE game_results SET note=? WHERE id=?').run(row.note, row.entryId);
+      }
     if (financialState() !== beforeFinancial)
       throw new Error('Financial data changed; aborting notes import.');
     db.exec(apply ? 'COMMIT' : 'ROLLBACK');

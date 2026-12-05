@@ -4,6 +4,8 @@ export const gameRangeLabel = (entry) =>
   entry.start_game === entry.end_game
     ? `第 ${entry.start_game} 將`
     : `第 ${entry.start_game}–${entry.end_game} 將`;
+export const entryRounds = (entry) =>
+  entry.participation_rounds ?? entry.end_game - entry.start_game + 1;
 
 export function nextGameEntry(s, p) {
   return {
@@ -16,34 +18,29 @@ export function nextGameEntry(s, p) {
   };
 }
 
-export function gameResultLedger(s, p, { amount }) {
+export function gameResultLedger(s, p, { amount, editable = true, editor = '' }) {
   return /* HTML */ `
-    <p class="subtle">
-      要更正已填寫的成績，請點該筆紀錄右側的鉛筆。要記錄其他將數，請按「新增分段成績」。
-    </p>
-    <p class="subtle">可一次填寫一將或連續多將的合計；休息的將數不需填寫，不同紀錄不可重疊。</p>
+    ${editable
+      ? `<button type="button" class="primary range-add" data-action="range-edit" data-id="${esc(s.id)}" data-player="${esc(p.id)}">＋ 新增成績</button>`
+      : ''}
+    ${editor}
     <div class="range-ledger">
       ${(p.entries || [])
         .map(
           (entry) => `<div class="range-ledger-entry">
         <div><strong>${gameRangeLabel(entry)}</strong><span>${amount(entry.points)} 點</span>
         ${entry.note ? `<p>${esc(entry.note)}</p>` : ''}</div>
-        <div class="participant-result-actions">
+        ${
+          editable
+            ? `<div class="participant-result-actions">
           <button type="button" class="session-rename danger-text" data-action="delete-range-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" data-entry="${esc(entry.id)}" aria-label="刪除${gameRangeLabel(entry)}成績">×</button>
           <button type="button" class="session-rename" data-action="range-edit" data-id="${esc(s.id)}" data-player="${esc(p.id)}" data-entry="${esc(entry.id)}" aria-label="編輯${gameRangeLabel(entry)}成績">${pencilIcon}</button>
-        </div>
+        </div>`
+            : ''
+        }
       </div>`,
         )
         .join('')}
     </div>
-    <button
-      type="button"
-      class="primary range-add"
-      data-action="range-edit"
-      data-id="${esc(s.id)}"
-      data-player="${esc(p.id)}"
-    >
-      ＋ 新增分段成績
-    </button>
   `;
 }

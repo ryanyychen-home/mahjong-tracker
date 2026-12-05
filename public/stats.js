@@ -1,4 +1,5 @@
 import { moneyMicros } from './money.js';
+import { entryRounds } from './game-ranges.js';
 export const settledSessions = (state) =>
   state.sessions.filter((s) => s.status === 'settled' && !s.deleted_at);
 
@@ -72,12 +73,20 @@ export function playerTotals(state, player) {
         .reduce((n, r) => n + moneyMicros(r.points, s.multiplier_units), 0n),
     0n,
   );
+  const reports = entries.flatMap((r) =>
+    r.entries?.length
+      ? r.entries.map((entry) => ({ points: entry.points, rounds: entryRounds(entry) }))
+      : [r],
+  );
+  const wins = reports.reduce((sum, r) => sum + (r.points > 0 ? r.rounds : 0), 0);
+  const losses = reports.reduce((sum, r) => sum + (r.points < 0 ? r.rounds : 0), 0);
   return {
     ...player,
     points: entries.reduce((n, r) => n + r.points, 0),
     rounds: entries.reduce((n, r) => n + r.rounds, 0),
     count: entries.length,
-    wins: entries.filter((r) => r.points > 0).length,
+    wins,
+    losses,
     money,
   };
 }

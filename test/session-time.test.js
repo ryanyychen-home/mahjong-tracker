@@ -128,6 +128,11 @@ test('admins schedule future sessions, validate start times, and players pre-joi
     { date: '2000-01-01', startTime: '09:00', version: 1 },
     409,
   );
-  await player(`sessions/${session.id}/result`, { points: '0', rounds: 1, version: 0 });
+  await player(`sessions/${session.id}/result`, {
+    points: '0',
+    startGame: 1,
+    endGame: 1,
+    version: 0,
+  });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM results').get().n, 1);
 });
