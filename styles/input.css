@@ -896,8 +896,10 @@
     @apply text-[11px];
   }
   .chart .time-guide {
-    @apply stroke-line opacity-35;
-    stroke-dasharray: 1 5;
+    @apply stroke-muted opacity-70;
+    stroke-width: 1.25px;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 1 4;
     stroke-linecap: round;
   }
   .chart-point {
@@ -933,6 +935,9 @@
   }
   .chart-details-heading a {
     @apply text-sm text-lavender-ink hover:underline;
+  }
+  .chart-details-heading button {
+    @apply ml-auto min-h-9 px-2.5 py-1 text-xs;
   }
   .chart-details > p {
     @apply my-2;
@@ -1300,20 +1305,76 @@
   .legend-name {
     @apply min-w-0;
   }
-  .chart-player-selector > input {
-    @apply max-w-sm;
+  .chart-player-selector {
+    @apply mb-3;
+  }
+  .chart-picker-open {
+    @apply inline-flex w-full max-w-sm items-center justify-between border-lavender-ink text-lavender-ink;
+  }
+  .chart-player-chips {
+    @apply mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs;
+  }
+  .chart-player-chip {
+    @apply inline-flex items-center gap-1;
+  }
+  .chart-player-chip .legend-line {
+    @apply w-6;
+  }
+  #modal:has(.chart-picker) {
+    @apply m-0 overflow-hidden rounded-2xl p-4;
+    inset: var(--picker-top, 8px) auto auto var(--picker-left, 8px);
+    width: 360px;
+    height: min(424px, calc(100dvh - 16px));
+    max-height: none;
+  }
+  #modal:has(.chart-picker) > .close {
+    @apply hidden;
+  }
+  #modal:has(.chart-picker) #modal-body,
+  .chart-picker {
+    @apply h-full min-h-0;
+  }
+  .chart-picker {
+    @apply flex flex-col gap-2;
+  }
+  .chart-picker-heading {
+    @apply flex items-center justify-between;
+  }
+  .chart-picker-heading h2 {
+    @apply m-0;
+  }
+  .chart-picker-heading button {
+    @apply min-h-9 border-0 bg-transparent px-2 py-1 text-lavender-ink;
+  }
+  .chart-picker > input {
+    @apply min-h-10 shrink-0 py-1.5 text-base;
+  }
+  .chart-picker-list {
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain border-y border-line;
+    scrollbar-width: thin;
+  }
+  .chart-picker-row {
+    @apply m-0 flex min-h-11 items-center gap-2 border-b border-line px-1 last:border-b-0;
+  }
+  .chart-picker-row:has(input:checked) {
+    @apply bg-ranking-strip/50;
+  }
+  .chart-picker-apply {
+    @apply m-0 w-full shrink-0;
+  }
+  @media (max-width: 639px) {
+    #modal:has(.chart-picker) {
+      @apply w-full max-w-none rounded-b-none rounded-t-3xl;
+      inset: auto 0 var(--picker-inset, 0px);
+      height: var(--picker-height, 84dvh);
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
   }
   .chart-selector-tools {
     @apply mt-2 flex items-center justify-between gap-3 text-xs text-muted;
   }
   .chart-selector-tools label {
     @apply m-0 inline-flex min-h-9 items-center gap-2;
-  }
-  .chart-player-selector .legend {
-    @apply my-2;
-  }
-  .chart-selected-expand {
-    @apply min-h-9 border-0 bg-transparent px-0 py-1 text-xs text-lavender-ink;
   }
   .range-ledger-entry {
     @apply flex items-start justify-between gap-3 border-b border-line py-3 last:border-b-0;

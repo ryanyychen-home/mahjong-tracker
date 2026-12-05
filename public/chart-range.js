@@ -2,7 +2,7 @@ import { pacificDate } from './session-time.js';
 import { trendValues } from './stats.js';
 
 export function defaultChartRange(today = pacificDate()) {
-  return presetChartRange('14', [], today);
+  return presetChartRange('7', [], today);
 }
 
 export function presetChartRange(preset, sessions = [], today = pacificDate()) {
@@ -43,7 +43,7 @@ export function chartRangeData(allSessions, range) {
   };
 }
 
-export function chartRangeControls(range, preset = '14') {
+export function chartRangeControls(range, preset = '7') {
   validateChartRange(range);
   return `<div class="chart-date-range" role="group" aria-label="走勢日期範圍">
     <div><label for="chart-date-from">起始日期</label><input id="chart-date-from" type="date" data-chart-date="from" value="${range.from}" required /></div>

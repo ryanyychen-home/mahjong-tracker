@@ -40,7 +40,7 @@ import { handleGameSelection, gameRangeFromForm } from './game-selector.js';
 import { enablePullToRefresh } from './pull-refresh.js';
 import { selectSessionView } from './session-tabs.js';
 import { chartSessionDetails, toggleChartResults } from './chart-details.js';
-import { chartPlayerSelector, chartPlayerOptions } from './chart-players.js';
+import { chartPlayerSelector, chartPlayerPicker, bindChartPlayerPicker } from './chart-players.js';
 import {
   defaultChartRange,
   presetChartRange,
@@ -49,7 +49,7 @@ import {
   chartRangeControls,
 } from './chart-range.js';
 let chartRange = defaultChartRange();
-let chartRangePreset = '14';
+let chartRangePreset = '7';
 let paymentView = null,
   paymentLoading = false,
   paymentError = '',
@@ -58,8 +58,6 @@ let state,
   chartPlayers = new Set(),
   chartPlayerId,
   chartSelection = null;
-let chartPlayerQuery = '',
-  chartSelectedExpanded = false;
 let disposeQuoteCanvas = () => {};
 const recordOrder = new Map();
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
@@ -888,27 +886,76 @@ const colors = [
 ];
 // Ten solid colors, then the same ten colors with round dotted lines.
 const chartDash = (index) => (Math.floor(index / colors.length) % 2 ? '1 5' : 'none');
-const chartSelectorOptions = () => ({
-  query: chartPlayerQuery,
-  colors,
-  dash: chartDash,
-  expanded: chartSelectedExpanded,
-});
+const chartPlayerStyle = { colors, dash: chartDash };
 const eligibleChartPlayers = () => state.players.map(totals).filter((p) => p.count);
-function updateChartPlayerOptions() {
-  const container = $('[data-chart-options]');
-  if (container)
-    container.innerHTML = chartPlayerOptions(
-      eligibleChartPlayers(),
-      chartPlayers,
-      chartSelectorOptions(),
+function openChartPlayerPicker(trigger) {
+  const players = eligibleChartPlayers();
+  const dialog = $('#modal');
+  const viewport = window.visualViewport;
+  const mobile = window.matchMedia('(max-width: 639px)');
+  const position = () => {
+    const anchor = trigger.getBoundingClientRect();
+    const height = viewport?.height ?? window.innerHeight;
+    const inset = window.innerHeight - height - (viewport?.offsetTop ?? 0);
+    dialog.style.setProperty('--picker-height', `${Math.floor(height * 0.84)}px`);
+    dialog.style.setProperty('--picker-inset', `${Math.max(0, inset)}px`);
+    dialog.style.setProperty(
+      '--picker-top',
+      `${Math.max(8, Math.min(anchor.bottom + 6, height - 432))}px`,
     );
+    dialog.style.setProperty(
+      '--picker-left',
+      `${Math.max(8, Math.min(anchor.left, window.innerWidth - 368))}px`,
+    );
+  };
+  position();
+  dialog.setAttribute('aria-labelledby', 'chart-picker-title');
+  modal(chartPlayerPicker(players, chartPlayers, chartPlayerStyle));
+  const picker = $('[data-chart-picker]');
+  bindChartPlayerPicker(picker, players, chartPlayers, chartPlayerStyle, {
+    cancel: close,
+    apply(selection) {
+      chartPlayers = selection;
+      close();
+      render();
+      $('[data-open-chart-picker]')?.focus({ preventScroll: true });
+    },
+  });
+  if (!mobile.matches) $('#chart-picker-search').focus({ preventScroll: true });
+  viewport?.addEventListener('resize', position);
+  viewport?.addEventListener('scroll', position);
+  window.addEventListener('resize', position);
+  dialog.addEventListener(
+    'close',
+    () => {
+      viewport?.removeEventListener('resize', position);
+      viewport?.removeEventListener('scroll', position);
+      window.removeEventListener('resize', position);
+      dialog.removeAttribute('aria-labelledby');
+    },
+    { once: true },
+  );
 }
 function showChartPoint(target) {
   const playerId = target.dataset.player;
   const sessionId = target.dataset.chartPoint;
   if (!trendPointDetails(settled(), playerId, sessionId)) return;
+  if (chartSelection?.playerId === playerId && chartSelection.sessionId === sessionId) {
+    closeChartPoint();
+    return;
+  }
   chartSelection = { playerId, sessionId };
+  renderChartPoint(playerId, sessionId);
+}
+
+function closeChartPoint() {
+  if (!chartSelection) return;
+  const { playerId, sessionId } = chartSelection;
+  chartSelection = null;
+  renderChartPoint(playerId, sessionId);
+}
+
+function renderChartPoint(playerId, sessionId) {
   render();
   [...document.querySelectorAll('[data-chart-point]')]
     .find((point) => point.dataset.player === playerId && point.dataset.chartPoint === sessionId)
@@ -921,8 +968,6 @@ function trend() {
     chartPlayers = new Set(state.playerId ? [state.playerId] : []);
     chartPlayerId = state.playerId;
     chartSelection = null;
-    chartPlayerQuery = '';
-    chartSelectedExpanded = false;
   }
   const allSessions = settled();
   const ranged = chartRangeData(allSessions, chartRange);
@@ -952,7 +997,7 @@ function trend() {
   return /* HTML */ `
     <section id="trend" aria-label="輸贏走勢">
       <div class="trend-content">
-        ${chartPlayerSelector(players, chartPlayers, chartSelectorOptions())}
+        ${chartPlayerSelector(players, chartPlayers, chartPlayerStyle)}
         ${players.length && selected.length && sessions.length
           ? /* HTML */ `
               <svg
@@ -1118,12 +1163,6 @@ function render() {
   disposeQuoteCanvas();
   $('#app').innerHTML = nav(route.section) + content;
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
-  const selectAll = $('[data-chart-all]');
-  if (selectAll) {
-    const choices = eligibleChartPlayers();
-    const count = choices.filter((player) => chartPlayers.has(player.id)).length;
-    selectAll.indeterminate = count > 0 && count < choices.length;
-  }
   document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
   if (route.page === 'payments' && !paymentView && !paymentLoading && !paymentError)
     void loadPayments();
@@ -1231,26 +1270,15 @@ document.addEventListener('change', (e) => {
     }
     return;
   }
-  if (e.target.matches('[data-chart-all]')) {
-    chartPlayers = new Set(
-      e.target.checked ? eligibleChartPlayers().map((player) => player.id) : [],
-    );
-    render();
-    $('[data-chart-all]').focus({ preventScroll: true });
-    return;
-  }
-  if (e.target.dataset.chart) {
-    e.target.checked
-      ? chartPlayers.add(e.target.dataset.chart)
-      : chartPlayers.delete(e.target.dataset.chart);
-    render();
-  }
 });
 document.addEventListener('click', async (e) => {
-  if (e.target.closest('[data-chart-selected-expand]')) {
-    chartSelectedExpanded = !chartSelectedExpanded;
-    updateChartPlayerOptions();
-    $('[data-chart-selected-expand]')?.focus({ preventScroll: true });
+  if (e.target.closest('[data-chart-details-close]')) {
+    closeChartPoint();
+    return;
+  }
+  const pickerTrigger = e.target.closest('[data-open-chart-picker]');
+  if (pickerTrigger) {
+    openChartPlayerPicker(pickerTrigger);
     return;
   }
   const chartPreset = e.target.closest('[data-chart-preset]');
@@ -1948,11 +1976,6 @@ document.addEventListener('submit', async (e) => {
   } finally {
     if (button) button.disabled = false;
   }
-});
-document.addEventListener('input', (event) => {
-  if (!event.target.matches('[data-chart-search]')) return;
-  chartPlayerQuery = event.target.value;
-  updateChartPlayerOptions();
 });
 document.addEventListener('input', updateResultPreview);
 document.addEventListener('click', handleGameSelection);
