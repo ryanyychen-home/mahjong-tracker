@@ -40,6 +40,7 @@ import { handleGameSelection, gameRangeFromForm } from './game-selector.js';
 import { enablePullToRefresh } from './pull-refresh.js';
 import { selectSessionView } from './session-tabs.js';
 import { chartSessionDetails, toggleChartResults } from './chart-details.js';
+import { chartPlayerSelector, chartPlayerOptions } from './chart-players.js';
 import {
   defaultChartRange,
   presetChartRange,
@@ -57,6 +58,8 @@ let state,
   chartPlayers = new Set(),
   chartPlayerId,
   chartSelection = null;
+let chartPlayerQuery = '',
+  chartSelectedExpanded = false;
 let disposeQuoteCanvas = () => {};
 const recordOrder = new Map();
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
@@ -599,8 +602,11 @@ function home() {
           <span class="sm:hidden">淨輸贏</span>
           <span class="hidden sm:inline">我的累計淨輸贏</span>
         </span>
-        <strong>${t ? moneyMarkup(t.money, false) : '—'}</strong>
-        <small>${t ? points(t.points) + ' 點' : '僅計入已結算牌局'}</small>
+        <strong>
+          ${t ? amount(t.points, false) : '—'}
+          <small>點</small>
+        </strong>
+        <small>僅計入已結算牌局</small>
       </div>
       <div>
         <span>
@@ -882,6 +888,22 @@ const colors = [
 ];
 // Ten solid colors, then the same ten colors with round dotted lines.
 const chartDash = (index) => (Math.floor(index / colors.length) % 2 ? '1 5' : 'none');
+const chartSelectorOptions = () => ({
+  query: chartPlayerQuery,
+  colors,
+  dash: chartDash,
+  expanded: chartSelectedExpanded,
+});
+const eligibleChartPlayers = () => state.players.map(totals).filter((p) => p.count);
+function updateChartPlayerOptions() {
+  const container = $('[data-chart-options]');
+  if (container)
+    container.innerHTML = chartPlayerOptions(
+      eligibleChartPlayers(),
+      chartPlayers,
+      chartSelectorOptions(),
+    );
+}
 function showChartPoint(target) {
   const playerId = target.dataset.player;
   const sessionId = target.dataset.chartPoint;
@@ -894,11 +916,13 @@ function showChartPoint(target) {
 }
 
 function trend() {
-  const players = state.players.map(totals).filter((p) => p.count);
+  const players = eligibleChartPlayers();
   if (chartPlayerId !== state.playerId) {
     chartPlayers = new Set(state.playerId ? [state.playerId] : []);
     chartPlayerId = state.playerId;
     chartSelection = null;
+    chartPlayerQuery = '';
+    chartSelectedExpanded = false;
   }
   const allSessions = settled();
   const ranged = chartRangeData(allSessions, chartRange);
@@ -928,57 +952,7 @@ function trend() {
   return /* HTML */ `
     <section id="trend" aria-label="輸贏走勢">
       <div class="trend-content">
-        ${chartRangeControls(chartRange, chartRangePreset)}
-        <div class="legend">
-          <label>
-            <span class="chart-choice">
-              <input
-                type="checkbox"
-                data-chart-all
-                aria-label="全選玩家"
-                ${players.length && selected.length === players.length ? 'checked' : ''}
-                ${players.length ? '' : 'disabled'}
-              />
-              <svg viewBox="0 0 18 18" aria-hidden="true">
-                <path class="all-check" d="m4 9 3 3 7-7" />
-                <path class="all-mixed" d="M4 9h10" />
-              </svg>
-            </span>
-            全選
-          </label>
-          ${players
-            .map(
-              (p, i) => /* HTML */ `
-                <label class="legend-player" title="${esc(p.name)}">
-                  <span class="chart-choice">
-                    <input
-                      type="checkbox"
-                      data-chart="${p.id}"
-                      aria-label="${esc(p.name)}"
-                      ${chartPlayers.has(p.id) ? 'checked' : ''}
-                    />
-                    <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 9 3 3 7-7" /></svg>
-                  </span>
-                  <svg class="legend-line" viewBox="0 0 40 12" aria-hidden="true">
-                    <line
-                      x1="1"
-                      x2="39"
-                      y1="6"
-                      y2="6"
-                      stroke="${colors[i % colors.length]}"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                      stroke-dasharray="${chartDash(i)}"
-                    />
-                    <circle cx="20" cy="6" r="2.5" fill="${colors[i % colors.length]}" />
-                  </svg>
-                  <span class="legend-name">${esc(p.name)}</span>
-                  <span class="legend-number">· ${i + 1}</span>
-                </label>
-              `,
-            )
-            .join('')}
-        </div>
+        ${chartPlayerSelector(players, chartPlayers, chartSelectorOptions())}
         ${players.length && selected.length && sessions.length
           ? /* HTML */ `
               <svg
@@ -1053,13 +1027,14 @@ function trend() {
                   ${sessions.at(-1)?.date || ''}
                 </text>
               </svg>
+              ${chartRangeControls(chartRange, chartRangePreset)}
               ${detail
                 ? chartSessionDetails(detail.session, chartPlayers, chartSelection.playerId, {
                     amount,
                   })
                 : ''}
               <div class="section-head">
-                <h3>本局淨輸贏（點）</h3>
+                <h3>歷史牌局成績</h3>
                 ${recordSortButton('trend')}
               </div>
               <div class="table-wrap">
@@ -1116,6 +1091,7 @@ function trend() {
                     ? '請選擇想查看的玩家。'
                     : '所選日期範圍內沒有已結算牌局。'}
               </div>
+              ${chartRangeControls(chartRange, chartRangePreset)}
             `}
       </div>
     </section>
@@ -1144,8 +1120,8 @@ function render() {
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
   const selectAll = $('[data-chart-all]');
   if (selectAll) {
-    const choices = [...document.querySelectorAll('[data-chart]')];
-    const count = choices.filter((input) => input.checked).length;
+    const choices = eligibleChartPlayers();
+    const count = choices.filter((player) => chartPlayers.has(player.id)).length;
     selectAll.indeterminate = count > 0 && count < choices.length;
   }
   document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
@@ -1257,9 +1233,7 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.matches('[data-chart-all]')) {
     chartPlayers = new Set(
-      e.target.checked
-        ? [...document.querySelectorAll('[data-chart]')].map((input) => input.dataset.chart)
-        : [],
+      e.target.checked ? eligibleChartPlayers().map((player) => player.id) : [],
     );
     render();
     $('[data-chart-all]').focus({ preventScroll: true });
@@ -1273,6 +1247,12 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-chart-selected-expand]')) {
+    chartSelectedExpanded = !chartSelectedExpanded;
+    updateChartPlayerOptions();
+    $('[data-chart-selected-expand]')?.focus({ preventScroll: true });
+    return;
+  }
   const chartPreset = e.target.closest('[data-chart-preset]');
   if (chartPreset) {
     chartRangePreset = chartPreset.dataset.chartPreset;
@@ -1694,26 +1674,33 @@ document.addEventListener('click', async (e) => {
       modal(/* HTML */ `
         <h2>建立牌局</h2>
         <form id="create-form">
-          <label for="date">牌局日期 *</label>
-          <input id="date" type="date" name="date" required />
-          <label for="create-time">開始時間（選填，洛杉磯時間）</label>
-          <input id="create-time" type="time" name="startTime" step="60" />
-          <p class="subtle">
-            依洛杉磯時間（含夏令時間），到預定時間後列為進行中；未設定時間時預設為當天
-            08:00。此前可預先加入。
-          </p>
-          <label for="title">標題（選填）</label>
-          <input id="title" name="title" maxlength="100" placeholder="例如：週末好友局" />
-          <label for="total">總將數（選填）</label>
-          <input
-            id="total"
-            name="total"
-            type="number"
-            min="1"
-            max="1000000"
-            step="1"
-            inputmode="numeric"
-          />
+          <div class="session-schedule-fields">
+            <div>
+              <label for="date">牌局日期 *</label>
+              <input id="date" type="date" name="date" required />
+            </div>
+            <div>
+              <label for="create-time">開始時間（選填）</label>
+              <input id="create-time" type="time" name="startTime" step="60" />
+            </div>
+          </div>
+          <p class="subtle">洛杉磯時間；未填時間預設為當天 08:00，此前可預先加入。</p>
+          <div>
+            <label for="title">標題（選填）</label>
+            <input id="title" name="title" maxlength="100" placeholder="例如：週末好友局" />
+          </div>
+          <div class="create-total-field">
+            <label for="total">總將數（選填）</label>
+            <input
+              id="total"
+              name="total"
+              type="number"
+              min="1"
+              max="1000000"
+              step="1"
+              inputmode="numeric"
+            />
+          </div>
           ${scoringFields({}, 'create')}
           <p class="subtle">金額 = 淨輸贏 × 倍率（美元）。牌局中可直接調整。</p>
           <button class="primary">建立牌局</button>
@@ -1961,6 +1948,11 @@ document.addEventListener('submit', async (e) => {
   } finally {
     if (button) button.disabled = false;
   }
+});
+document.addEventListener('input', (event) => {
+  if (!event.target.matches('[data-chart-search]')) return;
+  chartPlayerQuery = event.target.value;
+  updateChartPlayerOptions();
 });
 document.addEventListener('input', updateResultPreview);
 document.addEventListener('click', handleGameSelection);

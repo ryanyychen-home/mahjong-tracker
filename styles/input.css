@@ -591,6 +591,50 @@
   .session-settings-heading h2 {
     @apply m-0 text-sm text-muted;
   }
+  dialog:has(#create-form) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  dialog:has(#create-form)::-webkit-scrollbar {
+    width: 8px;
+  }
+  dialog:has(#create-form)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  dialog:has(#create-form)::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+  dialog:has(#create-form)::-webkit-scrollbar-thumb:hover {
+    background-color: var(--lavender-ink);
+  }
+  #create-form {
+    @apply grid gap-3;
+  }
+  #create-form label {
+    @apply mt-0 mb-1 text-xs sm:text-sm;
+  }
+  #create-form > p {
+    @apply m-0;
+  }
+  #create-form > button {
+    @apply mt-1 w-full;
+  }
+  .session-schedule-fields {
+    @apply grid grid-cols-2 items-end gap-3;
+  }
+  .session-schedule-fields > div,
+  #create-form .scoring-fields > div {
+    @apply min-w-0;
+  }
+  .session-schedule-fields input {
+    @apply min-w-0 px-2 text-sm;
+  }
+  .create-total-field {
+    @apply max-w-32;
+  }
   .session-meta {
     @apply my-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted sm:text-base;
   }
@@ -1255,6 +1299,21 @@
   }
   .legend-name {
     @apply min-w-0;
+  }
+  .chart-player-selector > input {
+    @apply max-w-sm;
+  }
+  .chart-selector-tools {
+    @apply mt-2 flex items-center justify-between gap-3 text-xs text-muted;
+  }
+  .chart-selector-tools label {
+    @apply m-0 inline-flex min-h-9 items-center gap-2;
+  }
+  .chart-player-selector .legend {
+    @apply my-2;
+  }
+  .chart-selected-expand {
+    @apply min-h-9 border-0 bg-transparent px-0 py-1 text-xs text-lavender-ink;
   }
   .range-ledger-entry {
     @apply flex items-start justify-between gap-3 border-b border-line py-3 last:border-b-0;
