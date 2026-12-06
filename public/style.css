@@ -245,7 +245,7 @@
 }
 @font-face {
   font-family: 'Huninn';
-  src: url('/Huninn-Regular.ttf') format('truetype');
+  src: url('/Huninn-Regular.e2a95d2a13e0ce0c.woff2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;

@@ -137,15 +137,16 @@ export function createApp({
             '.svg': 'image/svg+xml',
             '.png': 'image/png',
             '.ttf': 'font/ttf',
+            '.woff2': 'font/woff2',
             '.txt': 'text/plain; charset=utf-8',
           }[extname(path)] || 'application/octet-stream',
         );
-        res.setHeader(
-          'Cache-Control',
-          /^\/apple-touch-icon(?:-v\d+)?\.png$/.test(url.pathname)
-            ? 'public, max-age=86400'
-            : 'no-store',
-        );
+        let cacheControl = 'no-store';
+        if (/^\/apple-touch-icon(?:-v\d+)?\.png$/.test(url.pathname))
+          cacheControl = 'public, max-age=86400';
+        if (/^\/Huninn-Regular\.[a-f0-9]{16}\.woff2$/.test(url.pathname))
+          cacheControl = 'public, max-age=31536000, immutable';
+        res.setHeader('Cache-Control', cacheControl);
         let content = readFileSync(path);
         if (['.html', '.js', '.css'].includes(extname(path))) {
           content = content.toString('utf8');
@@ -256,6 +257,7 @@ export function createApp({
       let result = { ok: true };
       if (req.method === 'GET' && url.pathname === '/api/state') {
         result = {
+          assetVersion,
           playerId: device.player_id,
           admin: device.admin_until > now,
           players: all(

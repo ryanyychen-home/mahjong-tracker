@@ -60,6 +60,9 @@ let state,
   chartPlayers = new Set(),
   chartPlayerId,
   chartSelection = null;
+let stateRequest = 0;
+let refreshingApp = false;
+const loadedAssetVersion = new URL(import.meta.url).searchParams.get('v');
 let disposeQuoteCanvas = () => {};
 const recordOrder = new Map();
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
@@ -112,10 +115,24 @@ async function api(path, body) {
   if (!r.ok) throw Object.assign(new Error(data.error), { status: r.status });
   return data;
 }
-async function refresh() {
-  state = await api('state');
+function refreshBlocked() {
+  return $('#modal').open || Boolean($('#app form[data-dirty="true"]'));
+}
+async function refresh({ manual = false } = {}) {
+  const request = ++stateRequest;
+  const onPayments = manual && resolveRoute(location.pathname).page === 'payments';
+  const [nextState, nextPayments] = await Promise.all([
+    api('state'),
+    onPayments ? api('payments') : null,
+  ]);
+  if (request !== stateRequest || (manual && refreshBlocked())) return;
+  if (manual && loadedAssetVersion && nextState.assetVersion !== loadedAssetVersion) {
+    window.location.reload();
+    return;
+  }
+  state = nextState;
   state.players.sort(comparePlayerNames);
-  paymentView = null;
+  paymentView = nextPayments;
   paymentError = '';
   paymentRequest++;
   paymentLoading = false;
@@ -192,22 +209,43 @@ function adminAccessButton() {
   return `<button type="button" class="choice profile-switch" data-admin-access>${state.admin ? '退出管理員模式' : '管理員登入'}</button>`;
 }
 function refreshAppButton() {
-  return `<button type="button" class="app-refresh" data-refresh-app aria-label="重新整理" title="重新整理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"/></svg></button>`;
+  return `<button type="button" class="app-refresh${refreshingApp ? ' is-refreshing' : ''}" data-refresh-app aria-label="重新整理" title="重新整理" ${refreshingApp ? 'disabled aria-busy="true"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"/></svg></button>`;
 }
-let reloadingApp = false;
-async function reloadApp() {
-  if (reloadingApp) return;
-  reloadingApp = true;
-  for (const button of document.querySelectorAll('[data-refresh-app]')) {
+async function refreshApp() {
+  if (refreshingApp) return;
+  if (refreshBlocked()) {
+    toast('請先儲存成績或關閉視窗，再重新整理。');
+    return;
+  }
+  refreshingApp = true;
+  const button = $('[data-refresh-app]');
+  const restoreFocus = button && document.activeElement === button;
+  if (button) {
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
     button.classList.add('is-refreshing');
   }
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    await new Promise((resolve) => setTimeout(resolve, 450));
-  window.location.reload();
+  const spinFinished = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? Promise.resolve()
+    : new Promise((resolve) => setTimeout(resolve, 450));
+  try {
+    await refresh({ manual: true });
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    await spinFinished;
+    refreshingApp = false;
+    const currentButton = $('[data-refresh-app]');
+    if (currentButton) {
+      currentButton.disabled = false;
+      currentButton.removeAttribute('aria-busy');
+      currentButton.classList.remove('is-refreshing');
+      if (restoreFocus && document.activeElement === document.body)
+        currentButton.focus({ preventScroll: true });
+    }
+  }
 }
-enablePullToRefresh(document, window, reloadApp, (error) => toast(error.message));
+enablePullToRefresh(document, window, refreshApp);
 function appearanceSettings() {
   const selected = document.documentElement.dataset.appearance || 'system';
   const icons = {
@@ -1309,10 +1347,10 @@ document.addEventListener('click', async (e) => {
     $('[data-action="range-edit"].range-add')?.focus({ preventScroll: true });
     return;
   }
-  const refreshApp = e.target.closest('[data-refresh-app]');
-  if (refreshApp) {
-    if (refreshApp.disabled) return;
-    await reloadApp();
+  const refreshButton = e.target.closest('[data-refresh-app]');
+  if (refreshButton) {
+    if (refreshButton.disabled) return;
+    await refreshApp();
     return;
   }
   const copyZelle = e.target.closest('[data-copy-zelle]');
