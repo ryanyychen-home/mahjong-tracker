@@ -2982,29 +2982,43 @@
     border-width: 0px;
     padding: 0px;
   }
-  .game-selector legend {
-    font-size: var(--text-base);
-    line-height: var(--tw-leading, var(--text-base--line-height));
+  .game-selector-heading {
+    margin-bottom: var(--spacing);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing);
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
     @media (width >= 40rem) {
       font-size: var(--text-lg);
       line-height: var(--tw-leading, var(--text-lg--line-height));
     }
   }
-  .game-select-all {
-    margin-bottom: calc(var(--spacing) * 2);
+  .result-entry-grid .result-fields .game-select-all {
+    margin: 0px;
+    display: flex;
     min-height: calc(var(--spacing) * 9);
-    border-radius: var(--radius-lg);
-    padding-inline: calc(var(--spacing) * 3);
-    padding-block: var(--spacing);
-    font-size: var(--text-sm);
-    line-height: var(--tw-leading, var(--text-sm--line-height));
-  }
-  .game-choice-hint {
-    margin-top: var(--spacing);
-    margin-bottom: calc(var(--spacing) * 3);
+    flex-shrink: 0;
+    cursor: pointer;
+    align-items: center;
+    gap: calc(var(--spacing) * 1.5);
+    padding-inline: var(--spacing);
     font-size: var(--text-xs);
     line-height: var(--tw-leading, var(--text-xs--line-height));
-    color: var(--muted);
+    color: var(--lavender-ink);
+    @media (width >= 40rem) {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
+    }
+  }
+  .game-select-all input[type='checkbox'] {
+    margin: 0px;
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+    min-height: 0px;
+    flex-shrink: 0;
+    accent-color: var(--lavender-ink);
   }
   .game-choice-grid {
     display: grid;

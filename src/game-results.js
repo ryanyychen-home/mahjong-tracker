@@ -73,8 +73,7 @@ export function gameResultService(db, parsePoints) {
       endGame > 1000000
     )
       fail(400, '請輸入有效的起始將與結束將。');
-    if (session.total_rounds !== null && endGame > session.total_rounds)
-      fail(400, '結束將不能超過總將數。');
+    if (endGame > session.total_rounds) fail(400, '結束將不能超過總將數。');
     if (body.entryId !== undefined && (typeof body.entryId !== 'string' || !body.entryId))
       fail(400, '分段紀錄編號無效。');
     const entryId = body.entryId || randomUUID();

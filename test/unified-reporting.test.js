@@ -24,10 +24,10 @@ test('all old sessions become whole-session reports without changing money, note
   old.exec(`
     INSERT INTO players(id,name) VALUES ('p','輪替玩家'),('q','全場玩家');
     INSERT INTO sessions(id,date,title,total_rounds,status,version) VALUES ('old','2026-10-25','保留歷史',2,'settled',5),('empty','2026-12-05','未來好友局',NULL,'active',0);
-    INSERT INTO sessions(id,date,title,total_rounds,status,version,recording_mode) VALUES ('new','2026-12-04','已用新制',1,'active',2,'ranges');
+    INSERT INTO sessions(id,date,title,total_rounds,status,version,recording_mode) VALUES ('new','2026-12-04','已用新制',NULL,'active',2,'ranges');
     INSERT INTO participation(session_id,player_id) VALUES ('old','p'),('old','q'),('new','p');
     INSERT INTO results(session_id,player_id,points,rounds,note,version) VALUES ('old','p',1400,1,'只打一將🀄',3),('old','q',-1400,2,'兩將合計',2),('new','p',0,1,'原本的新制',1);
-    INSERT INTO game_results(id,session_id,player_id,start_game,end_game,points,note) VALUES ('keep','new','p',1,1,0,'原本的新制');
+    INSERT INTO game_results(id,session_id,player_id,start_game,end_game,points,note) VALUES ('keep','new','p',3,3,0,'原本的新制');
   `);
   const financial = (db) =>
     JSON.stringify(
@@ -48,6 +48,20 @@ test('all old sessions become whole-session reports without changing money, note
   );
   assert.equal(db.prepare("SELECT status FROM sessions WHERE id='old'").get().status, 'settled');
   assert.equal(db.prepare("SELECT version FROM sessions WHERE id='new'").get().version, 2);
+  const counts = db.prepare('SELECT id,total_rounds FROM sessions ORDER BY id').all();
+  assert.deepEqual(
+    counts.map((s) => [s.id, s.total_rounds]),
+    [
+      ['empty', 1],
+      ['new', 3],
+      ['old', 2],
+    ],
+  );
+  const updateCount = db.prepare("UPDATE sessions SET total_rounds=? WHERE id='new'");
+  for (const value of [null, 0, -1, 1.5, 'bad']) {
+    assert.throws(() => updateCount.run(value), /constraint failed/i);
+  }
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   const entry = db
     .prepare("SELECT * FROM game_results WHERE session_id='old' AND player_id='p'")
     .get();

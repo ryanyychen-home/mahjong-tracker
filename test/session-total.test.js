@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
 import { sessionSettingsForm, renderSession } from '../public/session-ui.js';
 
-test('settlement requires a valid total but no separate confirmation, including existing unconfirmed sessions', async (t) => {
+test('new sessions default to one game and require a positive integer game count', async (t) => {
   const password = 'session-total-test-password';
   const { server, db } = createApp({ dbPath: ':memory:', password, secure: false });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -29,6 +29,14 @@ test('settlement requires a valid total but no separate confirmation, including 
   const session = async () => (await call('state')).sessions[0];
   const path = `sessions/${(await session()).id}`;
   assert.equal((await session()).recording_mode, 'ranges');
+  assert.equal((await session()).total_rounds, 1);
+  for (const totalRounds of [null, 0, -1, 1.5, '2']) {
+    await call('sessions', { date: '2000-01-01', title: 'Invalid count', totalRounds }, 400);
+    await call(path + '/settings', { totalRounds, version: 0 }, 400);
+  }
+  await call(path + '/settings', { totalRounds: 2, version: 0 });
+  assert.equal((await session()).total_rounds, 2);
+  await call(path + '/settings', { totalRounds: 1, version: 1 });
   await call(
     'sessions',
     { date: '2000-01-01', title: 'Retired mode', recordingMode: 'total' },
@@ -39,15 +47,12 @@ test('settlement requires a valid total but no separate confirmation, including 
     await call(path + '/join', {});
     await call(path + '/result', { startGame: 1, endGame: 1, points, version: 0 });
   }
-  assert.match((await call(path + '/settle', { version: 0 }, 400)).error, /填寫總將數/);
-  await call(path + '/settings', { totalRounds: 0, version: 0 }, 400);
-  await call(path + '/settings', { totalRounds: 1, version: 0 });
   assert.equal((await session()).finalized, 0); // Existing legacy flag no longer gates settlement.
   assert.doesNotMatch(sessionSettingsForm(await session()), /finalized|確認最終總將數/);
   assert.doesNotMatch(
     renderSession(await session(), { admin: true }, { amount: String }),
     /待管理員確認|總將數已確認/,
   );
-  await call(path + '/settle', { version: 1 });
+  await call(path + '/settle', { version: 2 });
   assert.equal((await session()).status, 'settled');
 });

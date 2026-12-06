@@ -37,7 +37,8 @@ test('new reports select no games; saved games are disabled and editing preserve
   assert.doesNotMatch(html, /\bchecked\b/);
   assert.doesNotMatch(html, /請選擇要記錄的將數/);
   assert.doesNotMatch(html, /value="5"/);
-  assert.match(html, /data-game-all="select"/);
+  assert.match(html, /type="checkbox" data-game-all/);
+  assert.match(html, /class="game-selector-heading">\s*<span>這次記錄哪幾將？<\/span>\s*<label/);
   const editing = gameSelector(s, { ...p, start_game: 1, end_game: 2, entry_id: 'saved' });
   assert.doesNotMatch(editing, /disabled/);
   assert.match(editing, /value="1"[^>]*checked/);
@@ -45,13 +46,13 @@ test('new reports select no games; saved games are disabled and editing preserve
   assert.equal(
     (
       gameSelector({ total_rounds: 1000000 }, { start_game: 999999, end_game: 999999 }).match(
-        /type="checkbox"/g,
+        /\bdata-game-choice\b/g,
       ) || []
     ).length,
     8,
   );
   assert.match(gameSelector({}, {}), /第 1 將/);
-  assert.doesNotMatch(gameSelector({}, {}), /data-game-all/);
+  assert.doesNotMatch(gameSelector({}, {}), /value="2"/);
 });
 
 test('changing pages preserves selections and checkbox edits produce the API range', () => {
@@ -64,7 +65,6 @@ test('changing pages preserves selections and checkbox edits produce the API ran
       selected: '[[8,8]]',
       occupied: '[]',
       available: '[[1,16]]',
-      canSelectAll: 'true',
     },
     closest: () => form,
     querySelector: () => container,
@@ -95,16 +95,16 @@ test('changing pages preserves selections and checkbox edits produce the API ran
   assert.deepEqual(gameRangeFromForm(form), { startGame: 8, endGame: 9 });
   assert.equal(form.dataset.dirty, 'true');
 
-  dispatch('click', {
+  dispatch('change', {
     selector: '[data-game-all]',
-    dataset: { gameAll: 'select' },
+    checked: true,
     closest: () => fieldset,
   });
   assert.deepEqual(gameRangeFromForm(form), { startGame: 1, endGame: 16 });
-  assert.match(container.innerHTML, /取消全選/);
-  dispatch('click', {
+  assert.match(container.innerHTML, /data-game-all checked/);
+  dispatch('change', {
     selector: '[data-game-all]',
-    dataset: { gameAll: 'clear' },
+    checked: false,
     closest: () => fieldset,
   });
   assert.throws(() => gameRangeFromForm(form), /點選/);

@@ -111,7 +111,7 @@ test('configurable scoring, result deletion tombstones, and concurrent session r
   assert.equal(s.base_units, 500);
   assert.equal(s.tai_units, 200);
   assert.equal(s.multiplier_units, 1250);
-  assert.equal(s.total_rounds, null);
+  assert.equal(s.total_rounds, 1);
   await admin(path + '/settings', { version: 1, multiplier: '0' }, 400);
   await admin(path + '/settings', { version: 1, multiplier: '0.00001' }, 400);
   await admin(path + '/settings', { version: 1, base: '-1' }, 400);
@@ -168,7 +168,7 @@ test('migration preserves existing players, sessions and results', async (t) => 
   assert.equal(app.db.prepare('SELECT note FROM results').get().note, '');
   app.db.close();
   app = createApp({ dbPath: file, password: 'migration-password' });
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 10);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 11);
   assert.equal(
     app.db.prepare('SELECT start_time FROM sessions WHERE id=?').get('s').start_time,
     null,

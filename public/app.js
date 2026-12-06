@@ -12,6 +12,7 @@ import {
   sessionHeading,
   scoringFields,
   pointsFromForm,
+  sessionGameCountField,
   sessionSettingsForm,
   resultForm,
   inlineScoreForm,
@@ -561,7 +562,7 @@ function sessionCard(s) {
         </span>
         <span>
           總將數
-          <strong>${s.total_rounds ?? '待確認'}</strong>
+          <strong>${s.total_rounds}</strong>
         </span>
       </div>
       ${sessionBalanceWarning(s)}
@@ -1572,7 +1573,7 @@ document.addEventListener('click', async (e) => {
       b.disabled = true;
       await api(`sessions/${id}/settings`, {
         version: s.version,
-        totalRounds: (s.total_rounds ?? 0) + 1,
+        totalRounds: s.total_rounds + 1,
       });
       await refresh();
       toast('總將數已增加 1 將。');
@@ -1714,18 +1715,7 @@ document.addEventListener('click', async (e) => {
             <label for="title">標題（選填）</label>
             <input id="title" name="title" maxlength="100" placeholder="例如：週末好友局" />
           </div>
-          <div class="create-total-field">
-            <label for="total">總將數（選填）</label>
-            <input
-              id="total"
-              name="total"
-              type="number"
-              min="1"
-              max="1000000"
-              step="1"
-              inputmode="numeric"
-            />
-          </div>
+          <div class="create-total-field">${sessionGameCountField('total')}</div>
           ${scoringFields({}, 'create')}
           <p class="subtle">金額 = 淨輸贏 × 倍率（美元）。牌局中可直接調整。</p>
           <button class="primary">建立牌局</button>
@@ -1737,7 +1727,7 @@ document.addEventListener('click', async (e) => {
           date: f.get('date'),
           startTime: f.get('startTime') || null,
           title: f.get('title'),
-          totalRounds: f.get('total') ? Number(f.get('total')) : null,
+          totalRounds: Number(f.get('total')),
           base: f.get('base'),
           tai: f.get('tai'),
           multiplier: f.get('multiplier'),
@@ -1838,7 +1828,7 @@ document.addEventListener('click', async (e) => {
       const balance = s.participants.reduce((sum, p) => sum + (p.points ?? 0), 0);
       const rounds = s.participants.reduce((sum, p) => sum + (p.rounds ?? 0), 0);
       const unbalanced = action === 'settle' && balance !== 0;
-      const warning = s.total_rounds && rounds !== s.total_rounds * 4;
+      const warning = rounds !== s.total_rounds * 4;
       modal(/* HTML */ `
         <h2>${action === 'settle' ? '結算牌局' : '重新開放牌局'}？</h2>
         <p class="muted">
@@ -1924,7 +1914,7 @@ document.addEventListener('submit', async (e) => {
     } else {
       await api(`sessions/${form.dataset.settingsForm}/settings`, {
         version: Number(form.dataset.version),
-        totalRounds: data.get('total') ? Number(data.get('total')) : null,
+        totalRounds: Number(data.get('total')),
         base: data.get('base'),
         tai: data.get('tai'),
         multiplier: data.get('multiplier'),

@@ -126,7 +126,7 @@ export function resultFields(s, p, prefix = 'entry') {
               type="number"
               inputmode="numeric"
               min="1"
-              max="${s.total_rounds || 1000000}"
+              max="${s.total_rounds}"
               step="1"
               required
               placeholder="實際參與"
@@ -226,22 +226,27 @@ export function resultForm(s, p) {
   `;
 }
 
+export function sessionGameCountField(id, total = 1) {
+  return /* HTML */ `
+    <label for="${id}">總將數</label>
+    <input
+      id="${id}"
+      name="total"
+      type="number"
+      inputmode="numeric"
+      min="1"
+      max="1000000"
+      step="1"
+      required
+      value="${total}"
+    />
+  `;
+}
+
 export function sessionSettingsForm(s) {
   return /* HTML */ `
     <form class="session-settings" data-settings-form="${esc(s.id)}" data-version="${s.version}">
-      <label for="session-total">總將數</label>
-      <input
-        id="session-total"
-        name="total"
-        type="number"
-        inputmode="numeric"
-        min="1"
-        max="1000000"
-        step="1"
-        placeholder="待確認"
-        value="${s.total_rounds ?? ''}"
-      />
-      ${scoringFields(s)}
+      ${sessionGameCountField('session-total', s.total_rounds)} ${scoringFields(s)}
       <button class="primary" type="submit">儲存牌局設定</button>
     </form>
   `;
@@ -289,7 +294,7 @@ export function sessionHistory(sessions, state, { amount }) {
                       </div>
                       <p class="history-card-meta">
                         <time datetime="${esc(s.date)}">${esc(s.date)}</time>
-                        · ${s.participants.length} 位玩家 · ${s.total_rounds ?? '待確認'} 將
+                        · ${s.participants.length} 位玩家 · ${s.total_rounds} 將
                       </p>
                       ${playerAvatars(s.participants, state.playerId)} ${sessionBalanceWarning(s)}
                       ${me
@@ -387,7 +392,7 @@ export function renderSession(s, state, { amount, view }) {
       </span>
       <span>
         總將數
-        <strong>${s.total_rounds ?? '待確認'}</strong>
+        <strong>${s.total_rounds}</strong>
         ${state.admin && active
           ? `<button type="button" class="session-add-game" data-action="add-game" data-id="${esc(s.id)}" aria-label="總將數增加一將" ${s.total_rounds >= 1000000 ? 'disabled' : ''}>＋1 將</button>`
           : ''}
