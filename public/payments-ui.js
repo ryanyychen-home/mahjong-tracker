@@ -51,14 +51,14 @@ export function renderPayments(
       const right = balances.get(b.id) ?? 0n;
       return left > right ? -1 : left < right ? 1 : comparePlayerNames(a, b);
     });
-    const table = (group, title, empty) => {
+    const table = (group, title, empty, showHeading = true) => {
       const rows = group
         .map((p) => {
           const value = balances.get(p.id) ?? 0n;
           return `<tr class="${p.id === me ? 'current-player-row' : ''}"><th scope="row">${playerLink(p)}${p.id === me ? ' <small>你</small>' : ''}</th><td>${balanceMarkup(value)}</td></tr>`;
         })
         .join('');
-      return `<section class="payment-balances"><h2>${title}</h2>${rows ? `<div class="table-wrap"><table><caption class="sr-only">${title}，單位為美元</caption><thead><tr><th scope="col">玩家</th><th scope="col">待結金額（USD）</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${empty}</div>`}</section>`;
+      return `<section class="payment-balances">${showHeading ? `<h2>${title}</h2>` : ''}${rows ? `<div class="table-wrap"><table><caption class="sr-only">${title}，單位為美元</caption><thead><tr><th scope="col">玩家</th><th scope="col">待結金額（USD）</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${empty}</div>`}</section>`;
     };
     return (
       heading +
@@ -69,6 +69,7 @@ export function renderPayments(
             ordered.filter((p) => (balances.get(p.id) ?? 0n) !== 0n),
             '未結款項',
             '目前沒有待結款項。',
+            false,
           ) +
           table(
             ordered.filter((p) => (balances.get(p.id) ?? 0n) === 0n),

@@ -580,8 +580,7 @@ function home() {
           (a.start_time || '08:00').localeCompare(b.start_time || '08:00'),
       ),
     history = settled().slice().reverse(),
-    me = state.players.find((p) => p.id === state.playerId),
-    t = me && totals(me);
+    me = state.players.find((p) => p.id === state.playerId);
   const tagline =
     '<span>有<strong class="tagline-win">胡</strong>同享、</span>' +
     '<span>有<strong class="tagline-loss">槍</strong>同擔</span>';
@@ -594,30 +593,6 @@ function home() {
       </div>
       ${state.admin ? '<button class="primary" data-action="create">＋ 建立牌局</button>' : ''}
     </div>
-    <section class="stat home-summary" aria-label="我的已結算成績">
-      <div>
-        <span>
-          <span class="sm:hidden">淨輸贏</span>
-          <span class="hidden sm:inline">我的累計淨輸贏</span>
-        </span>
-        <strong>
-          ${t ? amount(t.points, false) : '—'}
-          <small>點</small>
-        </strong>
-        <small>僅計入已結算牌局</small>
-      </div>
-      <div>
-        <span>
-          <span class="sm:hidden">參與</span>
-          <span class="hidden sm:inline">我的參與將數</span>
-        </span>
-        <strong>
-          ${t ? t.rounds : '—'}
-          <small>將</small>
-        </strong>
-        <small>${t ? t.count : 0} 場已結算牌局</small>
-      </div>
-    </section>
     <div class="section-head">
       <h2>進行中的牌局</h2>
       <span class="subtle">${active.length} 場牌局</span>

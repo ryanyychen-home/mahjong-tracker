@@ -112,6 +112,18 @@
 
   body {
     @apply isolate m-0 bg-canvas font-sans leading-relaxed font-normal tracking-[0.02em] text-ink antialiased;
+    display: flow-root;
+    padding: var(--app-top-inset, env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+
+  @supports (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) and (pointer: coarse) {
+      :root {
+        /* Leave extra room below the system status bar's translucent edge. */
+        --app-top-inset: calc(env(safe-area-inset-top, 0px) + 16px);
+      }
+    }
   }
 
   body::before {
@@ -160,12 +172,22 @@
   a {
     @apply text-inherit no-underline;
   }
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label {
+    -webkit-tap-highlight-color: transparent;
+  }
   a:focus-visible,
-  button:focus-visible,
+  button:focus-visible {
+    @apply outline-2 outline-offset-[-2px] outline-focus;
+  }
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    @apply outline-2 outline-offset-4 outline-focus;
+    @apply outline-2 outline-offset-[-2px] outline-focus;
   }
   h1 {
     @apply my-3 text-3xl leading-snug font-bold tracking-wide sm:text-4xl;
@@ -297,19 +319,23 @@
   .session-detail-top .session-status {
     @apply shrink-0;
   }
-  html.pull-refresh-active {
-    overscroll-behavior-y: none;
+  @media (pointer: coarse) {
+    html.pull-refresh-enabled {
+      overscroll-behavior-y: none;
+    }
   }
   .pull-refresh-active .site-shell {
-    transform: translateY(var(--pull-offset, 0px));
-    @apply motion-safe:transition-transform motion-safe:duration-150;
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(var(--pull-offset, 0px));
+      transition: transform 220ms cubic-bezier(0.2, 0.75, 0.3, 1);
+    }
   }
   .pull-refresh-dragging .site-shell {
     transition: none;
   }
   .pull-refresh-indicator {
     @apply pointer-events-none fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-ranking-strip-line bg-ranking-strip px-3 py-2 text-xs whitespace-nowrap text-ink shadow-md motion-safe:transition-opacity;
-    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    top: calc(var(--app-top-inset, env(safe-area-inset-top, 0px)) + 10px);
     isolation: isolate;
     filter: none;
     -webkit-backdrop-filter: none;
@@ -320,6 +346,24 @@
   }
   .pull-refresh-indicator svg {
     @apply size-5 shrink-0;
+  }
+  .pull-refresh-indicator.is-ready,
+  .pull-refresh-indicator.is-refreshing {
+    @apply border-lavender-ink bg-lavender text-lavender-ink;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pull-refresh-indicator {
+      transform: translateY(calc(var(--pull-offset, 0px) / 5 - 10px));
+      transition:
+        transform 220ms cubic-bezier(0.2, 0.75, 0.3, 1),
+        opacity 180ms ease-out;
+    }
+    .pull-refresh-dragging .pull-refresh-indicator {
+      transition: none;
+    }
+    .pull-refresh-indicator:not(.is-refreshing) svg {
+      transform: rotate(var(--pull-angle, 0deg));
+    }
   }
   .pull-refresh-indicator.is-refreshing svg {
     @apply motion-safe:animate-spin;
@@ -388,29 +432,11 @@
   .stats .stat {
     @apply col-span-1 rounded-none border-0 bg-transparent p-0 shadow-none;
   }
-  .stat.home-summary {
-    @apply my-3 grid grid-cols-[1.4fr_1fr] gap-2 border-ranking-strip-line bg-ranking-strip py-2 sm:my-4 sm:grid-cols-2 sm:gap-5 sm:py-4;
-  }
-  .home-summary > div {
-    @apply flex min-w-0 items-center gap-2 sm:block;
-  }
-  .home-summary > div > small {
-    @apply hidden sm:inline;
-  }
-  .home-summary > div + div {
-    @apply border-l border-ranking-strip-line pl-3 sm:pl-5;
-  }
   .session-balance-warning {
     @apply my-3 flex items-start gap-2 rounded-xl border border-peach-ink/25 bg-peach px-3 py-2 text-xs text-peach-ink;
   }
   .session-balance-warning p {
     @apply mt-1 mb-0 leading-5;
-  }
-  .home-summary > div > span {
-    @apply shrink-0 text-xs sm:text-sm;
-  }
-  .stat.home-summary strong {
-    @apply my-0 min-w-0 text-[clamp(0.75rem,3.4vw,1rem)] whitespace-nowrap sm:my-1 sm:text-2xl;
   }
   .tabs {
     @apply my-7 flex gap-3 border-b border-line text-[13px] sm:gap-6 sm:text-sm;
@@ -454,6 +480,9 @@
   .session-admin-controls {
     @apply my-4 border-t border-line pt-3;
   }
+  .session-chat + .session-admin-controls {
+    @apply border-t-0 pt-0;
+  }
   .payment-balances th:not(:first-child),
   .payment-balances td {
     @apply text-right tabular-nums whitespace-nowrap;
@@ -490,7 +519,7 @@
   }
   #ranking-panel:focus-visible,
   #payment-panel:focus-visible {
-    @apply rounded-2xl outline-2 outline-offset-4 outline-focus;
+    @apply rounded-2xl outline-2 outline-offset-[-2px] outline-focus;
   }
   #ranking-panel th,
   #payment-panel thead th {
@@ -626,11 +655,22 @@
     @apply grid grid-cols-2 items-end gap-3;
   }
   .session-schedule-fields > div,
+  .chart-date-range > div,
   #create-form .scoring-fields > div {
     @apply min-w-0;
   }
   .session-schedule-fields input {
     @apply min-w-0 px-2 text-sm;
+  }
+  .session-schedule-fields input,
+  .chart-date-range input {
+    @apply box-border w-full max-w-full min-w-0 appearance-none;
+  }
+  .session-schedule-fields input::-webkit-date-and-time-value,
+  .chart-date-range input::-webkit-date-and-time-value {
+    min-width: 0;
+    margin: 0;
+    text-align: start;
   }
   .create-total-field {
     @apply max-w-32;
@@ -1043,7 +1083,11 @@
     @apply min-w-0 border-b border-line px-1 py-2.5 last:border-b-0 sm:py-3;
   }
   .payment-mine {
-    @apply bg-ranking-strip/60;
+    @apply relative isolate px-2.5;
+  }
+  .payment-mine::before {
+    content: '';
+    @apply pointer-events-none absolute inset-x-0 inset-y-1 -z-10 rounded-xl border border-ranking-strip-line bg-ranking-strip;
   }
   .payment-row-main {
     @apply flex items-start justify-between gap-3;
@@ -1162,7 +1206,11 @@
     @apply absolute inset-0 cursor-pointer rounded-[inherit];
   }
   .session-card:has(.session-title-row h3 a:focus-visible) {
-    @apply outline-2 outline-offset-4 outline-focus;
+    @apply outline-2 outline-offset-[-2px] outline-focus;
+  }
+  .session-card .session-title-row h3 a:focus-visible {
+    /* The card itself is the visible focus target. */
+    outline: none;
   }
   .scoring-fields {
     @apply grid grid-cols-[1fr_1fr_1.3fr] gap-3;
@@ -1180,7 +1228,7 @@
     @apply hidden;
   }
   .participant-result-row {
-    @apply grid gap-x-6 gap-y-2 border-b border-line px-1 py-3 last:border-b-0 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)];
+    @apply grid gap-x-6 gap-y-2 border-b border-line px-3 py-3 last:border-b-0 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)] sm:px-4;
   }
   .participant-result-heading {
     @apply flex min-w-0 items-center justify-between gap-2;
@@ -1212,8 +1260,8 @@
   .participant-result-values dd {
     @apply mt-1 mb-0 wrap-anywhere;
   }
-  .session-chat {
-    @apply my-5;
+  .card.session-chat {
+    @apply my-5 overflow-hidden p-0;
   }
   .game-selector {
     @apply m-0 min-w-0 border-0 p-0;
@@ -1389,7 +1437,7 @@
     @apply mt-2 w-full;
   }
   .player-game-ranges {
-    @apply col-span-full flex flex-wrap gap-2 text-xs text-muted;
+    @apply col-span-full -ml-[3px] flex flex-wrap gap-2 text-xs text-muted;
   }
   .player-game-ranges > span {
     @apply rounded-lg bg-paper px-2 py-1;
@@ -1506,7 +1554,7 @@
     @apply mt-1 shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] text-muted;
   }
   .chat-thread {
-    @apply max-h-[28rem] min-h-56 overflow-y-auto overscroll-contain border-y border-line py-3 outline-offset-[-3px];
+    @apply max-h-[28rem] min-h-56 overflow-y-auto overscroll-contain bg-canvas/35 px-3 py-3 outline-offset-[-3px] sm:px-5;
   }
   .chat-game-group {
     @apply mb-6 last:mb-0;

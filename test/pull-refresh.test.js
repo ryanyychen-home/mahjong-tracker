@@ -6,6 +6,7 @@ function fixture(refresh) {
   const classes = new Set(),
     values = new Map(),
     listeners = new Map();
+  let queuedFrame;
   const root = {
     classList: {
       add: (...names) => names.forEach((n) => classes.add(n)),
@@ -13,13 +14,12 @@ function fixture(refresh) {
     },
     style: { setProperty: (k, v) => values.set(k, v), removeProperty: (k) => values.delete(k) },
   };
-  const label = { textContent: '' },
-    icon = { style: {} };
+  const label = { textContent: '' };
   const indicator = {
     hidden: true,
-    style: {},
+    style: { setProperty() {} },
     classList: { toggle() {}, remove() {} },
-    querySelector: (s) => (s === 'svg' ? icon : label),
+    querySelector: () => label,
   };
   const body = {},
     target = { closest: () => null, parentElement: body };
@@ -29,6 +29,8 @@ function fixture(refresh) {
     scrollingElement: { scrollTop: 0 },
     hidden: false,
     modal: false,
+    dirty: false,
+    querySelectorAll: () => (doc.dirty ? [{ closest: () => null }] : []),
     querySelector: (s) => (s === '[data-pull-refresh]' ? indicator : doc.modal),
     addEventListener: (name, fn, options) => {
       listeners.set(name, fn);
@@ -36,6 +38,14 @@ function fixture(refresh) {
     },
   };
   const win = {
+    requestAnimationFrame(callback) {
+      assert.equal(queuedFrame, undefined, 'only one frame should be queued');
+      queuedFrame = callback;
+      return 1;
+    },
+    cancelAnimationFrame() {
+      queuedFrame = undefined;
+    },
     scrollY: 0,
     visualViewport: { scale: 1 },
     getComputedStyle: (el) => el.computed || { overflowX: 'visible', overflowY: 'visible' },
@@ -69,8 +79,15 @@ function fixture(refresh) {
     return e;
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const draw = () => {
+    const callback = queuedFrame;
+    queuedFrame = undefined;
+    callback?.();
+  };
   return {
     classes,
+    values,
+    draw,
     indicator,
     label,
     doc,
@@ -95,12 +112,14 @@ test('refresh triggers once only on release past the threshold and pulling back 
   );
   f.event('touchstart', 100);
   assert.equal(f.event('touchmove', 150).prevented, true);
+  f.draw();
   assert.equal(f.indicator.style.opacity, '1');
   f.event('touchend', 150);
   await f.flush();
   assert.equal(f.calls(), 0);
   f.event('touchstart', 100);
   f.event('touchmove', 100 + PULL_REFRESH_THRESHOLD);
+  f.draw();
   assert.equal(f.label.textContent, '放開以重新整理');
   assert.equal(f.calls(), 0);
   f.event('touchend', 100 + PULL_REFRESH_THRESHOLD);
@@ -135,6 +154,9 @@ test('ordinary scrolling, horizontal swipes, multiple fingers, dialogs and neste
   f.doc.modal = true;
   assert.equal(pull().prevented, false);
   f.doc.modal = false;
+  f.doc.dirty = true;
+  assert.equal(pull().prevented, false);
+  f.doc.dirty = false;
   f.win.visualViewport.scale = 2;
   assert.equal(pull().prevented, false);
   f.win.visualViewport.scale = 1;
@@ -163,6 +185,27 @@ test('ordinary scrolling, horizontal swipes, multiple fingers, dialogs and neste
   f.event('touchend', 150);
   await f.flush();
   assert.equal(f.calls(), 0);
+  f.dispose();
+});
+
+test('pull movement batches frames and adds resistance without moving farther while refreshing', async () => {
+  const f = fixture();
+  f.event('touchstart', 0);
+  f.event('touchmove', 30);
+  f.event('touchmove', 60);
+  assert.equal(f.indicator.hidden, true);
+  f.draw();
+  const shortOffset = parseFloat(f.values.get('--pull-offset'));
+  f.event('touchmove', 120);
+  f.draw();
+  const longOffset = parseFloat(f.values.get('--pull-offset'));
+  assert.ok(longOffset > shortOffset && longOffset < shortOffset * 2);
+  f.event('touchend', 120);
+  assert.ok(parseFloat(f.values.get('--pull-offset')) < longOffset);
+  assert.equal(f.label.textContent, '正在重新整理…');
+  assert.equal(f.event('click', 120, { detail: 0 }).prevented, false);
+  await f.flush();
+  assert.equal(f.calls(), 1);
   f.dispose();
 });
 

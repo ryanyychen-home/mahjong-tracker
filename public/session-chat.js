@@ -20,7 +20,7 @@ export function sessionChatShell(session, state) {
     groups.get(label).push(note);
   }
   return /* HTML */ `
-    <section class="session-chat" aria-label="牌桌聊天室">
+    <section class="card session-chat" aria-label="牌桌聊天室">
       <div class="chat-heading">
         <div>
           <p class="chat-eyebrow">TABLE TALK</p>

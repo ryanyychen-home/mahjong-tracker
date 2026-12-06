@@ -330,6 +330,15 @@
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    display: flow-root;
+    padding: var(--app-top-inset, env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+  @supports (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) and (pointer: coarse) {
+      :root {
+        --app-top-inset: calc(env(safe-area-inset-top, 0px) + 16px);
+      }
+    }
   }
   body::before {
     content: '';
@@ -390,10 +399,19 @@
     color: inherit;
     text-decoration-line: none;
   }
-  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  a, button, input, select, textarea, label {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a:focus-visible, button:focus-visible {
     outline-style: var(--tw-outline-style);
     outline-width: 2px;
-    outline-offset: 4px;
+    outline-offset: -2px;
+    outline-color: var(--focus);
+  }
+  input:focus-visible, textarea:focus-visible, select:focus-visible {
+    outline-style: var(--tw-outline-style);
+    outline-width: 2px;
+    outline-offset: -2px;
     outline-color: var(--focus);
   }
   h1 {
@@ -801,19 +819,15 @@
   .session-detail-top .session-status {
     flex-shrink: 0;
   }
-  html.pull-refresh-active {
-    overscroll-behavior-y: none;
-  }
-  .pull-refresh-active .site-shell {
-    transform: translateY(var(--pull-offset, 0px));
-    @media (prefers-reduced-motion: no-preference) {
-      transition-property: transform, translate, scale, rotate;
-      transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-      transition-duration: var(--tw-duration, var(--default-transition-duration));
+  @media (pointer: coarse) {
+    html.pull-refresh-enabled {
+      overscroll-behavior-y: none;
     }
-    @media (prefers-reduced-motion: no-preference) {
-      --tw-duration: 150ms;
-      transition-duration: 150ms;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pull-refresh-active .site-shell {
+      transform: translateY(var(--pull-offset, 0px));
+      transition: transform 220ms cubic-bezier(0.2, 0.75, 0.3, 1);
     }
   }
   .pull-refresh-dragging .site-shell {
@@ -847,7 +861,7 @@
       transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
       transition-duration: var(--tw-duration, var(--default-transition-duration));
     }
-    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    top: calc(var(--app-top-inset, env(safe-area-inset-top, 0px)) + 10px);
     isolation: isolate;
     filter: none;
     -webkit-backdrop-filter: none;
@@ -861,7 +875,22 @@
     height: calc(var(--spacing) * 5);
     flex-shrink: 0;
   }
+  .pull-refresh-indicator.is-ready, .pull-refresh-indicator.is-refreshing {
+    border-color: var(--lavender-ink);
+    background-color: var(--lavender);
+    color: var(--lavender-ink);
+  }
   @media (prefers-reduced-motion: no-preference) {
+    .pull-refresh-indicator {
+      transform: translateY(calc(var(--pull-offset, 0px) / 5 - 10px));
+      transition: transform 220ms cubic-bezier(0.2, 0.75, 0.3, 1), opacity 180ms ease-out;
+    }
+    .pull-refresh-dragging .pull-refresh-indicator {
+      transition: none;
+    }
+    .pull-refresh-indicator:not(.is-refreshing) svg {
+      transform: rotate(var(--pull-angle, 0deg));
+    }
     .pull-refresh-indicator.is-refreshing svg {
       animation: var(--animate-spin);
     }
@@ -1030,51 +1059,6 @@
     --tw-shadow: 0 0 #0000;
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
-  .stat.home-summary {
-    margin-block: calc(var(--spacing) * 3);
-    display: grid;
-    grid-template-columns: 1.4fr 1fr;
-    gap: calc(var(--spacing) * 2);
-    border-color: var(--ranking-strip-line);
-    background-color: var(--ranking-strip);
-    padding-block: calc(var(--spacing) * 2);
-    @media (width >= 40rem) {
-      margin-block: calc(var(--spacing) * 4);
-    }
-    @media (width >= 40rem) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    @media (width >= 40rem) {
-      gap: calc(var(--spacing) * 5);
-    }
-    @media (width >= 40rem) {
-      padding-block: calc(var(--spacing) * 4);
-    }
-  }
-  .home-summary > div {
-    display: flex;
-    min-width: 0px;
-    align-items: center;
-    gap: calc(var(--spacing) * 2);
-    @media (width >= 40rem) {
-      display: block;
-    }
-  }
-  .home-summary > div > small {
-    display: none;
-    @media (width >= 40rem) {
-      display: inline;
-    }
-  }
-  .home-summary > div + div {
-    border-left-style: var(--tw-border-style);
-    border-left-width: 1px;
-    border-color: var(--ranking-strip-line);
-    padding-left: calc(var(--spacing) * 3);
-    @media (width >= 40rem) {
-      padding-left: calc(var(--spacing) * 5);
-    }
-  }
   .session-balance-warning {
     margin-block: calc(var(--spacing) * 3);
     display: flex;
@@ -1099,28 +1083,6 @@
     margin-bottom: 0px;
     --tw-leading: calc(var(--spacing) * 5);
     line-height: calc(var(--spacing) * 5);
-  }
-  .home-summary > div > span {
-    flex-shrink: 0;
-    font-size: var(--text-xs);
-    line-height: var(--tw-leading, var(--text-xs--line-height));
-    @media (width >= 40rem) {
-      font-size: var(--text-sm);
-      line-height: var(--tw-leading, var(--text-sm--line-height));
-    }
-  }
-  .stat.home-summary strong {
-    margin-block: 0px;
-    min-width: 0px;
-    font-size: clamp(0.75rem, 3.4vw, 1rem);
-    white-space: nowrap;
-    @media (width >= 40rem) {
-      margin-block: var(--spacing);
-    }
-    @media (width >= 40rem) {
-      font-size: var(--text-2xl);
-      line-height: var(--tw-leading, var(--text-2xl--line-height));
-    }
   }
   .tabs {
     margin-block: calc(var(--spacing) * 7);
@@ -1216,6 +1178,11 @@
     border-color: var(--line);
     padding-top: calc(var(--spacing) * 3);
   }
+  .session-chat + .session-admin-controls {
+    border-top-style: var(--tw-border-style);
+    border-top-width: 0px;
+    padding-top: 0px;
+  }
   .payment-balances th:not(:first-child), .payment-balances td {
     text-align: right;
     white-space: nowrap;
@@ -1297,7 +1264,7 @@
     border-radius: var(--radius-2xl);
     outline-style: var(--tw-outline-style);
     outline-width: 2px;
-    outline-offset: 4px;
+    outline-offset: -2px;
     outline-color: var(--focus);
   }
   #ranking-panel th, #payment-panel thead th {
@@ -1562,7 +1529,7 @@
     align-items: flex-end;
     gap: calc(var(--spacing) * 3);
   }
-  .session-schedule-fields > div, #create-form .scoring-fields > div {
+  .session-schedule-fields > div, .chart-date-range > div, #create-form .scoring-fields > div {
     min-width: 0px;
   }
   .session-schedule-fields input {
@@ -1570,6 +1537,18 @@
     padding-inline: calc(var(--spacing) * 2);
     font-size: var(--text-sm);
     line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+  .session-schedule-fields input, .chart-date-range input {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0px;
+    appearance: none;
+  }
+  .session-schedule-fields input::-webkit-date-and-time-value, .chart-date-range input::-webkit-date-and-time-value {
+    min-width: 0;
+    margin: 0;
+    text-align: start;
   }
   .create-total-field {
     max-width: calc(var(--spacing) * 32);
@@ -2532,10 +2511,22 @@
     }
   }
   .payment-mine {
+    position: relative;
+    isolation: isolate;
+    padding-inline: calc(var(--spacing) * 2.5);
+  }
+  .payment-mine::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0px;
+    inset-block: var(--spacing);
+    z-index: calc(10 * -1);
+    border-radius: var(--radius-xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: var(--ranking-strip-line);
     background-color: var(--ranking-strip);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--ranking-strip) 60%, transparent);
-    }
   }
   .payment-row-main {
     display: flex;
@@ -2844,8 +2835,11 @@
   .session-card:has(.session-title-row h3 a:focus-visible) {
     outline-style: var(--tw-outline-style);
     outline-width: 2px;
-    outline-offset: 4px;
+    outline-offset: -2px;
     outline-color: var(--focus);
+  }
+  .session-card .session-title-row h3 a:focus-visible {
+    outline: none;
   }
   .scoring-fields {
     display: grid;
@@ -2880,7 +2874,7 @@
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
     border-color: var(--line);
-    padding-inline: var(--spacing);
+    padding-inline: calc(var(--spacing) * 3);
     padding-block: calc(var(--spacing) * 3);
     &:last-child {
       border-bottom-style: var(--tw-border-style);
@@ -2888,6 +2882,9 @@
     }
     @media (width >= 40rem) {
       grid-template-columns: minmax(8rem,1fr) minmax(0,2fr);
+    }
+    @media (width >= 40rem) {
+      padding-inline: calc(var(--spacing) * 4);
     }
   }
   .participant-result-heading {
@@ -2950,8 +2947,10 @@
     margin-bottom: 0px;
     overflow-wrap: anywhere;
   }
-  .session-chat {
+  .card.session-chat {
     margin-block: calc(var(--spacing) * 5);
+    overflow: hidden;
+    padding: 0px;
   }
   .game-selector {
     margin: 0px;
@@ -3389,6 +3388,7 @@
   }
   .player-game-ranges {
     grid-column: 1 / -1;
+    margin-left: calc(3px * -1);
     display: flex;
     flex-wrap: wrap;
     gap: calc(var(--spacing) * 2);
@@ -3722,11 +3722,16 @@
     min-height: calc(var(--spacing) * 56);
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-block-style: var(--tw-border-style);
-    border-block-width: 1px;
-    border-color: var(--line);
+    background-color: var(--canvas);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--canvas) 35%, transparent);
+    }
+    padding-inline: calc(var(--spacing) * 3);
     padding-block: calc(var(--spacing) * 3);
     outline-offset: -3px;
+    @media (width >= 40rem) {
+      padding-inline: calc(var(--spacing) * 5);
+    }
   }
   .chat-game-group {
     margin-bottom: calc(var(--spacing) * 6);
