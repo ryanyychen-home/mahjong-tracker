@@ -28,21 +28,42 @@ export function selectedGameRange(ranges) {
   return { startGame: ranges[0][0], endGame: ranges[0][1] };
 }
 
-function choices(ranges, occupied, completed, editing, limit, page) {
+function availableGames(occupied, completed, editing, limit) {
+  const locked = completed.flatMap(([start, end]) => {
+    if (!editing || end < editing[0] || start > editing[1]) return [[start, end]];
+    return [
+      [start, editing[0] - 1],
+      [editing[1] + 1, end],
+    ].filter(([first, last]) => first <= last);
+  });
+  const blocked = [...occupied, ...locked].sort((a, b) => a[0] - b[0]);
+  const available = [];
+  let next = 1;
+  for (const [start, end] of blocked) {
+    if (start > limit) break;
+    if (start > next) available.push([next, start - 1]);
+    next = Math.max(next, end + 1);
+  }
+  if (next <= limit) available.push([next, limit]);
+  return available;
+}
+
+function choices(ranges, occupied, available, limit, page, canSelectAll) {
   const start = page * pageSize + 1;
   const end = Math.min(limit, start + pageSize - 1);
   const label = ranges.map(([a, b]) => (a === b ? `第 ${a} 將` : `第 ${a}–${b} 將`)).join('、');
   const count = ranges.reduce((sum, [a, b]) => sum + b - a + 1, 0);
-  return `<div class="game-choice-grid">${Array.from({ length: end - start + 1 }, (_, i) => {
-    const game = start + i;
-    const recorded = occupied.some(([a, b]) => a <= game && game <= b);
-    const finished =
-      completed.some(([a, b]) => a <= game && game <= b) &&
-      !(editing && editing[0] <= game && game <= editing[1]);
-    const disabled = recorded || finished;
-    const checked = ranges.some(([a, b]) => a <= game && game <= b);
-    return `<label class="game-choice"><input type="checkbox" name="selectedGame" value="${game}" data-game-choice ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}/><span>第 ${game} 將${disabled ? `<small>${recorded ? '已記錄' : '已完成'}</small>` : ''}</span></label>`;
-  }).join('')}</div>
+  const allSelected =
+    ranges.length === available.length &&
+    ranges.every(([a, b], i) => a === available[i][0] && b === available[i][1]);
+  return `${canSelectAll && available.length ? `<button type="button" class="game-select-all" data-game-all="${allSelected ? 'clear' : 'select'}">${allSelected ? '取消全選' : '全選可記錄將數'}</button>` : ''}
+    <div class="game-choice-grid">${Array.from({ length: end - start + 1 }, (_, i) => {
+      const game = start + i;
+      const recorded = occupied.some(([a, b]) => a <= game && game <= b);
+      const disabled = !available.some(([a, b]) => a <= game && game <= b);
+      const checked = ranges.some(([a, b]) => a <= game && game <= b);
+      return `<label class="game-choice"><input type="checkbox" name="selectedGame" value="${game}" data-game-choice ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}/><span>第 ${game} 將${disabled ? `<small>${recorded ? '已記錄' : '已完成'}</small>` : ''}</span></label>`;
+    }).join('')}</div>
     ${limit > pageSize ? `<div class="game-choice-pages"><button type="button" data-game-page="${page - 1}" aria-label="前八將" ${page === 0 ? 'disabled' : ''}>←</button><span>${start}–${end} 將</span><button type="button" data-game-page="${page + 1}" aria-label="後八將" ${end === limit ? 'disabled' : ''}>→</button></div>` : ''}
     <p class="game-choice-summary" aria-live="polite" ${count ? '' : 'hidden'}>${count ? `已選 ${label} · 共 ${count} 將` : ''}</p>
     <p class="field-warning" role="alert" ${ranges.length > 1 ? '' : 'hidden'}>請選擇連續的將數；休息前後的成績請分開記錄。</p>`;
@@ -59,21 +80,26 @@ export function gameSelector(session, participant) {
     .map((e) => [e.start_game, e.end_game]);
   const completed = sessionCompletedGames(session);
   const editing = ranges[0] || null;
+  const available = availableGames(occupied, completed, editing, limit);
+  const canSelectAll = Boolean(session.total_rounds);
   const page = Math.floor((Math.min(limit, participant.start_game || 1) - 1) / pageSize);
-  return `<fieldset class="game-selector" data-game-selector data-limit="${limit}" data-page="${page}" data-selected="${JSON.stringify(ranges)}" data-occupied="${JSON.stringify(occupied)}" data-completed="${JSON.stringify(completed)}" data-editing="${JSON.stringify(editing)}">
+  return `<fieldset class="game-selector" data-game-selector data-limit="${limit}" data-page="${page}" data-selected="${JSON.stringify(ranges)}" data-occupied="${JSON.stringify(occupied)}" data-available="${JSON.stringify(available)}" data-can-select-all="${canSelectAll}">
     <legend>這次記錄哪幾將？</legend>
-    <div data-game-choices>${choices(ranges, occupied, completed, editing, limit, page)}</div>
+    <div data-game-choices>${choices(ranges, occupied, available, limit, page, canSelectAll)}</div>
   </fieldset>`;
 }
 
 export function handleGameSelection(event) {
-  const choice = event.target.closest('[data-game-choice]');
-  const pager = event.target.closest('[data-game-page]');
-  if (!(event.type === 'change' && choice) && !(event.type === 'click' && pager)) return;
-  const fieldset = (choice || pager).closest('[data-game-selector]');
-  if (choice) fieldset.closest('form').dataset.dirty = 'true';
+  const choice = event.type === 'change' && event.target.closest('[data-game-choice]');
+  const pager = event.type === 'click' && event.target.closest('[data-game-page]');
+  const selectAll = event.type === 'click' && event.target.closest('[data-game-all]');
+  if (!choice && !pager && !selectAll) return;
+  const fieldset = (choice || pager || selectAll).closest('[data-game-selector]');
+  if (choice || selectAll) fieldset.closest('form').dataset.dirty = 'true';
+  const available = JSON.parse(fieldset.dataset.available);
   let ranges = JSON.parse(fieldset.dataset.selected);
   if (choice) ranges = toggleGame(ranges, Number(choice.value), choice.checked);
+  if (selectAll) ranges = selectAll.dataset.gameAll === 'clear' ? [] : available;
   const limit = Number(fieldset.dataset.limit);
   const page = pager
     ? Math.max(0, Math.min(Math.ceil(limit / pageSize) - 1, Number(pager.dataset.gamePage)))
@@ -83,12 +109,13 @@ export function handleGameSelection(event) {
   fieldset.querySelector('[data-game-choices]').innerHTML = choices(
     ranges,
     JSON.parse(fieldset.dataset.occupied),
-    JSON.parse(fieldset.dataset.completed || '[]'),
-    JSON.parse(fieldset.dataset.editing || 'null'),
+    available,
     limit,
     page,
+    fieldset.dataset.canSelectAll === 'true',
   );
   if (choice) fieldset.querySelector(`[data-game-choice][value="${choice.value}"]`)?.focus();
+  if (selectAll) fieldset.querySelector('[data-game-all]')?.focus();
 }
 
 export function gameRangeFromForm(form) {

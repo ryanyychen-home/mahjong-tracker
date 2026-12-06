@@ -37,6 +37,7 @@ test('new reports select no games; saved games are disabled and editing preserve
   assert.doesNotMatch(html, /\bchecked\b/);
   assert.doesNotMatch(html, /請選擇要記錄的將數/);
   assert.doesNotMatch(html, /value="5"/);
+  assert.match(html, /data-game-all="select"/);
   const editing = gameSelector(s, { ...p, start_game: 1, end_game: 2, entry_id: 'saved' });
   assert.doesNotMatch(editing, /disabled/);
   assert.match(editing, /value="1"[^>]*checked/);
@@ -50,13 +51,21 @@ test('new reports select no games; saved games are disabled and editing preserve
     8,
   );
   assert.match(gameSelector({}, {}), /第 1 將/);
+  assert.doesNotMatch(gameSelector({}, {}), /data-game-all/);
 });
 
 test('changing pages preserves selections and checkbox edits produce the API range', () => {
   const container = { innerHTML: '' };
   const form = { dataset: {} };
   const fieldset = {
-    dataset: { limit: '16', page: '0', selected: '[[8,8]]', occupied: '[]' },
+    dataset: {
+      limit: '16',
+      page: '0',
+      selected: '[[8,8]]',
+      occupied: '[]',
+      available: '[[1,16]]',
+      canSelectAll: 'true',
+    },
     closest: () => form,
     querySelector: () => container,
   };
@@ -65,22 +74,54 @@ test('changing pages preserves selections and checkbox edits produce the API ran
     handleGameSelection({
       type,
       target: {
-        closest: (selector) =>
-          selector === '[data-game-choice]'
-            ? type === 'change'
-              ? target
-              : null
-            : type === 'click'
-              ? target
-              : null,
+        closest: (selector) => (selector === target.selector ? target : null),
       },
     });
-  dispatch('click', { dataset: { gamePage: '1' }, closest: () => fieldset });
+  dispatch('click', {
+    selector: '[data-game-page]',
+    dataset: { gamePage: '1' },
+    closest: () => fieldset,
+  });
   assert.equal(fieldset.dataset.selected, '[[8,8]]');
   assert.match(container.innerHTML, /第 9 將/);
   fieldset.querySelector = (selector) =>
     selector === '[data-game-choices]' ? container : { focus() {} };
-  dispatch('change', { value: '9', checked: true, closest: () => fieldset });
+  dispatch('change', {
+    selector: '[data-game-choice]',
+    value: '9',
+    checked: true,
+    closest: () => fieldset,
+  });
   assert.deepEqual(gameRangeFromForm(form), { startGame: 8, endGame: 9 });
   assert.equal(form.dataset.dirty, 'true');
+
+  dispatch('click', {
+    selector: '[data-game-all]',
+    dataset: { gameAll: 'select' },
+    closest: () => fieldset,
+  });
+  assert.deepEqual(gameRangeFromForm(form), { startGame: 1, endGame: 16 });
+  assert.match(container.innerHTML, /取消全選/);
+  dispatch('click', {
+    selector: '[data-game-all]',
+    dataset: { gameAll: 'clear' },
+    closest: () => fieldset,
+  });
+  assert.throws(() => gameRangeFromForm(form), /點選/);
+});
+
+test('select all excludes saved and completed games and keeps the continuity check', () => {
+  const completedReport = { start_game: 3, end_game: 3 };
+  const session = {
+    total_rounds: 6,
+    participants: Array.from({ length: 4 }, (_, id) => ({ id, entries: [completedReport] })),
+  };
+  const participant = { entries: [{ id: 'saved', start_game: 1, end_game: 1 }] };
+  const html = gameSelector(session, participant);
+  const available = JSON.parse(html.match(/data-available="([^"]+)"/)[1]);
+  assert.deepEqual(available, [
+    [2, 2],
+    [4, 6],
+  ]);
+  assert.throws(() => selectedGameRange(available), /連續/);
 });

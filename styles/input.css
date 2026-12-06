@@ -1107,6 +1107,12 @@
   .payment-row-status {
     @apply shrink-0;
   }
+  .payment-record-add {
+    @apply inline-flex items-center gap-1.5 rounded-xl border-ranking-strip-line bg-ranking-strip px-3 text-sm whitespace-nowrap text-ink hover:border-ink;
+  }
+  .payment-record-add svg {
+    @apply size-4 shrink-0;
+  }
   .payment-row-action {
     @apply ml-auto min-h-9 shrink-0 px-3 py-1 text-xs;
   }
@@ -1269,6 +1275,9 @@
   .game-selector legend {
     @apply text-base sm:text-lg;
   }
+  .game-select-all {
+    @apply mb-2 min-h-9 rounded-lg px-3 py-1 text-sm;
+  }
   .game-choice-hint {
     @apply mt-1 mb-3 text-xs text-muted;
   }
@@ -1327,7 +1336,7 @@
     @apply my-4 min-w-0;
   }
   .my-session-totals {
-    @apply m-0 mb-4 grid grid-cols-2 gap-4;
+    @apply m-0 mb-4 grid grid-cols-2 gap-4 rounded-2xl border border-ranking-strip-line bg-ranking-strip px-3 py-2.5 sm:p-4;
   }
   .my-session-totals dt {
     @apply text-xs text-muted;
@@ -1336,7 +1345,14 @@
     @apply m-0 mt-1 text-lg;
   }
   .inline-score-editor {
-    @apply my-4 border-y border-line py-3 sm:py-4;
+    @apply my-4 rounded-2xl border border-line bg-paper/80 p-3 sm:p-4;
+  }
+  .my-session-results .range-ledger-entry,
+  .my-session-results .my-result-note {
+    @apply rounded-xl border border-line bg-paper/80 px-3 py-2.5 sm:px-4;
+  }
+  .my-session-results .range-ledger-entry:last-child {
+    @apply border-b;
   }
   .inline-score-heading {
     @apply flex items-center justify-between gap-3;
@@ -1403,6 +1419,9 @@
   }
   .chart-picker-row {
     @apply m-0 flex min-h-11 items-center gap-2 border-b border-line px-1 last:border-b-0;
+  }
+  .chart-picker-group {
+    @apply m-0 border-b border-line px-1 pt-3 pb-1 text-xs text-muted;
   }
   .chart-picker-row:has(input:checked) {
     @apply bg-ranking-strip/50;

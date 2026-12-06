@@ -11,20 +11,33 @@ function lineSample(index, { colors, dash }) {
 
 export function chartPlayerOptions(players, selected, style, query = '') {
   const key = playerNameKey(query);
-  const rows = players
-    .map((player, index) => ({ player, index }))
-    .filter(({ player }) => playerNameKey(player.name).includes(key))
-    .map(
-      ({ player, index }) => `<label class="chart-picker-row">
+  const matches = [];
+  const selectedMatches = [];
+  const otherSelected = [];
+  for (const [index, player] of players.entries()) {
+    const checked = selected.has(player.id);
+    const matchesQuery = !key || playerNameKey(player.name).includes(key);
+    if (!matchesQuery && !checked) continue;
+    const row = `<label class="chart-picker-row">
       <span class="chart-choice">
-        <input type="checkbox" data-picker-player="${esc(player.id)}" aria-label="${esc(player.name)}" ${selected.has(player.id) ? 'checked' : ''}/>
+        <input type="checkbox" data-picker-player="${esc(player.id)}" aria-label="${esc(player.name)}" ${checked ? 'checked' : ''}/>
         <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 9 3 3 7-7"/></svg>
       </span>
       ${lineSample(index, style)}
       <span>${esc(player.name)}</span>
-    </label>`,
-    );
-  return rows.join('') || '<p class="subtle">找不到符合的玩家。</p>';
+    </label>`;
+    if (!key || !checked) matches.push(row);
+    else if (matchesQuery) selectedMatches.push(row);
+    else otherSelected.push(row);
+  }
+  const results =
+    [...matches, ...selectedMatches].join('') || '<p class="subtle">找不到符合的玩家。</p>';
+  return (
+    results +
+    (otherSelected.length
+      ? `<p class="chart-picker-group">已選取</p>${otherSelected.join('')}`
+      : '')
+  );
 }
 
 export function chartPlayerSelector(players, selected, style) {
@@ -69,6 +82,9 @@ export function bindChartPlayerPicker(picker, players, selected, style, { cancel
   const all = picker.querySelector('[data-picker-all]');
   const done = picker.querySelector('[data-picker-apply]');
   const count = picker.querySelector('[data-picker-count]');
+  const updateList = () => {
+    list.innerHTML = chartPlayerOptions(players, draft, style, search.value);
+  };
   const updateCount = () => {
     all.checked = draft.size === players.length && players.length > 0;
     all.indeterminate = draft.size > 0 && draft.size < players.length;
@@ -76,18 +92,27 @@ export function bindChartPlayerPicker(picker, players, selected, style, { cancel
     done.textContent = `完成（${draft.size}）`;
   };
   search.addEventListener('input', () => {
-    list.innerHTML = chartPlayerOptions(players, draft, style, search.value);
+    updateList();
     list.scrollTop = 0;
   });
   picker.addEventListener('change', ({ target }) => {
     if (target === all) {
       draft.clear();
       if (all.checked) for (const player of players) draft.add(player.id);
-      for (const item of list.querySelectorAll('[data-picker-player]'))
-        item.checked = draft.has(item.dataset.pickerPlayer);
+      updateList();
     } else if (target.matches('[data-picker-player]')) {
       if (target.checked) draft.add(target.dataset.pickerPlayer);
       else draft.delete(target.dataset.pickerPlayer);
+      if (playerNameKey(search.value)) {
+        const restoreFocus = target.ownerDocument.activeElement === target;
+        updateList();
+        if (restoreFocus) {
+          const replacement = Array.from(list.querySelectorAll('[data-picker-player]')).find(
+            (item) => item.dataset.pickerPlayer === target.dataset.pickerPlayer,
+          );
+          (replacement || all).focus({ preventScroll: true });
+        }
+      }
     }
     updateCount();
   });

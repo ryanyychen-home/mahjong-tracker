@@ -90,11 +90,27 @@ export function playerTotals(state, player) {
     money,
   };
 }
-export function comparePlayers(average) {
+export function comparePlayers(metric = 'total', direction = 'descending') {
   return (a, b) => {
-    const difference = average
-      ? BigInt(b.points) * BigInt(a.rounds) - BigInt(a.points) * BigInt(b.rounds)
-      : BigInt(b.points) - BigInt(a.points);
+    let difference;
+    switch (metric) {
+      case 'average':
+        difference = BigInt(b.points) * BigInt(a.rounds) - BigInt(a.points) * BigInt(b.rounds);
+        break;
+      case 'rounds':
+        difference = BigInt(b.rounds) - BigInt(a.rounds);
+        break;
+      case 'win-rate': {
+        const aDecided = a.wins + a.losses;
+        const bDecided = b.wins + b.losses;
+        if ((aDecided === 0) !== (bDecided === 0)) return aDecided ? -1 : 1;
+        difference = BigInt(b.wins) * BigInt(aDecided) - BigInt(a.wins) * BigInt(bDecided);
+        break;
+      }
+      default:
+        difference = BigInt(b.points) - BigInt(a.points);
+    }
+    if (direction === 'ascending') difference = -difference;
     return (
       (difference > 0n ? 1 : difference < 0n ? -1 : 0) ||
       a.name.localeCompare(b.name, 'zh-Hant') ||

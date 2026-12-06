@@ -111,7 +111,19 @@ export function renderPayments(
     <div class="section-head"><h2>${me ? '其他待付款項' : '全體轉帳安排'}</h2></div>
     <div class="payment-list" role="list" aria-label="其他付款">${others.map(row).join('')}</div>
     ${!data.transfers.length ? '<div class="empty">目前所有款項皆已結清，或尚無已結算牌局。</div>' : !others.length ? '<p class="subtle">沒有其他待付款項。</p>' : ''}
-    <div class="section-head"><h2>付款紀錄</h2>${state.admin ? '<button data-action="record-payment">記錄既有付款</button>' : ''}</div>
+    <div class="section-head">
+      <h2>付款紀錄</h2>
+      ${
+        state.admin
+          ? `<button type="button" class="payment-record-add" data-action="record-payment">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+            </svg>
+            記錄既有付款
+          </button>`
+          : ''
+      }
+    </div>
     <div class="payment-list" role="list" aria-label="付款紀錄">${records
       .map(
         (

@@ -9,6 +9,35 @@ import {
   trendValues,
 } from '../public/stats.js';
 
+test('rankings sort all four metrics in either direction and place undefined win rates last', () => {
+  const rows = [
+    { id: 'a', name: 'A', points: 20, rounds: 4, wins: 1, losses: 2 },
+    { id: 'b', name: 'B', points: 10, rounds: 1, wins: 1, losses: 0 },
+    { id: 'c', name: 'C', points: 0, rounds: 8, wins: 0, losses: 0 },
+  ];
+  for (const [metric, descending, ascending] of [
+    ['total', 'abc', 'cba'],
+    ['average', 'bac', 'cab'],
+    ['rounds', 'cab', 'bac'],
+    ['win-rate', 'bac', 'abc'],
+  ]) {
+    assert.equal(
+      rows
+        .toSorted(comparePlayers(metric, 'descending'))
+        .map((p) => p.id)
+        .join(''),
+      descending,
+    );
+    assert.equal(
+      rows
+        .toSorted(comparePlayers(metric, 'ascending'))
+        .map((p) => p.id)
+        .join(''),
+      ascending,
+    );
+  }
+});
+
 test('chart positions follow actual dates and guides mark month starts with January year labels', () => {
   const sessions = ['2026-09-01', '2026-09-02', '2026-09-11'].map((date) => ({ date }));
   const timeline = trendTimeline(sessions);
@@ -92,7 +121,7 @@ test('rankings use total participation denominator, exclude reopened sessions, a
   assert.equal(totals[0].wins / (totals[0].wins + totals[0].losses), 0.1);
   assert.equal(totals[2].wins, 0);
   assert.deepEqual(
-    totals.sort(comparePlayers(true)).map((p) => p.id),
+    totals.sort(comparePlayers('average')).map((p) => p.id),
     ['a', 'c', 'b'],
   );
   assert.equal(playerTotals(state, { id: 'new' }).rounds, 0);
@@ -103,7 +132,7 @@ test('rankings use total participation denominator, exclude reopened sessions, a
   assert.equal(totals[0].wins, 0);
   assert.equal(settledSessions(state).length, 1);
   assert.deepEqual(
-    totals.sort(comparePlayers(false)).map((p) => p.id),
+    totals.sort(comparePlayers()).map((p) => p.id),
     ['b', 'c', 'a'],
   );
 });

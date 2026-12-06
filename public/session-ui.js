@@ -3,7 +3,7 @@ import { moneyMicros, moneyMarkup } from './money.js';
 import { sessionPhase } from './session-time.js';
 import { playerTotals } from './stats.js';
 import { sessionChatShell } from './session-chat.js';
-import { gameRangeLabel, gameResultLedger } from './game-ranges.js';
+import { gameRangeLabel, gameResultLedger, nextGameEntry } from './game-ranges.js';
 import { gameSelector } from './game-selector.js';
 import { gameBalanceWarnings } from './game-progress.js';
 
@@ -320,6 +320,14 @@ export function sessionHistory(sessions, state, { amount }) {
     .join('');
 }
 
+export function inlineScoreForm(session, draft, { entry, dismissible = true } = {}) {
+  const heading = entry ? `編輯${gameRangeLabel(entry)}` : '新增成績';
+  return `<div class="inline-score-heading">
+    <h3>${heading}</h3>
+    ${dismissible ? '<button type="button" data-cancel-score>取消</button>' : ''}
+  </div>${resultForm(session, draft)}`;
+}
+
 export function mySessionResults(s, state, { amount }) {
   if (!state.playerId)
     return '<div class="empty">選擇玩家後，即可查看和填寫自己的成績。<button type="button" data-action="payment-profile">選擇玩家</button></div>';
@@ -330,12 +338,17 @@ export function mySessionResults(s, state, { amount }) {
     return '<div class="empty">你已報名此牌局，開始後即可在這裡填寫成績。</div>';
   const editable = s.status === 'active';
   const summary = `<dl class="my-session-totals"><div><dt>淨輸贏（點）</dt><dd>${participant.points === null ? '尚未填寫' : amount(participant.points)}</dd></div><div><dt>參與將數</dt><dd>${participant.rounds === null ? '—' : `${participant.rounds} 將`}</dd></div></dl>`;
+  const hasEntries = Boolean(participant.entries?.length);
+  const editor = (content = '') =>
+    `<div id="my-score-editor" class="inline-score-editor" ${content ? '' : 'hidden'}>${content}</div>`;
   return `<section class="my-session-results" aria-label="我的成績紀錄">
     ${summary}
     ${!editable ? '<p class="subtle">牌局已結算。需要更正時，請由管理員重新開放牌局。</p>' : ''}
     ${
       s.recording_mode === 'ranges'
-        ? `${gameResultLedger(s, participant, { amount, editable, editor: editable ? '<div id="my-score-editor" class="inline-score-editor" hidden></div>' : '' })}${!participant.entries?.length ? '<p class="subtle">尚未填寫成績。</p>' : ''}`
+        ? editable && !hasEntries
+          ? editor(inlineScoreForm(s, nextGameEntry(s, participant), { dismissible: false }))
+          : `${gameResultLedger(s, participant, { amount, editable, editor: editable ? editor() : '' })}${!hasEntries ? '<p class="subtle">尚未填寫成績。</p>' : ''}`
         : editable
           ? resultForm(s, participant)
           : participant.note

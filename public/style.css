@@ -2579,6 +2579,29 @@
   .payment-row-status {
     flex-shrink: 0;
   }
+  .payment-record-add {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 1.5);
+    border-radius: var(--radius-xl);
+    border-color: var(--ranking-strip-line);
+    background-color: var(--ranking-strip);
+    padding-inline: calc(var(--spacing) * 3);
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+    white-space: nowrap;
+    color: var(--ink);
+    &:hover {
+      @media (hover: hover) {
+        border-color: var(--ink);
+      }
+    }
+  }
+  .payment-record-add svg {
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+    flex-shrink: 0;
+  }
   .payment-row-action {
     margin-left: auto;
     min-height: calc(var(--spacing) * 9);
@@ -2967,6 +2990,15 @@
       line-height: var(--tw-leading, var(--text-lg--line-height));
     }
   }
+  .game-select-all {
+    margin-bottom: calc(var(--spacing) * 2);
+    min-height: calc(var(--spacing) * 9);
+    border-radius: var(--radius-lg);
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: var(--spacing);
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
   .game-choice-hint {
     margin-top: var(--spacing);
     margin-bottom: calc(var(--spacing) * 3);
@@ -3172,6 +3204,16 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: calc(var(--spacing) * 4);
+    border-radius: var(--radius-2xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: var(--ranking-strip-line);
+    background-color: var(--ranking-strip);
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 2.5);
+    @media (width >= 40rem) {
+      padding: calc(var(--spacing) * 4);
+    }
   }
   .my-session-totals dt {
     font-size: var(--text-xs);
@@ -3186,13 +3228,37 @@
   }
   .inline-score-editor {
     margin-block: calc(var(--spacing) * 4);
-    border-block-style: var(--tw-border-style);
-    border-block-width: 1px;
+    border-radius: var(--radius-2xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
     border-color: var(--line);
-    padding-block: calc(var(--spacing) * 3);
-    @media (width >= 40rem) {
-      padding-block: calc(var(--spacing) * 4);
+    background-color: var(--paper);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--paper) 80%, transparent);
     }
+    padding: calc(var(--spacing) * 3);
+    @media (width >= 40rem) {
+      padding: calc(var(--spacing) * 4);
+    }
+  }
+  .my-session-results .range-ledger-entry, .my-session-results .my-result-note {
+    border-radius: var(--radius-xl);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: var(--line);
+    background-color: var(--paper);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--paper) 80%, transparent);
+    }
+    padding-inline: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 2.5);
+    @media (width >= 40rem) {
+      padding-inline: calc(var(--spacing) * 4);
+    }
+  }
+  .my-session-results .range-ledger-entry:last-child {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1px;
   }
   .inline-score-heading {
     display: flex;
@@ -3314,6 +3380,18 @@
       border-bottom-style: var(--tw-border-style);
       border-bottom-width: 0px;
     }
+  }
+  .chart-picker-group {
+    margin: 0px;
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1px;
+    border-color: var(--line);
+    padding-inline: var(--spacing);
+    padding-top: calc(var(--spacing) * 3);
+    padding-bottom: var(--spacing);
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+    color: var(--muted);
   }
   .chart-picker-row:has(input:checked) {
     background-color: var(--ranking-strip);

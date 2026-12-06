@@ -33,10 +33,28 @@ test('My Results is inline and the add button and expandable editor precede save
   assert.ok(mine.indexOf('my-session-totals') < mine.indexOf('新增成績'));
   assert.ok(mine.indexOf('新增成績') < mine.indexOf('my-score-editor'));
   assert.ok(mine.indexOf('my-score-editor') < mine.indexOf('range-ledger-entry'));
+  assert.match(mine, /id="my-score-editor"[^>]*hidden/);
   assert.doesNotMatch(mine, /<dialog|要更正已填寫|可一次填寫一將/);
   const overview = renderSession(session, state, { amount: String, view: 'overview' });
   assert.match(overview, /data-session-panel="mine"\s+hidden/);
   assert.match(overview, /data-session-view="overview" aria-selected="true"/);
+});
+
+test('My Results opens the first score form for an active player with no reports', () => {
+  const empty = {
+    ...session,
+    participants: [{ ...session.participants[0], points: null, rounds: null, entries: [] }],
+  };
+  const state = { playerId: 'me' };
+  const html = mySessionResults(empty, state, { amount: String });
+  assert.match(html, /id="my-score-editor"[^>]*>\s*<div class="inline-score-heading">/);
+  assert.match(html, /data-result-form="s"/);
+  assert.match(html, /data-selected="\[\]"/);
+  assert.doesNotMatch(html, /data-action="range-edit"|data-cancel-score/);
+  assert.doesNotMatch(
+    mySessionResults({ ...empty, status: 'settled' }, state, { amount: String }),
+    /data-result-form/,
+  );
 });
 
 test('unjoined, future, anonymous and settled players get appropriate states without editable settled reports', () => {

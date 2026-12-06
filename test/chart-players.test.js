@@ -38,6 +38,19 @@ test('search preserves checked choices and original chart colors and patterns', 
   assert.match(chartPlayerOptions(players, new Set(), style, 'Nobody'), /找不到符合/);
 });
 
+test('search orders unchecked matches before checked matches and lists other selections once', () => {
+  const selection = new Set(['a', 'z']);
+  const ids = (html) =>
+    Array.from(html.matchAll(/data-picker-player="([^"]+)"/g), (match) => match[1]);
+  const results = chartPlayerOptions(players, selection, style, 'a');
+  assert.deepEqual(ids(results), ['b', 'g', 'a', 'z']);
+  assert.match(results, /已選取<\/p>[\s\S]*data-picker-player="z"/);
+  const noMatches = chartPlayerOptions(players, selection, style, 'Nobody');
+  assert.match(noMatches, /找不到符合[\s\S]*已選取/);
+  assert.deepEqual(ids(noMatches), ['a', 'z']);
+  assert.deepEqual(ids(chartPlayerOptions(players, selection, style)), ['a', 'b', 'g', 'z']);
+});
+
 test('selection is staged until Done, and Select All includes players outside the search', () => {
   const events = {};
   const control = () => ({
@@ -75,8 +88,19 @@ test('selection is staged until Done, and Select All includes players outside th
   search.value = 'Grace';
   search.input();
   assert.doesNotMatch(list.innerHTML, /Alice/);
+  events.change({
+    target: {
+      matches: () => true,
+      checked: false,
+      dataset: { pickerPlayer: 'g' },
+      ownerDocument: {},
+    },
+  });
+  assert.doesNotMatch(list.innerHTML, /aria-label="Grace Y" checked/);
+  assert.equal(count.textContent, '已選 0 人');
   all.checked = true;
   events.change({ target: all });
+  assert.match(list.innerHTML, /已選取[\s\S]*aria-label="Alice" checked/);
   assert.equal(count.textContent, '已選 4 人');
   assert.deepEqual([...selected], ['g']);
   assert.equal(applied, undefined);

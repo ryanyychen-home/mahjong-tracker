@@ -14,6 +14,7 @@ import {
   pointsFromForm,
   sessionSettingsForm,
   resultForm,
+  inlineScoreForm,
   sessionStatus,
   addPlayerForm,
   sessionHistory,
@@ -640,6 +641,21 @@ function sessionPage(id) {
     { amount, number, view: location.hash.slice(1) },
   );
 }
+const rankingColumns = [
+  ['total', '累計', '累計（點）'],
+  ['average', '每將', '每將（點）'],
+  ['rounds', '將數', '參與將數'],
+  ['win-rate', '勝率', '勝率'],
+];
+
+function rankingSortFromHash(hash) {
+  const [key, order] = hash.slice(1).split(':');
+  return {
+    metric: rankingColumns.some(([metric]) => metric === key) ? key : 'total',
+    direction: order === 'asc' ? 'ascending' : 'descending',
+  };
+}
+
 function rankings() {
   const views = [
     ['total', '玩家排行'],
@@ -647,14 +663,14 @@ function rankings() {
   ];
   const requested = location.hash.slice(1);
   const view = views.some(([key]) => key === requested) ? requested : 'total';
-  const average = requested === 'average';
+  const { metric, direction } = rankingSortFromHash(location.hash);
   const rows = state.players.map(totals).filter((p) => p.rounds > 0);
   const me = state.players.find((p) => p.id === state.playerId);
   const mine = me && rows.find((p) => p.id === me.id);
   const myRank = mine
     ? rows
         .slice()
-        .sort(comparePlayers(false))
+        .sort(comparePlayers())
         .findIndex((p) => p.id === me.id) + 1
     : null;
   const table = () => /* HTML */ `
@@ -666,28 +682,32 @@ function rankings() {
                 <thead>
                   <tr>
                     <th>名次／玩家</th>
-                    <th aria-sort="${average ? 'none' : 'descending'}">
-                      <button class="ranking-sort" data-ranking-sort="total">
-                        <span class="sm:hidden">累計</span>
-                        <span class="hidden sm:inline">累計（點）</span>
-                        ${average ? '' : '<span aria-hidden="true">↓</span>'}
-                      </button>
-                    </th>
-                    <th aria-sort="${average ? 'descending' : 'none'}">
-                      <button class="ranking-sort" data-ranking-sort="average">
-                        <span class="sm:hidden">每將</span>
-                        <span class="hidden sm:inline">每將（點）</span>
-                        ${average ? '<span aria-hidden="true">↓</span>' : ''}
-                      </button>
-                    </th>
-                    <th>參與將數</th>
-                    <th>勝率</th>
+                    ${rankingColumns
+                      .map(
+                        ([key, short, label]) => /* HTML */ `
+                          <th scope="col" ${key === metric ? `aria-sort="${direction}"` : ''}>
+                            <button
+                              type="button"
+                              class="ranking-sort"
+                              data-ranking-sort="${key}"
+                              aria-label="${label}"
+                            >
+                              <span class="sm:hidden">${short}</span>
+                              <span class="hidden sm:inline">${label}</span>
+                              ${key === metric
+                                ? `<span aria-hidden="true">${direction === 'ascending' ? '↑' : '↓'}</span>`
+                                : ''}
+                            </button>
+                          </th>
+                        `,
+                      )
+                      .join('')}
                   </tr>
                 </thead>
                 <tbody>
                   ${rows
                     .slice()
-                    .sort(comparePlayers(average))
+                    .sort(comparePlayers(metric, direction))
                     .map(
                       (p, i) => /* HTML */ `
                         <tr class="${p.id === state.playerId ? 'current-player-row' : ''}">
@@ -1470,7 +1490,9 @@ document.addEventListener('click', async (e) => {
   const rankingSort = e.target.closest('[data-ranking-sort]');
   if (rankingSort) {
     const sort = rankingSort.dataset.rankingSort;
-    history.pushState({}, '', `/rankings#${sort}`);
+    const { metric, direction } = rankingSortFromHash(location.hash);
+    const suffix = sort === metric && direction === 'descending' ? ':asc' : '';
+    history.pushState({}, '', `/rankings#${sort}${suffix}`);
     render();
     $(`[data-ranking-sort="${sort}"]`).focus({ preventScroll: true });
     return;
@@ -1599,7 +1621,7 @@ document.addEventListener('click', async (e) => {
           !window.confirm('尚有未儲存的內容，確定要放棄並切換紀錄？')
         )
           return;
-        inlineEditor.innerHTML = `<div class="inline-score-heading"><h3>${entry ? `編輯${gameRangeLabel(entry)}` : '新增成績'}</h3><button type="button" data-cancel-score>取消</button></div>${resultForm(s, draft)}`;
+        inlineEditor.innerHTML = inlineScoreForm(s, draft, { entry });
         inlineEditor.hidden = false;
         inlineEditor.scrollIntoView({
           block: 'nearest',
