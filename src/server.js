@@ -106,6 +106,7 @@ export function createApp({
   };
   const payments = paymentService(db);
   const server = createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader(
@@ -141,13 +142,11 @@ export function createApp({
             '.txt': 'text/plain; charset=utf-8',
           }[extname(path)] || 'application/octet-stream',
         );
-        let cacheControl = 'no-store';
-        if (/^\/apple-touch-icon(?:-v\d+)?\.png$/.test(url.pathname))
-          cacheControl = 'public, max-age=86400';
-        if (/^\/Huninn-Regular\.[a-f0-9]{16}\.woff2$/.test(url.pathname))
-          cacheControl = 'public, max-age=31536000, immutable';
-        res.setHeader('Cache-Control', cacheControl);
         let content = readFileSync(path);
+        if (/^\/apple-touch-icon(?:-v\d+)?\.png$/.test(url.pathname))
+          res.setHeader('Cache-Control', 'public, max-age=86400');
+        else if (/^\/Huninn-Regular\.[a-f0-9]{16}\.woff2$/.test(url.pathname))
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         if (['.html', '.js', '.css'].includes(extname(path))) {
           content = content.toString('utf8');
         }
@@ -171,7 +170,6 @@ export function createApp({
         return;
       }
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store');
       if (url.pathname === '/api/health') {
         res.end(JSON.stringify({ ok: !!get('SELECT 1') }));
         return;

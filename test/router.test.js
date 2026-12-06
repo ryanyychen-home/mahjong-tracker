@@ -80,6 +80,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     const response = await fetch(origin + path);
     assert.equal(response.status, 404, path);
     assert.doesNotMatch(response.headers.get('content-type') || '', /text\/html/);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
   }
   const module = await fetch(origin + '/router.js');
   assert.equal(module.status, 200);
@@ -96,7 +97,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   assert.equal((await state.json()).assetVersion, appVersion);
   assert.equal(state.headers.get('cache-control'), 'no-store');
   const css = await (await fetch(origin + '/style.css')).text();
-  const fontPath = css.match(/\/Huninn-Regular\.[a-f0-9]{16}\.woff2/)?.[0];
+  const fontPath = css.match(/\/Huninn-Regular\.[a-f0-9]{16}\.woff2(?:\?v=\d+)?/)?.[0];
   assert.ok(fontPath);
   const font = await fetch(origin + fontPath);
   assert.equal(font.headers.get('content-type'), 'font/woff2');
