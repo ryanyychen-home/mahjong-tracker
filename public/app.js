@@ -40,6 +40,7 @@ import { enableQuoteCanvas } from './quote-canvas.js';
 import { gameResultLedger, nextGameEntry, gameRangeLabel } from './game-ranges.js';
 import { handleGameSelection, gameRangeFromForm } from './game-selector.js';
 import { enablePullToRefresh } from './pull-refresh.js';
+import { enablePokerPortal } from './poker-portal.js';
 import { selectSessionView } from './session-tabs.js';
 import { chartSessionDetails, toggleChartResults } from './chart-details.js';
 import { chartPlayerSelector, chartPlayerPicker, bindChartPlayerPicker } from './chart-players.js';
@@ -246,6 +247,7 @@ async function refreshApp() {
   }
 }
 enablePullToRefresh(document, window, refreshApp);
+enablePokerPortal();
 function appearanceSettings() {
   const selected = document.documentElement.dataset.appearance || 'system';
   const icons = {
@@ -1700,11 +1702,17 @@ document.addEventListener('click', async (e) => {
     if (action === 'date') {
       modal(`<h2>更改牌局日期與時間</h2>
         <form id="date-session-form">
-          <label for="session-date">牌局日期 *</label>
-          <input id="session-date" type="date" name="date" value="${esc(s.date)}" required />
-          <label for="session-time">開始時間（選填，洛杉磯時間）</label>
-          <input id="session-time" type="time" name="startTime" step="60" value="${esc(s.start_time || '')}" />
-          <p class="subtle">未設定時間時，預設於牌局當天 08:00 開始。</p>
+          <div class="session-schedule-fields">
+            <div>
+              <label for="session-date">牌局日期 *</label>
+              <input id="session-date" type="date" name="date" value="${esc(s.date)}" required />
+            </div>
+            <div>
+              <label for="session-time">開始時間（選填）</label>
+              <input id="session-time" type="time" name="startTime" step="60" value="${esc(s.start_time || '')}" />
+            </div>
+          </div>
+          <p class="subtle">洛杉磯時間；未設定時間時，預設於牌局當天 08:00 開始。</p>
           <button class="primary" type="submit">儲存日期</button>
         </form>`);
       bindForm('#date-session-form', (data) =>

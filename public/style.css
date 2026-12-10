@@ -1502,11 +1502,11 @@
   dialog:has(#create-form)::-webkit-scrollbar-thumb:hover {
     background-color: var(--lavender-ink);
   }
-  #create-form {
+  #create-form, #date-session-form {
     display: grid;
     gap: calc(var(--spacing) * 3);
   }
-  #create-form label {
+  #create-form label, #date-session-form label {
     margin-top: 0px;
     margin-bottom: var(--spacing);
     font-size: var(--text-xs);
@@ -1516,10 +1516,10 @@
       line-height: var(--tw-leading, var(--text-sm--line-height));
     }
   }
-  #create-form > p {
+  #create-form > p, #date-session-form > p {
     margin: 0px;
   }
-  #create-form > button {
+  #create-form > button, #date-session-form > button {
     margin-top: var(--spacing);
     width: 100%;
   }
@@ -1533,6 +1533,7 @@
     min-width: 0px;
   }
   .session-schedule-fields input {
+    height: calc(var(--spacing) * 12);
     min-width: 0px;
     padding-inline: calc(var(--spacing) * 2);
     font-size: var(--text-sm);
@@ -4422,6 +4423,370 @@
       max-width: calc(var(--spacing) * 15);
       padding-inline: calc(var(--spacing) * 1.5);
     }
+  }
+}
+.brand-portal {
+  display: block;
+  flex-shrink: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.brand-portal:hover {
+  background: transparent;
+}
+.brand-portal:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.php {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: #1a1a1c;
+  --php-mint: #f4f3f1;
+  --php-ink: #1a1a1c;
+  --php-icon: min(42vw, 168px);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: #050607;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: php-fade-in 180ms ease-out both;
+}
+.php *, .php *::before, .php *::after {
+  animation-duration: var(--php-dur);
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+.php > div, .php-center > * {
+  position: absolute;
+}
+.php-center {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.php-center > * {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+}
+.php-icon {
+  animation-name: php-arrival;
+  width: var(--php-icon);
+  height: var(--php-icon);
+  max-width: none;
+  filter: drop-shadow(0 18px 36px rgb(212 175 55 / 0.35));
+}
+.php-mint {
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, #fff9e6 0%, var(--php-mint) 55%, #e3e1de 100%);
+}
+.php-caption {
+  left: 50%;
+  top: calc(50% + var(--php-icon) / 2 + 28px);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.72);
+  color: var(--php-ink);
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation-name: php-caption-in;
+}
+.php-caption-small {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  opacity: 0.75;
+}
+.php-caption-name {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+@keyframes php-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes php-caption-in {
+  0%, 58% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  78%, 100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.php-fusion-bg {
+  inset: 0;
+  background: linear-gradient( 90deg, rgb(23 96 63 / 0.5) 0%, transparent 45%, transparent 55%, rgb(120 20 30 / 0.45) 100% ), radial-gradient(ellipse at 50% 50%, #1a1a20 0%, #070708 100%);
+}
+.php-fly {
+  position: absolute;
+  top: var(--php-start);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  translate: -50% -50%;
+  animation-timing-function: cubic-bezier(0.3, 0.1, 0.55, 1);
+  animation-delay: calc(var(--php-dur) * var(--php-delay, 0) - var(--php-dur) * 0.05);
+}
+.php-lane-0 {
+  --php-start: 12%;
+  --php-delay: 0;
+}
+.php-lane-1 {
+  --php-start: 27%;
+  --php-delay: 0.025;
+}
+.php-lane-2 {
+  --php-start: 43%;
+  --php-delay: 0.05;
+}
+.php-lane-3 {
+  --php-start: 59%;
+  --php-delay: 0;
+}
+.php-lane-4 {
+  --php-start: 75%;
+  --php-delay: 0.025;
+}
+.php-lane-5 {
+  --php-start: 89%;
+  --php-delay: 0.05;
+}
+.php-fly-left {
+  left: 50%;
+  animation-name: php-fly-left;
+}
+.php-fly-right {
+  left: 50%;
+  top: calc(100% - var(--php-start));
+  animation-name: php-fly-right;
+}
+@keyframes php-fly-left {
+  0% {
+    opacity: 0;
+    transform: translateX(-58vw) rotate(-40deg) scale(1.15);
+  }
+  8% {
+    opacity: 1;
+  }
+  46% {
+    opacity: 1;
+    transform: translateX(-4vw) rotate(200deg) scale(0.6);
+  }
+  52%, 100% {
+    opacity: 0;
+    transform: translateX(0) rotate(240deg) scale(0.1);
+    top: 50%;
+  }
+}
+@keyframes php-fly-right {
+  0% {
+    opacity: 0;
+    transform: translateX(58vw) rotate(30deg) scale(1.15);
+  }
+  8% {
+    opacity: 1;
+  }
+  46% {
+    opacity: 1;
+    transform: translateX(4vw) rotate(-210deg) scale(0.6);
+  }
+  52%, 100% {
+    opacity: 0;
+    transform: translateX(0) rotate(-250deg) scale(0.1);
+    top: 50%;
+  }
+}
+.php-chip {
+  width: clamp(48px, 10vw, 70px);
+  height: clamp(48px, 10vw, 70px);
+  border-radius: 50%;
+  background: #1f2937;
+  border: 6px dashed #f8fafc;
+  box-shadow: 0 0 0 3px #1f2937, 0 6px 16px rgb(0 0 0 / 0.5);
+}
+.php-chip.php-red {
+  background: #b91c1c;
+  box-shadow: 0 0 0 3px #b91c1c, 0 6px 16px rgb(0 0 0 / 0.5);
+}
+.php-chip-value {
+  display: grid;
+  place-items: center;
+  width: 75%;
+  height: 75%;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 50%;
+  color: #fff;
+  font: 700 12px system-ui, sans-serif;
+}
+.php-pcard {
+  width: clamp(48px, 10vw, 68px);
+  height: clamp(68px, 14vw, 96px);
+  border-radius: 7px;
+  background: #fff;
+  color: #111;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.5);
+  font-family: Georgia, serif;
+}
+.php-card-corner {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+}
+.php-card-corner small {
+  display: block;
+  color: inherit;
+  font-size: 12px;
+}
+.php-card-bottom {
+  inset: auto 6px 5px auto;
+  rotate: 180deg;
+}
+.php-card-suit {
+  font-size: 28px;
+}
+.php-pcard.php-red {
+  color: #dc2626;
+}
+.php-source {
+  width: calc(var(--php-icon) * 0.75);
+  height: calc(var(--php-icon) * 0.75);
+  max-width: none;
+  filter: drop-shadow(0 0 22px rgb(212 175 55 / 0.7));
+  animation-name: php-source;
+}
+@keyframes php-source {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.08);
+  }
+  38% {
+    transform: scale(0.95);
+  }
+  48%, 100% {
+    opacity: 0;
+    transform: scale(0.1) rotate(90deg);
+  }
+}
+.php-flash {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient( circle, #fff 0%, #fff 30%, rgb(255 251 214 / 0.9) 55%, transparent 72% );
+  animation-name: php-flash;
+}
+@keyframes php-flash {
+  0%, 44% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(6);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(40);
+  }
+  78%, 100% {
+    opacity: 0;
+    transform: scale(48);
+  }
+}
+.php-destination {
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, #fff9e6 0%, var(--php-mint) 55%, #e3e1de 100%);
+  animation-name: php-destination;
+}
+@keyframes php-destination {
+  0%, 52% {
+    opacity: 0;
+  }
+  62%, 100% {
+    opacity: 1;
+  }
+}
+.php-arrival {
+  animation-name: php-arrival;
+}
+@keyframes php-arrival {
+  0%, 52% {
+    opacity: 0;
+    transform: scale(0) rotate(-20deg);
+  }
+  64% {
+    opacity: 1;
+    transform: scale(1.22) rotate(6deg);
+  }
+  72% {
+    transform: scale(0.94) rotate(-2deg);
+  }
+  80%, 100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+.php-reduced {
+  background: var(--php-mint);
+}
+.php-reduced .php-caption, .php-reduced .php-center, .php-reduced .php-icon, .php-reduced .php-destination {
+  animation-name: php-fade-in;
+}
+.php::backdrop {
+  background: #050607;
+}
+@media (prefers-color-scheme: dark) {
+  .php {
+    --php-mint: #0d0d0f;
+    --php-ink: #f2f2f3;
+  }
+  .php-destination, .php-mint {
+    background: radial-gradient(circle at 50% 42%, #30281a 0%, #0d0d0f 70%);
+  }
+  .php-caption {
+    background: rgb(23 23 26 / 0.85);
   }
 }
 @property --tw-rotate-x {
