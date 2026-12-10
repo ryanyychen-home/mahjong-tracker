@@ -1030,6 +1030,20 @@ function trend() {
     range = max - min || 100,
     x = timeline.x,
     y = (v) => 220 - ((v - min) * 180) / range;
+  const lineLabels = series
+    .filter(({ values }) => values.length)
+    .map(({ p, values }) => ({ id: p.id, y: y(values.at(-1)) - 9 }))
+    .sort((a, b) => a.y - b.y);
+  for (let i = 1; i < lineLabels.length; i++) {
+    lineLabels[i].y = Math.max(lineLabels[i].y, lineLabels[i - 1].y + 16);
+  }
+  for (let i = lineLabels.length - 1; i >= 0; i--) {
+    lineLabels[i].y = Math.min(
+      lineLabels[i].y,
+      i === lineLabels.length - 1 ? 216 : lineLabels[i + 1].y - 16,
+    );
+  }
+  const labelY = new Map(lineLabels.map((label) => [label.id, label.y]));
   return /* HTML */ `
     <section id="trend" aria-label="輸贏走勢">
       <div class="trend-content">
@@ -1087,8 +1101,12 @@ function trend() {
                         </g>`;
                         })
                         .join('')}
-                      <text x="${x(values.length - 1) + 6}" y="${y(values.at(-1)) + 4}">
-                        ${i + 1}
+                      <text
+                        x="${x(values.length - 1) - 6}"
+                        y="${labelY.get(p.id)}"
+                        text-anchor="end"
+                      >
+                        ${esc(p.name)}
                       </text>
                     `;
                   })

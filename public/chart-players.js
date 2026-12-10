@@ -43,9 +43,7 @@ export function chartPlayerOptions(players, selected, style, query = '') {
 export function chartPlayerSelector(players, selected, style) {
   const chips = players.flatMap((player, index) =>
     selected.has(player.id)
-      ? [
-          `<span class="chart-player-chip">${lineSample(index, style)}${esc(player.name)} <span class="legend-number">· ${index + 1}</span></span>`,
-        ]
+      ? [`<span class="chart-player-chip">${lineSample(index, style)}${esc(player.name)}</span>`]
       : [],
   );
   return `<div class="chart-player-selector">

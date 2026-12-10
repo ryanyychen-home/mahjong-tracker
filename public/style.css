@@ -4459,7 +4459,7 @@
   border: 0;
   border-radius: 0;
   color: #1a1a1c;
-  --php-mint: #f4f3f1;
+  --php-surface: #f4f3f1;
   --php-ink: #1a1a1c;
   --php-icon: min(42vw, 168px);
   position: fixed;
@@ -4469,7 +4469,7 @@
   background: #050607;
   user-select: none;
   -webkit-user-select: none;
-  animation: php-fade-in 180ms ease-out both;
+  animation: php-fade-in 320ms ease-out both;
 }
 .php *, .php *::before, .php *::after {
   animation-duration: var(--php-dur);
@@ -4491,15 +4491,10 @@
   translate: -50% -50%;
 }
 .php-icon {
-  animation-name: php-arrival;
   width: var(--php-icon);
   height: var(--php-icon);
   max-width: none;
   filter: drop-shadow(0 18px 36px rgb(212 175 55 / 0.35));
-}
-.php-mint {
-  inset: 0;
-  background: radial-gradient(circle at 50% 42%, #fff9e6 0%, var(--php-mint) 55%, #e3e1de 100%);
 }
 .php-caption {
   left: 50%;
@@ -4517,12 +4512,6 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
-  animation-name: php-caption-in;
-}
-.php-caption-small {
-  font-size: 12px;
-  letter-spacing: 0.3em;
-  opacity: 0.75;
 }
 .php-caption-name {
   font-size: 20px;
@@ -4534,20 +4523,6 @@
     opacity: 0;
   }
 }
-@keyframes php-caption-in {
-  0%, 58% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.96);
-  }
-  78%, 100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-.php-fusion-bg {
-  inset: 0;
-  background: linear-gradient( 90deg, rgb(23 96 63 / 0.5) 0%, transparent 45%, transparent 55%, rgb(120 20 30 / 0.45) 100% ), radial-gradient(ellipse at 50% 50%, #1a1a20 0%, #070708 100%);
-}
 .php-fly {
   position: absolute;
   top: var(--php-start);
@@ -4558,95 +4533,38 @@
   animation-timing-function: cubic-bezier(0.3, 0.1, 0.55, 1);
   animation-delay: calc(var(--php-dur) * var(--php-delay, 0) - var(--php-dur) * 0.05);
 }
-.php-lane-0 {
-  --php-start: 12%;
-  --php-delay: 0;
-}
-.php-lane-1 {
-  --php-start: 27%;
-  --php-delay: 0.025;
-}
-.php-lane-2 {
-  --php-start: 43%;
-  --php-delay: 0.05;
-}
-.php-lane-3 {
-  --php-start: 59%;
-  --php-delay: 0;
-}
-.php-lane-4 {
-  --php-start: 75%;
-  --php-delay: 0.025;
-}
-.php-lane-5 {
-  --php-start: 89%;
-  --php-delay: 0.05;
-}
-.php-fly-left {
-  left: 50%;
-  animation-name: php-fly-left;
-}
-.php-fly-right {
-  left: 50%;
-  top: calc(100% - var(--php-start));
-  animation-name: php-fly-right;
-}
-@keyframes php-fly-left {
-  0% {
-    opacity: 0;
-    transform: translateX(-58vw) rotate(-40deg) scale(1.15);
-  }
-  8% {
-    opacity: 1;
-  }
-  46% {
-    opacity: 1;
-    transform: translateX(-4vw) rotate(200deg) scale(0.6);
-  }
-  52%, 100% {
-    opacity: 0;
-    transform: translateX(0) rotate(240deg) scale(0.1);
-    top: 50%;
-  }
-}
-@keyframes php-fly-right {
-  0% {
-    opacity: 0;
-    transform: translateX(58vw) rotate(30deg) scale(1.15);
-  }
-  8% {
-    opacity: 1;
-  }
-  46% {
-    opacity: 1;
-    transform: translateX(4vw) rotate(-210deg) scale(0.6);
-  }
-  52%, 100% {
-    opacity: 0;
-    transform: translateX(0) rotate(-250deg) scale(0.1);
-    top: 50%;
-  }
-}
 .php-chip {
+  --php-chip-color: #1f2937;
+  --php-chip-ink: #fff;
   width: clamp(48px, 10vw, 70px);
   height: clamp(48px, 10vw, 70px);
   border-radius: 50%;
-  background: #1f2937;
+  background: var(--php-chip-color);
   border: 6px dashed #f8fafc;
-  box-shadow: 0 0 0 3px #1f2937, 0 6px 16px rgb(0 0 0 / 0.5);
+  box-shadow: 0 0 0 3px var(--php-chip-color), 0 6px 16px rgb(0 0 0 / 0.5);
 }
 .php-chip.php-red {
-  background: #b91c1c;
-  box-shadow: 0 0 0 3px #b91c1c, 0 6px 16px rgb(0 0 0 / 0.5);
+  --php-chip-color: #b91c1c;
+}
+.php-chip.php-green {
+  --php-chip-color: #15803d;
+}
+.php-chip.php-blue {
+  --php-chip-color: #1d4ed8;
+}
+.php-chip.php-white {
+  --php-chip-color: #f8fafc;
+  --php-chip-ink: #1f2937;
+  border-color: #475569;
 }
 .php-chip-value {
   display: grid;
   place-items: center;
   width: 75%;
   height: 75%;
-  border: 1px solid rgb(255 255 255 / 0.7);
+  border: 1px solid currentColor;
   border-radius: 50%;
-  color: #fff;
+  color: var(--php-chip-ink);
   font: 700 12px system-ui, sans-serif;
 }
 .php-pcard {
@@ -4683,93 +4601,12 @@
 .php-pcard.php-red {
   color: #dc2626;
 }
-.php-source {
-  width: calc(var(--php-icon) * 0.75);
-  height: calc(var(--php-icon) * 0.75);
-  max-width: none;
-  filter: drop-shadow(0 0 22px rgb(212 175 55 / 0.7));
-  animation-name: php-source;
-}
-@keyframes php-source {
-  0% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  12% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  30% {
-    transform: scale(1.08);
-  }
-  38% {
-    transform: scale(0.95);
-  }
-  48%, 100% {
-    opacity: 0;
-    transform: scale(0.1) rotate(90deg);
-  }
-}
-.php-flash {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: radial-gradient( circle, #fff 0%, #fff 30%, rgb(255 251 214 / 0.9) 55%, transparent 72% );
-  animation-name: php-flash;
-}
-@keyframes php-flash {
-  0%, 44% {
-    opacity: 0;
-    transform: scale(0);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(6);
-  }
-  62% {
-    opacity: 1;
-    transform: scale(40);
-  }
-  78%, 100% {
-    opacity: 0;
-    transform: scale(48);
-  }
-}
 .php-destination {
   inset: 0;
-  background: radial-gradient(circle at 50% 50%, #fff9e6 0%, var(--php-mint) 55%, #e3e1de 100%);
-  animation-name: php-destination;
-}
-@keyframes php-destination {
-  0%, 52% {
-    opacity: 0;
-  }
-  62%, 100% {
-    opacity: 1;
-  }
-}
-.php-arrival {
-  animation-name: php-arrival;
-}
-@keyframes php-arrival {
-  0%, 52% {
-    opacity: 0;
-    transform: scale(0) rotate(-20deg);
-  }
-  64% {
-    opacity: 1;
-    transform: scale(1.22) rotate(6deg);
-  }
-  72% {
-    transform: scale(0.94) rotate(-2deg);
-  }
-  80%, 100% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
+  background: radial-gradient(circle at 50% 50%, #fff9e6 0%, var(--php-surface) 55%, #e3e1de 100%);
 }
 .php-reduced {
-  background: var(--php-mint);
+  background: var(--php-surface);
 }
 .php-reduced .php-caption, .php-reduced .php-center, .php-reduced .php-icon, .php-reduced .php-destination {
   animation-name: php-fade-in;
@@ -4779,14 +4616,419 @@
 }
 @media (prefers-color-scheme: dark) {
   .php {
-    --php-mint: #0d0d0f;
+    --php-surface: #0d0d0f;
     --php-ink: #f2f2f3;
   }
-  .php-destination, .php-mint {
+  .php-destination {
     background: radial-gradient(circle at 50% 42%, #30281a 0%, #0d0d0f 70%);
   }
   .php-caption {
     background: rgb(23 23 26 / 0.85);
+  }
+}
+.php-toss {
+  background: #04060c;
+  --php-ink: #c3fcf6;
+  --php-flight-dur: var(--php-dur);
+}
+.php-table-scene {
+  inset: 0;
+  animation-name: php-table-fade;
+}
+.php-table-scene > .php-mat {
+  width: 1600px;
+  height: 1000px;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  position: absolute;
+}
+@keyframes php-table-fade {
+  0%, 64% {
+    opacity: 1;
+  }
+  82%, 100% {
+    opacity: 0.18;
+  }
+}
+.php-toss .php-mat {
+  background: #04060c;
+}
+.php-toss .php-mat::before {
+  content: '';
+  position: absolute;
+  inset: 130px 160px;
+  border: 2px solid #a2f8f0;
+  border-radius: 45% / 32%;
+  background: url('/poker-mat-center.svg') center / 640px auto no-repeat, repeating-linear-gradient(117deg, rgb(255 255 255 / 0.012) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 35%, #101420, #080b14 80%);
+  box-shadow: 0 0 0 3px rgb(128 239 231 / 0.07), inset 0 0 24px rgb(0 0 0 / 0.18);
+}
+.php-toss .php-fly {
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  --toss-hand: -14vw;
+  --toss-spin: -35deg;
+  --toss-flip: 290deg;
+  --toss-start-spin: -100deg;
+  animation-name: php-hand-toss;
+  animation-duration: var(--php-flight-dur);
+  animation-delay: calc(var(--php-flight-dur) * var(--php-delay));
+  animation-timing-function: linear;
+  backface-visibility: visible;
+  will-change: transform;
+  filter: drop-shadow(0 18px 12px rgb(0 0 0 / 0.3));
+}
+.php-toss .php-fly-right {
+  --toss-hand: 16vw;
+  --toss-spin: 28deg;
+  --toss-flip: -350deg;
+  --toss-start-spin: 110deg;
+  --card-flip: -350deg;
+  --card-rest: -720deg;
+}
+.php-toss .php-lane-0 {
+  --toss-x: -33vw;
+  --toss-y: -20vh;
+  --toss-spin: -18deg;
+  --php-delay: 0;
+}
+.php-toss .php-lane-1 {
+  --toss-x: -15vw;
+  --toss-y: -36vh;
+  --php-delay: 0.025;
+}
+.php-toss .php-lane-2 {
+  --toss-x: 34vw;
+  --toss-y: -12vh;
+  --toss-spin: 63deg;
+  --php-delay: 0.06;
+}
+.php-toss .php-lane-3 {
+  --toss-x: 26vw;
+  --toss-y: 29vh;
+  --toss-spin: -76deg;
+  --php-delay: 0.035;
+}
+.php-toss .php-lane-4 {
+  --toss-x: -17vw;
+  --toss-y: 31vh;
+  --php-delay: 0.01;
+}
+.php-toss .php-lane-5 {
+  --toss-x: -10vw;
+  --toss-y: 36vh;
+  --toss-spin: 102deg;
+  --php-delay: 0.075;
+}
+.php-toss .php-lane-6 {
+  --toss-x: -7vw;
+  --toss-y: -24vh;
+  --php-delay: 0.045;
+}
+.php-toss .php-lane-7 {
+  --toss-x: -28vw;
+  --toss-y: 5vh;
+  --toss-spin: 41deg;
+  --php-delay: 0.09;
+}
+.php-toss .php-fly-right.php-lane-0 {
+  --toss-x: 29vw;
+  --toss-y: -25vh;
+}
+.php-toss .php-fly-right.php-lane-1 {
+  --toss-x: -5vw;
+  --toss-y: -37vh;
+  --toss-spin: -51deg;
+}
+.php-toss .php-fly-right.php-lane-2 {
+  --toss-x: -37vw;
+  --toss-y: 28vh;
+  --toss-spin: 127deg;
+}
+.php-toss .php-fly-right.php-lane-3 {
+  --toss-x: 30vw;
+  --toss-y: 15vh;
+}
+.php-toss .php-fly-right.php-lane-4 {
+  --toss-x: 24vw;
+  --toss-y: -38vh;
+  --toss-spin: -94deg;
+}
+.php-toss .php-fly-right.php-lane-5 {
+  --toss-x: 40vw;
+  --toss-y: 34vh;
+}
+.php-toss .php-fly-right.php-lane-6 {
+  --toss-x: 37vw;
+  --toss-y: 7vh;
+  --toss-spin: 17deg;
+}
+.php-toss .php-fly-right.php-lane-7 {
+  --toss-x: 6vw;
+  --toss-y: 39vh;
+  --toss-spin: -141deg;
+}
+.php-toss .php-lane-8 {
+  --toss-x: 9vw;
+  --toss-y: -30vh;
+  --toss-spin: 72deg;
+  --php-delay: 0.015;
+}
+.php-toss .php-lane-9 {
+  --toss-x: -24vw;
+  --toss-y: -8vh;
+  --toss-spin: -114deg;
+  --php-delay: 0.055;
+}
+.php-toss .php-lane-10 {
+  --toss-x: -34vw;
+  --toss-y: 16vh;
+  --toss-spin: 29deg;
+  --php-delay: 0.085;
+}
+.php-toss .php-lane-11 {
+  --toss-x: 37vw;
+  --toss-y: 35vh;
+  --toss-spin: -43deg;
+  --php-delay: 0.03;
+}
+.php-toss .php-lane-12 {
+  --toss-x: -19vw;
+  --toss-y: -31vh;
+  --toss-spin: 151deg;
+  --php-delay: 0.07;
+}
+.php-toss .php-fly-right.php-lane-8 {
+  --toss-x: -38vw;
+  --toss-y: -34vh;
+  --toss-spin: -27deg;
+}
+.php-toss .php-fly-right.php-lane-9 {
+  --toss-x: 19vw;
+  --toss-y: 11vh;
+  --toss-spin: 98deg;
+}
+.php-toss .php-fly-right.php-lane-10 {
+  --toss-x: -3vw;
+  --toss-y: 25vh;
+  --toss-spin: -62deg;
+}
+.php-toss .php-fly-right.php-lane-11 {
+  --toss-x: 39vw;
+  --toss-y: -25vh;
+  --toss-spin: 134deg;
+}
+.php-toss .php-fly-right.php-lane-12 {
+  --toss-x: -25vw;
+  --toss-y: 39vh;
+  --toss-spin: -83deg;
+}
+@keyframes php-hand-toss {
+  0% {
+    opacity: 0;
+    transform: perspective(800px) translate(var(--toss-hand), 85vh) rotateX(var(--toss-launch-tilt, 65deg)) rotateZ(var(--toss-start-spin)) scale(3.8);
+    animation-timing-function: cubic-bezier(0.12, 0.5, 0.3, 1);
+  }
+  6% {
+    opacity: 1;
+  }
+  28% {
+    opacity: 1;
+    transform: perspective(800px) translate(calc(var(--toss-x) * 0.85 * var(--php-spread, 1)), calc(var(--toss-y) - 15vh)) rotateX(var(--toss-flip)) rotateZ(calc(var(--toss-spin) - 50deg)) scale(1.35);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+  }
+  43% {
+    opacity: 1;
+    transform: perspective(800px) translate(calc(var(--toss-x) * var(--php-spread, 1)), var(--toss-y)) rotateX(0deg) rotateZ(var(--toss-spin)) scale(0.95, 0.88);
+    animation-timing-function: ease-out;
+  }
+  48% {
+    transform: perspective(800px) translate(calc(var(--toss-x) * var(--php-spread, 1)), calc(var(--toss-y) - 2vh)) rotateX(var(--toss-bounce-tilt, 16deg)) rotateZ(calc(var(--toss-spin) + 5deg)) scale(0.98);
+    animation-timing-function: ease-in;
+  }
+  54%, 62% {
+    opacity: 1;
+    transform: perspective(800px) translate(calc(var(--toss-x) * var(--php-spread, 1)), var(--toss-y)) rotateX(0deg) rotateZ(calc(var(--toss-spin) + 8deg)) scale(0.94);
+  }
+  82%, 100% {
+    opacity: 1;
+    transform: perspective(800px) translate(calc(var(--toss-x) * var(--php-spread, 1)), var(--toss-y)) rotateX(0deg) rotateZ(calc(var(--toss-spin) + 8deg)) scale(0.94);
+  }
+}
+.php-toss .php-destination {
+  display: none;
+}
+.php-toss .php-center {
+  z-index: 3;
+}
+.php-toss .php-icon {
+  animation-name: php-table-logo;
+}
+.php-toss .php-glow {
+  border-radius: 50%;
+  width: min(72vw, 420px);
+  height: min(72vw, 420px);
+  background: radial-gradient(circle, rgb(212 175 55 / 0.25), transparent 67%);
+  animation-name: php-table-glow;
+}
+.php-toss .php-caption {
+  z-index: 4;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation-name: php-table-caption;
+}
+@keyframes php-table-logo {
+  0%, 54% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.8);
+  }
+  76% {
+    opacity: 1;
+    transform: translateY(0) scale(1.04);
+  }
+  87%, 100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes php-table-glow {
+  0%, 50% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  78%, 100% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+@keyframes php-table-caption {
+  0%, 67% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  86%, 100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.php-toss .php-pcard {
+  --toss-launch-tilt: 0deg;
+  --toss-flip: 0deg;
+  --toss-bounce-tilt: 0deg;
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+  transform-style: preserve-3d;
+}
+.php-card-body {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  animation-name: php-card-flip;
+  animation-duration: var(--php-flight-dur);
+  animation-delay: calc(var(--php-flight-dur) * var(--php-delay));
+  animation-timing-function: linear;
+}
+@keyframes php-card-flip {
+  0% {
+    transform: perspective(800px) rotateX(65deg);
+    animation-timing-function: cubic-bezier(0.12, 0.5, 0.3, 1);
+  }
+  28% {
+    transform: perspective(800px) rotateX(var(--card-flip, 290deg));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+  }
+  43% {
+    transform: perspective(800px) rotateX(var(--card-rest, 720deg));
+  }
+  48% {
+    transform: perspective(800px) rotateX(calc(var(--card-rest, 720deg) + 16deg));
+  }
+  54%, 100% {
+    transform: perspective(800px) rotateX(var(--card-rest, 720deg));
+  }
+}
+.php-card-front, .php-card-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.5);
+}
+.php-card-front {
+  background: #fff;
+  transform: translateZ(0.2px);
+}
+.php-card-back {
+  --card-back-ink: #17488a;
+  border: 3px solid #fff;
+  background: repeating-linear-gradient( 45deg, transparent 0 3px, rgb(255 255 255 / 0.48) 3px 4px, transparent 4px 7px ), repeating-linear-gradient( -45deg, transparent 0 3px, rgb(255 255 255 / 0.48) 3px 4px, transparent 4px 7px ), var(--card-back-ink);
+  transform: rotateY(180deg) translateZ(0.2px);
+}
+.php-card-back.php-back-red {
+  --card-back-ink: #a61e2b;
+}
+.php-card-back::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px var(--card-back-ink);
+}
+.php-card-back::after {
+  content: '✥\a✥';
+  white-space: pre;
+  color: #fff;
+  background: var(--card-back-ink);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  border-radius: 50%;
+  padding: 1px 4px;
+  font: 20px/1.3 Georgia, serif;
+  text-align: center;
+}
+@media (max-width: 639px) {
+  .php-toss {
+    --php-spread: 0.9;
+  }
+  .php-toss .php-chip {
+    width: 36px;
+    height: 36px;
+    border-width: 4px;
+  }
+  .php-toss .php-chip-value {
+    font-size: 10px;
+  }
+  .php-toss .php-pcard {
+    width: 38px;
+    height: 54px;
+  }
+  .php-toss .php-card-corner {
+    top: 2px;
+    left: 3px;
+    font-size: 9px;
+  }
+  .php-toss .php-card-corner small {
+    font-size: 7px;
+  }
+  .php-toss .php-card-bottom {
+    inset: auto 3px 2px auto;
+  }
+  .php-toss .php-card-suit {
+    font-size: 16px;
+  }
+  .php-toss .php-card-back {
+    border-width: 2px;
+  }
+  .php-toss .php-card-back::after {
+    font-size: 14px;
+    line-height: 1.2;
   }
 }
 @property --tw-rotate-x {
