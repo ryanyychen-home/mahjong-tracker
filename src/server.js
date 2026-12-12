@@ -9,6 +9,7 @@ import { isAppPath } from '../public/router.js';
 import { sessionPhase, sessionStartTime } from '../public/session-time.js';
 import { paymentService } from './payments.js';
 import { gameResultService } from './game-results.js';
+import { avatarBodyLimit, avatarStorage, encodeAvatar } from './avatars.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -105,13 +106,14 @@ export function createApp({
     }
   };
   const payments = paymentService(db);
+  const avatars = avatarStorage(dbPath === ':memory:' ? null : resolve(dirname(dbPath), 'avatars'));
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     );
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -174,6 +176,16 @@ export function createApp({
         res.end(JSON.stringify({ ok: !!get('SELECT 1') }));
         return;
       }
+      const avatarRoute = /^\/api\/avatars\/([a-zA-Z0-9_-]+)$/.exec(url.pathname);
+      if (req.method === 'GET' && avatarRoute) {
+        const photo = avatars.read(avatarRoute[1]);
+        if (!photo) fail(404, '找不到玩家照片。');
+        res.setHeader('Content-Type', 'image/webp');
+        if (url.searchParams.get('v') === photo.version)
+          res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+        res.end(photo.bytes);
+        return;
+      }
       if (req.method !== 'GET') {
         if (req.headers['sec-fetch-site'] === 'cross-site') fail(403, '請從本站進行操作。');
         if (
@@ -186,9 +198,10 @@ export function createApp({
           fail(415, '請使用 JSON。');
       }
       let raw = '';
+      const bodyLimit = url.pathname === '/api/profile/avatar' ? avatarBodyLimit : 16384;
       for await (const chunk of req) {
         raw += chunk;
-        if (raw.length > 16384) fail(413, '資料過長。');
+        if (raw.length > bodyLimit) fail(413, '資料過長。');
       }
       let body = {};
       try {
@@ -254,13 +267,15 @@ export function createApp({
       };
       let result = { ok: true };
       if (req.method === 'GET' && url.pathname === '/api/state') {
+        const players = all(
+          'SELECT id,name,zelle,created_at,version FROM players ORDER BY created_at,id',
+        );
+        const avatarVersions = new Map(players.map(({ id }) => [id, avatars.version(id)]));
         result = {
           assetVersion,
           playerId: device.player_id,
           admin: device.admin_until > now,
-          players: all(
-            'SELECT id,name,zelle,created_at,version FROM players ORDER BY created_at,id',
-          ),
+          players: players.map((p) => ({ ...p, avatarVersion: avatarVersions.get(p.id) })),
           sessions: all(
             'SELECT * FROM sessions WHERE deleted_at IS NULL ORDER BY date,created_at,id',
           ).map((s) => ({
@@ -270,6 +285,7 @@ export function createApp({
               s.id,
             ).map((p) => ({
               ...p,
+              avatarVersion: avatarVersions.get(p.id),
               ...(s.recording_mode === 'ranges'
                 ? {
                     entries: all(
@@ -304,6 +320,15 @@ export function createApp({
       } else if (req.method === 'POST' && url.pathname === '/api/profile') {
         if (!get('SELECT 1 FROM players WHERE id=?', body.playerId)) fail(400, '請選擇現有玩家。');
         run('UPDATE devices SET player_id=? WHERE token_hash=?', body.playerId, hash(token));
+      } else if (req.method === 'POST' && url.pathname === '/api/profile/avatar') {
+        const id = player();
+        if (body.playerId !== id) fail(409, '目前玩家已切換，請重新開啟個人資料。');
+        const bytes = await encodeAvatar(body.png);
+        if (!bytes) fail(400, '請選擇有效的照片（最多 2 MB）。');
+        const current = get('SELECT player_id FROM devices WHERE token_hash=?', hash(token));
+        if (current?.player_id !== id) fail(409, '目前玩家已切換，請重新開啟個人資料。');
+        if (!avatars.replace(id, bytes)) fail(503, '目前無法儲存玩家照片。');
+        result.avatarVersion = avatars.version(id);
       } else if (req.method === 'POST' && url.pathname === '/api/profile/update') {
         transaction(() => {
           const id = player();

@@ -12,6 +12,11 @@ export function playerLink(player) {
   return `<a class="player-link" href="/players/${escapeHtml(player.id)}" title="查看${escapeHtml(player.name)}的玩家頁面"><span class="player-link-name">${escapeHtml(player.name)}</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 4 4 4-4 4"/></svg></a>`;
 }
 
+export function playerAvatarContent({ id, name, avatarVersion }) {
+  if (!avatarVersion) return escapeHtml(name.slice(0, 1));
+  return `<img src="/api/avatars/${encodeURIComponent(id)}?v=${encodeURIComponent(avatarVersion)}" alt="" />`;
+}
+
 export function playerAvatars(participants, currentPlayerId) {
   const visible = participants.slice(0, 6);
   const current = participants.find((p) => p.id === currentPlayerId);
@@ -20,7 +25,7 @@ export function playerAvatars(participants, currentPlayerId) {
     visible
       .map((p) => {
         const label = `${p.name}${p.id === currentPlayerId ? ' · 你已參與此牌局' : ''}`;
-        return `<span class="avatar ${p.id === currentPlayerId ? 'avatar-self' : ''}" role="img" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${escapeHtml(p.name.slice(0, 1))}</span>`;
+        return `<span class="avatar ${p.id === currentPlayerId ? 'avatar-self' : ''}" role="img" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${playerAvatarContent(p)}</span>`;
       })
       .join('') || '<span class="muted">等待玩家加入</span>'
   }${participants.length > 6 ? `<span aria-label="其他 ${participants.length - 6} 位玩家">+${participants.length - 6}</span>` : ''}</div>`;

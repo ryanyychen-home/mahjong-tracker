@@ -20,6 +20,7 @@ done
 docker exec -i "$container" node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
+import sharp from 'sharp';
 assert.equal(process.getuid(), 1000);
 const origin = 'http://127.0.0.1:3000';
 for (const path of ['/api/health', '/api/state', '/api/payments', '/sessions', '/rankings', '/payments',
@@ -31,6 +32,25 @@ for (const path of ['/api/health', '/api/state', '/api/payments', '/sessions', '
 const manifest = await (await fetch(origin + '/manifest.webmanifest')).json();
 assert.equal(manifest.scope, '/');
 assert.equal(manifest.display, 'standalone');
+const post = (path, body, cookie = '') => fetch(origin + path, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', cookie },
+  body: JSON.stringify(body),
+});
+const created = await post('/api/players', { name: 'Photo tester' });
+assert.equal(created.status, 200);
+const cookie = created.headers.get('set-cookie').split(';')[0];
+const { playerId } = await (await fetch(origin + '/api/state', { headers: { cookie } })).json();
+const file = await sharp({ create: { width: 256, height: 256, channels: 3, background: '#246' } })
+  .png().toBuffer();
+const uploaded = await post('/api/profile/avatar', { playerId, png: file.toString('base64') }, cookie);
+assert.equal(uploaded.status, 200);
+const { avatarVersion } = await uploaded.json();
+const photo = await fetch(origin + '/api/avatars/' + playerId + '?v=' + avatarVersion);
+assert.equal(photo.status, 200);
+assert.equal(photo.headers.get('content-type'), 'image/webp');
+assert.equal((await sharp(Buffer.from(await photo.arrayBuffer())).metadata()).format, 'webp');
+assert.deepEqual(readdirSync('/data/avatars'), [playerId + '.webp']);
 console.log('Image serves all app pages, APIs, modules, icons, and font as non-root.');
 JS
 docker exec "$container" node src/backup.js

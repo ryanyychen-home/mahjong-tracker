@@ -2,10 +2,12 @@ import {
   escapeHtml as esc,
   pencilIcon,
   playerLink,
+  playerAvatarContent,
   playerAvatars,
   setFieldWarning,
   fieldValidationMessage,
 } from './ui.js';
+import { prepareProfilePhoto } from './avatar-photo.js';
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import {
   renderSession,
@@ -279,14 +281,26 @@ function currentProfileModal() {
     ${appearanceSettings()}
     <section class="profile-settings-card">
       <div class="profile-settings-summary">
-        <span
-          id="profile-avatar"
-          class="avatar profile-settings-avatar"
-          role="img"
-          aria-label="${esc(player.name)}的玩家圖示"
-        >
-          ${esc(player.name.slice(0, 1))}
-        </span>
+        <div class="profile-photo">
+          <span
+            id="profile-avatar"
+            class="avatar profile-settings-avatar"
+            role="img"
+            aria-label="${esc(player.name)}的玩家圖示"
+          >
+            ${playerAvatarContent(player)}
+          </span>
+          <button
+            id="edit-profile-photo"
+            class="profile-photo-edit"
+            type="button"
+            aria-label="更換照片"
+            title="更換照片"
+          >
+            ${pencilIcon}
+          </button>
+          <input id="profile-photo-file" type="file" accept="image/*" hidden />
+        </div>
         <div class="profile-settings-identity">
           <div class="profile-settings-name">
             <div id="profile-name-display">
@@ -369,6 +383,8 @@ function currentProfileModal() {
   const zelleInput = $('#edit-zelle');
   const zelleFeedback = $('#edit-zelle-feedback');
   const avatar = $('#profile-avatar');
+  const photoButton = $('#edit-profile-photo');
+  const photoInput = $('#profile-photo-file');
   const finishNameEdit = () => {
     nameInput.value = player.name;
     nameInput.setCustomValidity('');
@@ -412,6 +428,32 @@ function currentProfileModal() {
     setFieldWarning(nameInput, nameFeedback, message);
   });
   let saving = false;
+  const buttons = [...card.querySelectorAll('button')];
+  photoButton.onclick = () => photoInput.click();
+  photoInput.oncancel = () => photoButton.focus({ preventScroll: true });
+  photoInput.onchange = async () => {
+    const file = photoInput.files[0];
+    photoInput.value = '';
+    if (!file || saving) return;
+    saving = true;
+    buttons.forEach((button) => (button.disabled = true));
+    try {
+      const png = await prepareProfilePhoto(file).catch(() => {
+        throw new Error('無法處理這張照片，請選擇其他圖片。');
+      });
+      if (!card.isConnected || !$('#modal').open) return;
+      const { avatarVersion } = await api('profile/avatar', { playerId: player.id, png });
+      player.avatarVersion = avatarVersion;
+      avatar.innerHTML = playerAvatarContent(player);
+      await refresh();
+      toast('玩家照片已更新。');
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      saving = false;
+      buttons.forEach((button) => (button.disabled = false));
+    }
+  };
   const bindProfileField = (form, field) => {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -420,7 +462,6 @@ function currentProfileModal() {
       const value = new FormData(form).get(field);
       const input = form.elements[field];
       input.disabled = true;
-      const buttons = [...card.querySelectorAll('button')];
       buttons.forEach((button) => (button.disabled = true));
       try {
         await api('profile/update', {
@@ -436,7 +477,7 @@ function currentProfileModal() {
           state.players.find((p) => p.id === player.id),
         );
         nameText.textContent = player.name;
-        avatar.textContent = player.name.slice(0, 1);
+        avatar.innerHTML = playerAvatarContent(player);
         avatar.setAttribute('aria-label', `${player.name}的玩家圖示`);
         if (field === 'name') finishNameEdit();
         else {
@@ -866,7 +907,12 @@ function playerPage(id) {
   const historyLimit = twoColumnSessions.matches ? 6 : 3;
   return /* HTML */ `
     <a href="${esc(back.href)}" class="back-button" data-profile-back>← ${back.label}</a>
-    <h1>${esc(p.name)}</h1>
+    <h1 class="player-page-heading">
+      <span class="avatar profile-settings-avatar" aria-hidden="true">
+        ${playerAvatarContent(p)}
+      </span>
+      ${esc(p.name)}
+    </h1>
     <p class="profile-zelle">Zelle：${esc(formatZelle(p.zelle) || '尚未填寫')}</p>
     <div class="stats">
       <div class="stat">
@@ -1298,6 +1344,8 @@ $('#identity').onclick = () => {
 $('.close').onclick = dismissModal;
 enableLightDismiss($('#modal'), dismissModal);
 $('#modal').addEventListener('cancel', (event) => {
+  // File inputs bubble their own cancel event through the dialog.
+  if (event.target !== event.currentTarget) return;
   event.preventDefault();
   dismissModal();
 });

@@ -702,7 +702,10 @@
     @apply mt-3;
   }
   .avatar {
-    @apply inline-grid size-8 place-items-center rounded-full bg-lavender text-xs text-lavender-ink;
+    @apply inline-grid size-8 place-items-center overflow-hidden rounded-full bg-lavender text-xs text-lavender-ink;
+  }
+  .avatar img {
+    @apply size-full object-cover;
   }
   .avatar.avatar-self {
     @apply bg-ranking-strip text-ink ring-[3px] ring-ranking-strip-line ring-offset-2 ring-offset-card;
@@ -832,6 +835,21 @@
   }
   .profile-settings-avatar {
     @apply size-12 shrink-0 text-lg;
+  }
+  .profile-photo {
+    @apply relative inline-grid shrink-0;
+  }
+  .profile-photo-edit {
+    @apply absolute inset-0 grid size-full place-items-end rounded-full border-0 bg-transparent p-0 hover:bg-transparent;
+  }
+  .profile-photo-edit svg {
+    @apply size-6 translate-x-0.5 translate-y-0.5 rounded-full bg-lavender p-1 text-lavender-ink ring-2 ring-card;
+  }
+  .profile-photo-edit:hover svg {
+    @apply bg-lavender-hover;
+  }
+  .player-page-heading {
+    @apply flex items-center gap-3;
   }
   .profile-settings-identity {
     @apply flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1;

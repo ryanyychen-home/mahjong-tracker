@@ -1615,11 +1615,17 @@
     width: calc(var(--spacing) * 8);
     height: calc(var(--spacing) * 8);
     place-items: center;
+    overflow: hidden;
     border-radius: calc(infinity * 1px);
     background-color: var(--lavender);
     font-size: var(--text-xs);
     line-height: var(--tw-leading, var(--text-xs--line-height));
     color: var(--lavender-ink);
+  }
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .avatar.avatar-self {
     background-color: var(--ranking-strip);
@@ -1965,6 +1971,51 @@
     flex-shrink: 0;
     font-size: var(--text-lg);
     line-height: var(--tw-leading, var(--text-lg--line-height));
+  }
+  .profile-photo {
+    position: relative;
+    display: inline-grid;
+    flex-shrink: 0;
+  }
+  .profile-photo-edit {
+    position: absolute;
+    inset: 0px;
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: end;
+    border-radius: calc(infinity * 1px);
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+    background-color: transparent;
+    padding: 0px;
+    &:hover {
+      @media (hover: hover) {
+        background-color: transparent;
+      }
+    }
+  }
+  .profile-photo-edit svg {
+    width: calc(var(--spacing) * 6);
+    height: calc(var(--spacing) * 6);
+    --tw-translate-x: calc(var(--spacing) * 0.5);
+    --tw-translate-y: calc(var(--spacing) * 0.5);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+    border-radius: calc(infinity * 1px);
+    background-color: var(--lavender);
+    padding: var(--spacing);
+    color: var(--lavender-ink);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+    --tw-ring-color: var(--card);
+  }
+  .profile-photo-edit:hover svg {
+    background-color: var(--lavender-hover);
+  }
+  .player-page-heading {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 3);
   }
   .profile-settings-identity {
     display: flex;

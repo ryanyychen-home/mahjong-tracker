@@ -18,5 +18,8 @@
     "@tailwindcss/cli": "4.3.5",
     "prettier": "3.6.2",
     "tailwindcss": "4.3.5"
+  },
+  "dependencies": {
+    "sharp": "0.35.6"
   }
 }

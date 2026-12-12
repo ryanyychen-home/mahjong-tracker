@@ -9,7 +9,7 @@ A mobile-friendly mahjong tracker in Traditional Chinese for recording results, 
 - **牌局大廳** — Join sessions, enter net points, participation, and optional 心得 notes, and browse settled history.
 - **排行與走勢** — Compare total points, points per game, and cumulative trends.
 - **付款與收款** — View outstanding USD balances and a payment plan that minimizes transfers. Zero balances appear in a separate table.
-- Remembered player profiles, editable names and Zelle details, and light/system/dark themes.
+- Remembered player profiles with editable photos, names and Zelle details, and light/system/dark themes.
 
 Players can remove their own results before settlement and leave a session once they have no result recorded. They can rejoin later.
 
@@ -18,6 +18,8 @@ New sessions offer **按將分段記錄**: report one game or a consecutive rang
 Admins can add existing players to future or live sessions from **加入其他玩家**, without switching their own profile. Added players start without results and must have complete results before settlement. Settled sessions must be reopened before adding players.
 
 Players select a profile without verification. Profile information is public. Admin access is separate and stays with the browser when switching players.
+
+To add or replace a photo, open **個人設定** and tap the pencil on your profile icon. Photos are stored alongside SQLite in `avatars/<player-id>.webp` and stay attached when players rename themselves.
 
 ## Results and payments
 
@@ -62,6 +64,7 @@ To roll back, restore a previously verified image digest in `k8s/kustomization.y
 - Database storage persists across deployments. Three previous deployment revisions are retained.
 - Daily backups run at **3 AM PST / 4 AM PDT**, keeping the **30 newest snapshots** and checking each for integrity.
 - Backups are stored in `/backups` on the dedicated **5 GiB `mahjong-backups` volume**. They remain on the same server; no off-server backup is configured.
+- The daily job backs up SQLite. Include the adjacent `avatars/` directory when backing up or moving player photos.
 - Before restoring or importing data, back up the current database and stop app writes. Deployment rollback does not restore database contents.
 
 The confirmed 2026 historical data is in [imports/legacy-2026.csv](imports/legacy-2026.csv). The [import script](scripts/import-legacy-2026.js) supports `--dry-run` for review before `--apply`.
