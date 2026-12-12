@@ -54,14 +54,17 @@ import {
 let chartRange = defaultChartRange();
 let chartRangePreset = '7';
 let paymentView = null,
-  paymentLoading = false,
-  paymentError = '',
-  paymentRequest = 0;
+  paymentError = '';
 let state,
   chartPlayers = new Set(),
   chartPlayerId,
   chartSelection = null;
 let stateRequest = 0;
+let resumeRequest = null;
+let pageVisit = 0;
+let pageLoading = false;
+let pageReady = false;
+let lobbyHistoryExpanded = false;
 let refreshingApp = false;
 const loadedAssetVersion = new URL(import.meta.url).searchParams.get('v');
 let disposeQuoteCanvas = () => {};
@@ -105,7 +108,7 @@ async function api(path, body) {
   const r = await fetch(
     '/api/' + path,
     body === undefined
-      ? {}
+      ? { cache: 'no-store' }
       : {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -119,43 +122,35 @@ async function api(path, body) {
 function refreshBlocked() {
   return $('#modal').open || Boolean($('#app form[data-dirty="true"]'));
 }
-async function refresh({ manual = false } = {}) {
-  const request = ++stateRequest;
-  const onPayments = manual && resolveRoute(location.pathname).page === 'payments';
-  const [nextState, nextPayments] = await Promise.all([
+async function refresh({ manual = false, resume = false } = {}) {
+  if (resume && (!pageReady || refreshingApp || refreshBlocked())) return;
+  const previousState = state;
+  const request = resume ? stateRequest : ++stateRequest;
+  const onPayments = resolveRoute(location.pathname).page === 'payments';
+  const [nextState, payments] = await Promise.all([
     api('state'),
-    onPayments ? api('payments') : null,
+    onPayments
+      ? api('payments').then(
+          (view) => ({ view }),
+          (error) => ({ error: error.message }),
+        )
+      : null,
   ]);
   if (request !== stateRequest || (manual && refreshBlocked())) return;
+  if (resume && (state !== previousState || document.hidden || refreshBlocked())) return;
   if (manual && loadedAssetVersion && nextState.assetVersion !== loadedAssetVersion) {
     window.location.reload();
     return;
   }
+  const firstLoad = !state;
   state = nextState;
   state.players.sort(comparePlayerNames);
-  paymentView = nextPayments;
-  paymentError = '';
-  paymentRequest++;
-  paymentLoading = false;
+  paymentView = payments?.view ?? null;
+  paymentError = payments?.error ?? '';
+  pageReady = true;
   render();
-}
-async function loadPayments() {
-  const request = ++paymentRequest;
-  paymentLoading = true;
-  try {
-    const view = await api('payments');
-    if (request === paymentRequest) {
-      paymentView = view;
-      paymentError = '';
-    }
-  } catch (error) {
-    if (request === paymentRequest) paymentError = error.message;
-  } finally {
-    if (request === paymentRequest) {
-      paymentLoading = false;
-      if (resolveRoute(location.pathname).page === 'payments') render();
-    }
-  }
+  if (firstLoad && !state.playerId && !$('#modal').open) profileModal();
+  return true;
 }
 let modalDismiss = null;
 function modal(html, { onDismiss = null } = {}) {
@@ -213,7 +208,7 @@ function refreshAppButton() {
   return `<button type="button" class="app-refresh${refreshingApp ? ' is-refreshing' : ''}" data-refresh-app aria-label="重新整理" title="重新整理" ${refreshingApp ? 'disabled aria-busy="true"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"/></svg></button>`;
 }
 async function refreshApp() {
-  if (refreshingApp) return;
+  if (refreshingApp || pageLoading) return;
   if (refreshBlocked()) {
     toast('請先儲存成績或關閉視窗，再重新整理。');
     return;
@@ -1197,7 +1192,16 @@ function trend() {
   `;
 }
 function render() {
+  if (!pageReady) return;
   const route = resolveRoute(location.pathname);
+  const lobbyHistory = $('.session-history:not(.profile-session-history)');
+  if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
+  const historySelector =
+    route.page === 'player'
+      ? '.profile-session-history'
+      : '.session-history:not(.profile-session-history)';
+  const historyExpanded =
+    route.page === 'sessions' ? lobbyHistoryExpanded : $(historySelector)?.open;
   const content =
     route.page === 'sessions'
       ? home()
@@ -1205,7 +1209,6 @@ function render() {
         ? rankings()
         : route.page === 'payments'
           ? renderPayments(paymentView, state, {
-              loading: paymentLoading,
               error: paymentError,
               view: location.hash.slice(1),
             })
@@ -1216,29 +1219,48 @@ function render() {
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
   disposeQuoteCanvas();
   $('#app').innerHTML = nav(route.section) + content;
+  if (historyExpanded && $(historySelector)) $(historySelector).open = true;
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
   document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
-  if (route.page === 'payments' && !paymentView && !paymentLoading && !paymentError)
-    void loadPayments();
+}
+async function visitPage({ focusHeading = false } = {}) {
+  const visit = ++pageVisit;
+  const route = resolveRoute(location.pathname);
+  const lobbyHistory = $('.session-history:not(.profile-session-history)');
+  if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
+  pageLoading = true;
+  pageReady = false;
+  disposeQuoteCanvas();
+  disposeQuoteCanvas = () => {};
+  $('#app').innerHTML = nav(route.section) + '<p class="empty" role="status">正在載入資料…</p>';
+  scrollToPage();
+  try {
+    if (!(await refresh()) || visit !== pageVisit) return;
+    const heading = $('#app h1');
+    if (focusHeading && heading && !location.hash) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  } catch (error) {
+    if (visit !== pageVisit || pageReady) return;
+    $('#app').innerHTML =
+      nav(route.section) +
+      '<div class="empty" role="alert">暫時無法載入資料，請重新整理再試。</div>';
+    toast(error.message);
+  } finally {
+    if (visit === pageVisit) pageLoading = false;
+  }
 }
 function navigate(destination, replace = false) {
   const navigationState = {};
   if (resolveRoute(destination.split(/[?#]/)[0]).page === 'player') {
-    if (destination === location.pathname + location.search + location.hash) return;
+    if (destination === location.pathname + location.search + location.hash) return visitPage();
     const current = resolveRoute(location.pathname);
     if (current.page !== 'not-found')
       navigationState.profileSource = location.pathname + location.search + location.hash;
   }
   history[replace ? 'replaceState' : 'pushState'](navigationState, '', destination);
-  if (state) {
-    render();
-    scrollToPage();
-    const heading = $('#app h1');
-    if (heading && !location.hash) {
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
-    }
-  }
+  return visitPage({ focusHeading: true });
 }
 function scrollToPage() {
   window.scrollTo(0, 0);
@@ -1270,7 +1292,9 @@ document.addEventListener('keydown', (event) => {
     tabs[next].focus();
   }
 });
-$('#identity').onclick = currentProfileModal;
+$('#identity').onclick = () => {
+  if (pageReady) currentProfileModal();
+};
 $('.close').onclick = dismissModal;
 enableLightDismiss($('#modal'), dismissModal);
 $('#modal').addEventListener('cancel', (event) => {
@@ -2063,7 +2087,7 @@ function updateResultPreview(e) {
 }
 let sessionTimeKey;
 function refreshSessionTime() {
-  if (!state) return;
+  if (!pageReady) return;
   const now = new Date();
   const key = state.sessions.map((s) => `${s.id}:${sessionPhase(s, now)}`).join('|');
   if (sessionTimeKey !== undefined && key !== sessionTimeKey) {
@@ -2088,20 +2112,32 @@ function refreshSessionTime() {
   sessionTimeKey = key;
 }
 setInterval(refreshSessionTime, 1000);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) refreshSessionTime();
+function resumeSessionPage() {
+  if (document.hidden) return;
+  refreshSessionTime();
+  revalidateSessionPage();
+}
+function revalidateSessionPage() {
+  // Navigation and foregrounding can reuse an old in-memory session list.
+  // Keep that list visible if the connection is unavailable.
+  resumeRequest ??= refresh({ resume: true })
+    .catch(() => {})
+    .finally(() => {
+      resumeRequest = null;
+    });
+}
+document.addEventListener('visibilitychange', resumeSessionPage);
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) void visitPage();
+  else refreshSessionTime();
 });
-window.addEventListener('pageshow', refreshSessionTime);
 
 twoColumnSessions.addEventListener('change', () => {
   if (!state || !['sessions', 'player'].includes(resolveRoute(location.pathname).page)) return;
-  const expanded = $('.session-history')?.open;
   render();
-  if (expanded && $('.session-history')) $('.session-history').open = true;
 });
 window.addEventListener('popstate', () => {
-  render();
-  scrollToPage();
+  void visitPage();
 });
 window.addEventListener('hashchange', () => {
   if (location.pathname === '/') {
@@ -2109,14 +2145,6 @@ window.addEventListener('hashchange', () => {
     if (destination) navigate(destination, true);
   }
 });
-try {
-  if (location.pathname === '/') {
-    navigate(legacyDestination(location.hash) || '/sessions', true);
-  }
-  await refresh();
-  scrollToPage();
-  if (!state.playerId) profileModal();
-} catch (e) {
-  $('#app').innerHTML = '<div class="empty">暫時無法載入資料，請重新整理再試。</div>';
-  toast(e.message);
-}
+if (location.pathname === '/')
+  await navigate(legacyDestination(location.hash) || '/sessions', true);
+else await visitPage();
