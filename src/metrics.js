@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { lstat, readdir } from 'node:fs/promises';
 import client from '@prometheus-io/client';
 
 const { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } = client;
@@ -15,8 +16,43 @@ const sqliteReasons = new Map([
   [26, 'corrupt'],
 ]);
 
-export function createMetrics() {
+async function storageBytes(path) {
+  const info = await lstat(path);
+  if (info.isSymbolicLink()) return 0;
+  let bytes = Number.isFinite(info.blocks) ? info.blocks * 512 : info.isFile() ? info.size : 0;
+  if (info.isDirectory()) {
+    for (const name of await readdir(path)) {
+      try {
+        bytes += await storageBytes(`${path}/${name}`);
+      } catch (error) {
+        // WAL files and rotating backups can disappear during measurement.
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+  }
+  return bytes;
+}
+
+export function createMetrics({ storagePaths = {} } = {}) {
   const registry = new Registry();
+  if (Object.keys(storagePaths).length) {
+    new Gauge({
+      name: 'mahjong_storage_used_bytes',
+      help: 'Allocated disk bytes for app data and backups, excluding symbolic links.',
+      labelNames: ['area'],
+      registers: [registry],
+      async collect() {
+        for (const [area, path] of Object.entries(storagePaths)) {
+          try {
+            this.set({ area }, await storageBytes(path));
+          } catch {
+            // Unknown usage must not be reported as an empty directory.
+            this.set({ area }, NaN);
+          }
+        }
+      },
+    });
+  }
   collectDefaultMetrics({ register: registry });
   if (!registry.getSingleMetric('process_resident_memory_bytes')) {
     new Gauge({

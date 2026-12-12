@@ -1,11 +1,43 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { createApp } from '../src/server.js';
 import { createMetrics } from '../src/metrics.js';
+
+test('storage metrics include data and backups without following links or reporting unknown as zero', async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'mahjong-storage-'));
+  const data = join(directory, 'data');
+  const backups = join(directory, 'backups');
+  mkdirSync(data);
+  mkdirSync(backups);
+  const metrics = createMetrics({
+    storagePaths: { data, backups, missing: join(directory, 'missing') },
+  });
+  await new Promise((done) => metrics.server.listen(0, '127.0.0.1', done));
+  t.after(async () => {
+    await new Promise((done) => metrics.server.close(done));
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const scrape = async () =>
+    (await fetch(`http://127.0.0.1:${metrics.server.address().port}/metrics`)).text();
+  const value = (text, area) =>
+    Number(text.match(new RegExp(`mahjong_storage_used_bytes\\{area="${area}"\\} (\\S+)`))[1]);
+  const before = await scrape();
+  writeFileSync(join(data, 'private-database.sqlite'), Buffer.alloc(8192, 1));
+  writeFileSync(join(backups, 'private-backup.sqlite'), Buffer.alloc(16384, 2));
+  const after = await scrape();
+  assert.ok(value(after, 'data') >= value(before, 'data') + 8192);
+  assert.ok(value(after, 'backups') >= value(before, 'backups') + 16384);
+  assert.ok(Number.isNaN(value(after, 'missing')));
+  assert.ok(!after.includes(directory) && !after.includes('private-database'));
+  if (process.platform !== 'win32') {
+    symlinkSync(backups, join(data, 'backup-link'));
+    assert.equal(value(await scrape(), 'data'), value(after, 'data'));
+  }
+});
 
 test('internal scrape reports app activity and keeps request data out of labels', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'mahjong-metrics-'));

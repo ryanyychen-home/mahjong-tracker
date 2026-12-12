@@ -43,6 +43,8 @@ Open [localhost:3000](http://localhost:3000). Local data is stored in `data/mahj
 
 The Prometheus listener serves [127.0.0.1:9091/metrics](http://127.0.0.1:9091/metrics) by default. It reports HTTP traffic and latency, state response size, SQLite errors, avatar uploads, and Node.js runtime metrics. Under Kubernetes, scrape `mahjong-tracker-metrics.mahjong-tracker.svc:9091` on `/metrics`. The public ingress routes only to the web service.
 
+Storage metrics measure allocated bytes in the database directory and, when `BACKUP_PATH` is set, the backup directory. Kubernetes mounts the backup volume read-only for this measurement. Symbolic links are excluded, and unreadable directories report an unknown value rather than zero.
+
 ```sh
 npm test           # Run checks
 npm run format    # Format files

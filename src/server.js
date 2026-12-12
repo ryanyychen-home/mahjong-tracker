@@ -707,7 +707,11 @@ export function createApp({
   return { server, db };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const metrics = createMetrics();
+  const storagePaths = {
+    data: dirname(resolve(process.env.DB_PATH || resolve(root, 'data/mahjong.sqlite'))),
+  };
+  if (process.env.BACKUP_PATH) storagePaths.backups = process.env.BACKUP_PATH;
+  const metrics = createMetrics({ storagePaths });
   const { server, db } = createApp({ metrics });
   server.listen(Number(process.env.PORT || 3000), process.env.APP_HOST || '0.0.0.0', () =>
     console.log('Mahjong tracker listening'),

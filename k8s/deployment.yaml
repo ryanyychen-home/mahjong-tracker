@@ -42,9 +42,14 @@ spec:
               value: https://mahjong.uuchen.dev
             - name: METRICS_HOST
               value: '0.0.0.0'
+            - name: BACKUP_PATH
+              value: /backups
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: backups
+              mountPath: /backups
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /api/health
@@ -70,6 +75,9 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: mahjong-data
+        - name: backups
+          persistentVolumeClaim:
+            claimName: mahjong-backups
 ---
 apiVersion: v1
 kind: Service
