@@ -907,12 +907,15 @@ function playerPage(id) {
   const historyLimit = twoColumnSessions.matches ? 6 : 3;
   return /* HTML */ `
     <a href="${esc(back.href)}" class="back-button" data-profile-back>← ${back.label}</a>
-    <h1 class="player-page-heading">
-      <span class="avatar profile-settings-avatar" aria-hidden="true">
-        ${playerAvatarContent(p)}
-      </span>
-      ${esc(p.name)}
-    </h1>
+    <div class="player-page-heading">
+      ${p.avatarVersion
+        ? `<button class="avatar profile-settings-avatar player-photo-trigger" type="button"
+          data-player-photo="${esc(p.id)}" aria-label="放大${esc(p.name)}的照片" aria-haspopup="dialog">
+          ${playerAvatarContent(p)}
+        </button>`
+        : `<span class="avatar profile-settings-avatar" aria-hidden="true">${playerAvatarContent(p)}</span>`}
+      <h1>${esc(p.name)}</h1>
+    </div>
     <p class="profile-zelle">Zelle：${esc(formatZelle(p.zelle) || '尚未填寫')}</p>
     <div class="stats">
       <div class="stat">
@@ -1398,6 +1401,23 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const photoTrigger = e.target.closest('[data-player-photo]');
+  if (photoTrigger) {
+    const player = state.players.find((p) => p.id === photoTrigger.dataset.playerPhoto);
+    if (!player?.avatarVersion) return;
+    const dialog = $('#modal');
+    dialog.setAttribute('aria-labelledby', 'player-photo-title');
+    modal(/* HTML */ `
+      <div class="player-photo-preview">
+        <h2 id="player-photo-title">${esc(player.name)}的照片</h2>
+        ${playerAvatarContent(player)}
+      </div>
+    `);
+    dialog.addEventListener('close', () => dialog.removeAttribute('aria-labelledby'), {
+      once: true,
+    });
+    return;
+  }
   if (e.target.closest('[data-chart-details-close]')) {
     closeChartPoint();
     return;

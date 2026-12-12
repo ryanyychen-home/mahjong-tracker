@@ -462,7 +462,7 @@ export function renderSession(s, state, { amount, view }) {
               return /* HTML */ `
                 <article class="participant participant-future ${own ? 'participant-current' : ''}">
                   <div class="card-top">
-                    <h3>${playerLink(p)} ${own ? ' <small>你</small>' : ''}</h3>
+                    <h3>${playerLink(p, { avatar: true })} ${own ? ' <small>你</small>' : ''}</h3>
                     ${removePlayer}
                   </div>
                   <div class="result-summary">
@@ -482,7 +482,7 @@ export function renderSession(s, state, { amount, view }) {
             return /* HTML */ `
               <article class="participant-result-row ${own ? 'participant-current' : ''}">
                 <div class="participant-result-heading">
-                  <h3>${playerLink(p)} ${own ? ' <small>你</small>' : ''}</h3>
+                  <h3>${playerLink(p, { avatar: true })} ${own ? ' <small>你</small>' : ''}</h3>
                   ${editable
                     ? `<div class="participant-result-actions">
                   ${removePlayer}

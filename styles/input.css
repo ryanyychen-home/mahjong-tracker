@@ -797,6 +797,9 @@
   .player-link-name {
     @apply min-w-0 text-lavender-ink wrap-anywhere;
   }
+  .player-link-avatar {
+    @apply mr-1 size-6 shrink-0;
+  }
   .player-link svg {
     @apply size-3 shrink-0 text-lavender-ink;
   }
@@ -849,7 +852,19 @@
     @apply bg-lavender-hover;
   }
   .player-page-heading {
-    @apply flex items-center gap-3;
+    @apply my-3 flex items-center gap-3;
+  }
+  .player-page-heading h1 {
+    @apply m-0 min-w-0 wrap-anywhere;
+  }
+  .player-photo-trigger {
+    @apply cursor-zoom-in border-0 p-0 hover:ring-2 hover:ring-focus;
+  }
+  .player-photo-preview {
+    @apply text-center;
+  }
+  .player-photo-preview img {
+    @apply mx-auto mt-4 aspect-square w-64 max-w-full rounded-2xl object-contain;
   }
   .profile-settings-identity {
     @apply flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1;
@@ -1614,12 +1629,6 @@
   }
   .chat-message-own {
     @apply flex-row-reverse;
-  }
-  .chat-avatar {
-    @apply mt-5 grid size-8 shrink-0 place-items-center rounded-full bg-lavender text-xs text-lavender-ink;
-  }
-  .chat-message-own .chat-avatar {
-    @apply bg-ranking-strip text-ink;
   }
   .chat-message-content {
     @apply min-w-0 max-w-[85%];

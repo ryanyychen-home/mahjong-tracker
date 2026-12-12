@@ -46,9 +46,8 @@ export function sessionChatShell(session, state) {
                   (
                     p,
                   ) => `<article class="chat-message ${p.id === state.playerId ? 'chat-message-own' : ''}">
-              <span class="chat-avatar" aria-hidden="true">${esc(p.name.slice(0, 1))}</span>
               <div class="chat-message-content">
-                <div class="chat-message-meta">${playerLink(p)}${p.id === state.playerId ? '<span>你</span>' : ''}</div>
+                <div class="chat-message-meta">${playerLink(p, { avatar: true })}${p.id === state.playerId ? '<span>你</span>' : ''}</div>
                 <div class="chat-bubble"><p>${esc(p.note)}</p></div>
               </div>
             </article>`,

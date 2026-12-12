@@ -8,8 +8,11 @@ export const escapeHtml = (value) =>
 export const pencilIcon =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg>';
 
-export function playerLink(player) {
-  return `<a class="player-link" href="/players/${escapeHtml(player.id)}" title="查看${escapeHtml(player.name)}的玩家頁面"><span class="player-link-name">${escapeHtml(player.name)}</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 4 4 4-4 4"/></svg></a>`;
+export function playerLink(player, { avatar = false } = {}) {
+  const icon = avatar
+    ? `<span class="avatar player-link-avatar" aria-hidden="true">${playerAvatarContent(player)}</span>`
+    : '';
+  return `<a class="player-link" href="/players/${escapeHtml(player.id)}" title="查看${escapeHtml(player.name)}的玩家頁面">${icon}<span class="player-link-name">${escapeHtml(player.name)}</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 4 4 4-4 4"/></svg></a>`;
 }
 
 export function playerAvatarContent({ id, name, avatarVersion }) {
