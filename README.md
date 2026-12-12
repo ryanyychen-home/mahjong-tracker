@@ -65,8 +65,6 @@ To roll back, restore a previously verified image digest in `k8s/kustomization.y
 
 - Database storage persists across deployments. Three previous deployment revisions are retained.
 - Daily backups run at **3 AM PST / 4 AM PDT**, keeping the **30 newest snapshots** and checking each for integrity.
-- Backups are stored in `/backups` on the dedicated **5 GiB `mahjong-backups` volume**. They remain on the same server; no off-server backup is configured.
+- Scheduled backups are stored in `/backups` on the dedicated **5 GiB `mahjong-backups` volume**.
 - The daily job backs up SQLite. Include the adjacent `avatars/` directory when backing up or moving player photos.
 - Before restoring or importing data, back up the current database and stop app writes. Deployment rollback does not restore database contents.
-
-The confirmed 2026 historical data is in [imports/legacy-2026.csv](imports/legacy-2026.csv). The [import script](scripts/import-legacy-2026.js) supports `--dry-run` for review before `--apply`.
