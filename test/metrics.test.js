@@ -61,6 +61,17 @@ test('internal scrape reports app activity and keeps request data out of labels'
   );
   const app = `http://127.0.0.1:${server.address().port}`;
   const internal = `http://127.0.0.1:${metrics.server.address().port}`;
+  const initialMetrics = await (await fetch(internal + '/metrics')).text();
+  for (const [route, method] of [
+    ['/api/state', 'GET'],
+    ['/api/sessions/:id/result', 'POST'],
+  ]) {
+    assert.ok(
+      initialMetrics.includes(
+        `mahjong_http_request_duration_seconds_count{route="${route}",method="${method}"} 0\n`,
+      ),
+    );
+  }
   let cookie = '';
   const request = async (path, body, status = 200) => {
     const response = await fetch(app + path, {

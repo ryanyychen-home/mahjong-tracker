@@ -77,6 +77,10 @@ export function createMetrics({ storagePaths = {} } = {}) {
     buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
     registers: [registry],
   });
+  // Publish zero baselines so Prometheus can observe the first real request.
+  // Keep this limited to the two dashboard routes to avoid excess series.
+  duration.zero({ route: '/api/state', method: 'GET' });
+  duration.zero({ route: '/api/sessions/:id/result', method: 'POST' });
   const stateSize = new Histogram({
     name: 'mahjong_state_response_size_bytes',
     help: 'Uncompressed JSON response size for successful state requests.',
