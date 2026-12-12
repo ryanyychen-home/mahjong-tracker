@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { completedGameRanges } from '../public/game-progress.js';
+import { sqliteQueries } from './sqlite-queries.js';
 
 const fail = (status, message) => {
   throw Object.assign(new Error(message), { status });
 };
 
 // Runs inside the server transaction. One aggregate version guards all of a player's entries.
-export function gameResultService(db, parsePoints) {
-  const get = (sql, ...args) => db.prepare(sql).get(...args);
-  const run = (sql, ...args) => db.prepare(sql).run(...args);
+export function gameResultService(db, parsePoints, onSqliteError) {
+  const { get, all, run } = sqliteQueries(db, onSqliteError);
   function check(session, playerId, version) {
     if (typeof playerId !== 'string' || !playerId) fail(400, '請選擇玩家。');
     if (
@@ -27,11 +27,11 @@ export function gameResultService(db, parsePoints) {
     if (version !== (old?.version || 0)) fail(409, '成績已被更新，請重新整理後再試。');
   }
   function sync(sessionId, playerId) {
-    const entries = db
-      .prepare(
-        'SELECT * FROM game_results WHERE session_id=? AND player_id=? AND deleted=0 ORDER BY start_game,id',
-      )
-      .all(sessionId, playerId);
+    const entries = all(
+      'SELECT * FROM game_results WHERE session_id=? AND player_id=? AND deleted=0 ORDER BY start_game,id',
+      sessionId,
+      playerId,
+    );
     if (!entries.length) {
       run(
         'UPDATE results SET deleted=1,version=version+1 WHERE session_id=? AND player_id=?',
@@ -98,11 +98,13 @@ export function gameResultService(db, parsePoints) {
     )
       fail(400, '這些將數已有成績，請編輯原紀錄，避免重複計算。');
     const completed = completedGameRanges(
-      db
-        .prepare(
-          'SELECT g.player_id,g.start_game,g.end_game FROM game_results g JOIN participation p ON p.session_id=g.session_id AND p.player_id=g.player_id WHERE g.session_id=? AND g.player_id<>? AND g.deleted=0 AND p.left_at IS NULL AND g.start_game<=? AND g.end_game>=?',
-        )
-        .all(session.id, playerId, endGame, startGame),
+      all(
+        'SELECT g.player_id,g.start_game,g.end_game FROM game_results g JOIN participation p ON p.session_id=g.session_id AND p.player_id=g.player_id WHERE g.session_id=? AND g.player_id<>? AND g.deleted=0 AND p.left_at IS NULL AND g.start_game<=? AND g.end_game>=?',
+        session.id,
+        playerId,
+        endGame,
+        startGame,
+      ),
     );
     for (const [start, end] of completed) {
       const first = Math.max(start, startGame),

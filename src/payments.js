@@ -1,21 +1,21 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
+import { sqliteQueries } from './sqlite-queries.js';
 
 const reject = (status, message) => {
   throw Object.assign(new Error(message), { status });
 };
-export function paymentService(db) {
+export function paymentService(db, onSqliteError) {
+  const { get, all, run, exec } = sqliteQueries(db, onSqliteError);
   let cached;
   const snapshot = () => {
-    const players = db.prepare('SELECT id,name,zelle,version FROM players ORDER BY id').all();
-    const earnings = db
-      .prepare(
-        `SELECT r.player_id,r.points,s.multiplier_units,s.id,s.version,r.version AS result_version
+    const players = all('SELECT id,name,zelle,version FROM players ORDER BY id');
+    const earnings = all(
+      `SELECT r.player_id,r.points,s.multiplier_units,s.id,s.version,r.version AS result_version
       FROM results r JOIN sessions s ON s.id=r.session_id
       WHERE s.status='settled' AND s.deleted_at IS NULL AND r.deleted=0 ORDER BY s.id,r.player_id`,
-      )
-      .all();
-    const records = db.prepare('SELECT * FROM payments ORDER BY created_at DESC,id DESC').all();
+    );
+    const records = all('SELECT * FROM payments ORDER BY created_at DESC,id DESC');
     const revision = createHash('sha256')
       .update(JSON.stringify([players, earnings, records]))
       .digest('hex');
@@ -79,9 +79,9 @@ export function paymentService(db) {
       reject(400, '付款確認編號無效。');
     const data = snapshot();
     const transfers = manual ? [] : await planFor(data);
-    db.exec('BEGIN IMMEDIATE');
+    exec('BEGIN IMMEDIATE');
     try {
-      const existing = db.prepare('SELECT * FROM payments WHERE request_id=?').get(body.requestId);
+      const existing = get('SELECT * FROM payments WHERE request_id=?', body.requestId);
       if (existing) {
         if (
           existing.payer_id !== body.payerId ||
@@ -92,7 +92,7 @@ export function paymentService(db) {
           reject(409, '付款確認已變更，請重新整理。');
         if (!isAdmin && actor !== existing.payer_id)
           reject(403, '只有付款人或管理員可以標記為已付款。');
-        db.exec('COMMIT');
+        exec('COMMIT');
         return { ok: true, alreadyRecorded: true };
       }
       if (snapshot().revision !== data.revision || body.revision !== data.revision)
@@ -122,9 +122,8 @@ export function paymentService(db) {
       if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
       if (!isAdmin && actor !== transfer.payerId)
         reject(403, '只有付款人或管理員可以標記為已付款。');
-      db.prepare(
+      run(
         'INSERT INTO payments(id,request_id,payer_id,payee_id,amount_micros,created_by) VALUES (?,?,?,?,?,?)',
-      ).run(
         randomUUID(),
         body.requestId,
         transfer.payerId,
@@ -132,32 +131,33 @@ export function paymentService(db) {
         transfer.amountMicros,
         actor || null,
       );
-      db.exec('COMMIT');
+      exec('COMMIT');
       return { ok: true };
     } catch (error) {
-      db.exec('ROLLBACK');
+      exec('ROLLBACK');
       throw error;
     }
   };
   const voidPayment = (body, actor, isAdmin) => {
     if (!isAdmin) reject(403, '需要管理員權限。');
     if (typeof body.paymentId !== 'string') reject(400, '付款紀錄編號無效。');
-    db.exec('BEGIN IMMEDIATE');
+    exec('BEGIN IMMEDIATE');
     try {
-      const record = db.prepare('SELECT * FROM payments WHERE id=?').get(body.paymentId);
+      const record = get('SELECT * FROM payments WHERE id=?', body.paymentId);
       if (!record) reject(404, '找不到付款紀錄。');
       if (!record.voided_at) {
         if (body.revision !== snapshot().revision)
           reject(409, '付款資料已更新，請重新整理後再試。');
-        db.prepare('UPDATE payments SET voided_at=CURRENT_TIMESTAMP,voided_by=? WHERE id=?').run(
+        run(
+          'UPDATE payments SET voided_at=CURRENT_TIMESTAMP,voided_by=? WHERE id=?',
           actor || null,
           record.id,
         );
       }
-      db.exec('COMMIT');
+      exec('COMMIT');
       return { ok: true };
     } catch (error) {
-      db.exec('ROLLBACK');
+      exec('ROLLBACK');
       throw error;
     }
   };

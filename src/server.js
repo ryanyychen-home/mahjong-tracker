@@ -10,8 +10,28 @@ import { sessionPhase, sessionStartTime } from '../public/session-time.js';
 import { paymentService } from './payments.js';
 import { gameResultService } from './game-results.js';
 import { avatarBodyLimit, avatarStorage, encodeAvatar } from './avatars.js';
+import { createMetrics } from './metrics.js';
+import { sqliteQueries } from './sqlite-queries.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const exactApiRoutes = new Set([
+  '/api/health',
+  '/api/state',
+  '/api/payments',
+  '/api/payments/mark',
+  '/api/payments/record',
+  '/api/payments/void',
+  '/api/players',
+  '/api/profile',
+  '/api/profile/avatar',
+  '/api/profile/update',
+  '/api/admin/login',
+  '/api/admin/logout',
+  '/api/sessions',
+]);
+const avatarPath = /^\/api\/avatars\/([a-zA-Z0-9_-]+)$/;
+const sessionActionPath =
+  /^\/api\/sessions\/([^/]+)\/(join|add-player|remove-player|leave|result|settings|settle|reopen|delete|delete-result|delete-range-result|rename|date)$/;
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const fail = (status, message) => {
   throw Object.assign(new Error(message), { status });
@@ -48,6 +68,7 @@ export function createApp({
   dbPath = process.env.DB_PATH || resolve(root, 'data/mahjong.sqlite'),
   password = process.env.ADMIN_PASSWORD,
   secure = process.env.NODE_ENV === 'production',
+  metrics,
 } = {}) {
   if (!password || password.length < 12)
     throw new Error('ADMIN_PASSWORD must contain at least 12 characters');
@@ -90,22 +111,20 @@ export function createApp({
       throw e;
     }
   }
-  const get = (sql, ...args) => db.prepare(sql).get(...args);
-  const all = (sql, ...args) => db.prepare(sql).all(...args);
-  const run = (sql, ...args) => db.prepare(sql).run(...args);
-  const gameResults = gameResultService(db, parsePoints);
+  const { get, all, run, exec } = sqliteQueries(db, metrics?.recordSqliteError);
+  const gameResults = gameResultService(db, parsePoints, metrics?.recordSqliteError);
   const transaction = (fn) => {
-    db.exec('BEGIN IMMEDIATE');
+    exec('BEGIN IMMEDIATE');
     try {
       const value = fn();
-      db.exec('COMMIT');
+      exec('COMMIT');
       return value;
     } catch (e) {
-      db.exec('ROLLBACK');
+      exec('ROLLBACK');
       throw e;
     }
   };
-  const payments = paymentService(db);
+  const payments = paymentService(db, metrics?.recordSqliteError);
   const avatars = avatarStorage(dbPath === ':memory:' ? null : resolve(dirname(dbPath), 'avatars'));
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -117,6 +136,17 @@ export function createApp({
     );
     try {
       const url = new URL(req.url, 'http://localhost');
+      const avatarRoute = avatarPath.exec(url.pathname);
+      const sessionAction = sessionActionPath.exec(url.pathname);
+      if (metrics) {
+        let route = 'static';
+        if (exactApiRoutes.has(url.pathname)) route = url.pathname;
+        else if (avatarRoute) route = '/api/avatars/:playerId';
+        else if (sessionAction) route = `/api/sessions/:id/${sessionAction[2]}`;
+        else if (url.pathname.startsWith('/api/')) route = 'unknown_api';
+        else if (isAppPath(url.pathname)) route = 'app_page';
+        metrics.trackRequest(req, res, route);
+      }
       if (!url.pathname.startsWith('/api/')) {
         if (req.method !== 'GET') fail(405, '不支援此操作。');
         const path = resolve(
@@ -176,7 +206,6 @@ export function createApp({
         res.end(JSON.stringify({ ok: !!get('SELECT 1') }));
         return;
       }
-      const avatarRoute = /^\/api\/avatars\/([a-zA-Z0-9_-]+)$/.exec(url.pathname);
       if (req.method === 'GET' && avatarRoute) {
         const photo = avatars.read(avatarRoute[1]);
         if (!photo) fail(404, '找不到玩家照片。');
@@ -323,12 +352,24 @@ export function createApp({
       } else if (req.method === 'POST' && url.pathname === '/api/profile/avatar') {
         const id = player();
         if (body.playerId !== id) fail(409, '目前玩家已切換，請重新開啟個人資料。');
-        const bytes = await encodeAvatar(body.png);
-        if (!bytes) fail(400, '請選擇有效的照片（最多 2 MB）。');
+        const bytes = await encodeAvatar(body.png).catch(() => {
+          metrics?.recordAvatarUpload('encoding_error');
+          fail(400, '請選擇有效的照片（最多 2 MB）。');
+        });
+        if (!bytes) {
+          metrics?.recordAvatarUpload('invalid_image');
+          fail(400, '請選擇有效的照片（最多 2 MB）。');
+        }
         const current = get('SELECT player_id FROM devices WHERE token_hash=?', hash(token));
         if (current?.player_id !== id) fail(409, '目前玩家已切換，請重新開啟個人資料。');
-        if (!avatars.replace(id, bytes)) fail(503, '目前無法儲存玩家照片。');
-        result.avatarVersion = avatars.version(id);
+        try {
+          if (!avatars.replace(id, bytes)) fail(503, '目前無法儲存玩家照片。');
+          result.avatarVersion = avatars.version(id);
+        } catch (error) {
+          metrics?.recordAvatarUpload('storage_error');
+          throw error;
+        }
+        metrics?.recordAvatarUpload('success');
       } else if (req.method === 'POST' && url.pathname === '/api/profile/update') {
         transaction(() => {
           const id = player();
@@ -415,11 +456,8 @@ export function createApp({
           mode,
         );
       } else {
-        const match = url.pathname.match(
-          /^\/api\/sessions\/([^/]+)\/(join|add-player|remove-player|leave|result|settings|settle|reopen|delete|delete-result|delete-range-result|rename|date)$/,
-        );
-        if (req.method !== 'POST' || !match) fail(404, '找不到操作。');
-        const [, id, action] = match;
+        if (req.method !== 'POST' || !sessionAction) fail(404, '找不到操作。');
+        const [, id, action] = sessionAction;
         transaction(() => {
           const s = session(id);
           if (action === 'date') {
@@ -656,7 +694,10 @@ export function createApp({
           }
         });
       }
-      res.end(JSON.stringify(result));
+      const response = JSON.stringify(result);
+      if (metrics && req.method === 'GET' && url.pathname === '/api/state')
+        res.once('finish', () => metrics.observeStateSize(Buffer.byteLength(response)));
+      res.end(response);
     } catch (e) {
       res.statusCode = e.status || 500;
       res.end(JSON.stringify({ error: e.status ? e.message : '伺服器發生錯誤，請稍後再試。' }));
@@ -666,14 +707,20 @@ export function createApp({
   return { server, db };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { server, db } = createApp();
-  server.listen(Number(process.env.PORT || 3000), '0.0.0.0', () =>
+  const metrics = createMetrics();
+  const { server, db } = createApp({ metrics });
+  server.listen(Number(process.env.PORT || 3000), process.env.APP_HOST || '0.0.0.0', () =>
     console.log('Mahjong tracker listening'),
   );
-  process.on('SIGTERM', () =>
-    server.close(() => {
-      db.close();
-      process.exit(0);
-    }),
+  metrics.server.listen(
+    Number(process.env.METRICS_PORT || 9091),
+    process.env.METRICS_HOST || '127.0.0.1',
+    () => console.log('Prometheus metrics listener ready'),
   );
+  process.once('SIGTERM', async () => {
+    await Promise.all(
+      [server, metrics.server].map((http) => new Promise((done) => http.close(done))),
+    );
+    db.close();
+  });
 }

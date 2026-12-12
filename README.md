@@ -41,6 +41,8 @@ npm start
 
 Open [localhost:3000](http://localhost:3000). Local data is stored in `data/mahjong.sqlite`; use `DB_PATH` to select another database.
 
+The Prometheus listener serves [127.0.0.1:9091/metrics](http://127.0.0.1:9091/metrics) by default. It reports HTTP traffic and latency, state response size, SQLite errors, avatar uploads, and Node.js runtime metrics. Under Kubernetes, scrape `mahjong-tracker-metrics.mahjong-tracker.svc:9091` on `/metrics`. The public ingress routes only to the web service.
+
 ```sh
 npm test           # Run checks
 npm run format    # Format files

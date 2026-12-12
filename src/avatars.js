@@ -30,14 +30,10 @@ export async function encodeAvatar(base64) {
   )
     return null;
 
-  try {
-    const image = sharp(bytes, { limitInputPixels: maxSide * maxSide });
-    const { width, height } = await image.metadata();
-    if (width !== maxSide || height !== maxSide) return null;
-    return await image.webp({ quality: 85 }).toBuffer();
-  } catch {
-    return null;
-  }
+  const image = sharp(bytes, { limitInputPixels: maxSide * maxSide });
+  const metadata = await image.metadata().catch(() => null);
+  if (metadata?.width !== maxSide || metadata.height !== maxSide) return null;
+  return image.webp({ quality: 85 }).toBuffer();
 }
 
 const fileVersion = (stat) => `${stat.mtimeNs}-${stat.ino}-${stat.size}`;

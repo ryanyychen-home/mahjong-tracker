@@ -26,6 +26,8 @@ spec:
           workingDir: /app
           ports:
             - containerPort: 3000
+            - name: metrics
+              containerPort: 9091
           env:
             - name: NODE_ENV
               value: production
@@ -38,6 +40,8 @@ spec:
                   key: password
             - name: PUBLIC_ORIGIN
               value: https://mahjong.uuchen.dev
+            - name: METRICS_HOST
+              value: '0.0.0.0'
           volumeMounts:
             - name: data
               mountPath: /data
@@ -77,6 +81,19 @@ spec:
   ports:
     - port: 80
       targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mahjong-tracker-metrics
+spec:
+  type: ClusterIP
+  selector:
+    app: mahjong-tracker
+  ports:
+    - name: metrics
+      port: 9091
+      targetPort: metrics
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
