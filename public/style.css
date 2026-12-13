@@ -1897,8 +1897,8 @@
     --title-ink: #285743;
   }
   [data-title-color='sky'] {
-    --title-bg: #dfedfc;
-    --title-ink: #30577e;
+    --title-bg: #b9e1ff;
+    --title-ink: #164e78;
   }
   [data-title-color='rose'] {
     --title-bg: #fce7eb;
@@ -1921,8 +1921,8 @@
     --title-ink: #d1f0df;
   }
   [data-theme='dark'] [data-title-color='sky'] {
-    --title-bg: #354f6b;
-    --title-ink: #d4e8ff;
+    --title-bg: #2474a5;
+    --title-ink: #f0f9ff;
   }
   [data-theme='dark'] [data-title-color='rose'] {
     --title-bg: #68464f;
