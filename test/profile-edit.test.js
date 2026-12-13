@@ -50,6 +50,7 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
     playerId: aliceId,
     name: 'Alice Chen',
     title: '  一二三四五六七  ',
+    title_color: 'mint',
     zelle: '555-123-4567',
     version: 1,
   };
@@ -63,6 +64,9 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   for (const title of ['一二三四五六七八', '🀄'.repeat(8), null, 123, 'a\0b']) {
     await alice('profile/update', { ...edit, title }, 400);
   }
+  for (const title_color of ['red', '#123456', '', null, 123]) {
+    await alice('profile/update', { ...edit, title_color }, 400);
+  }
   await alice('profile/update', edit);
   let state = await alice('state');
   assert.equal(state.playerId, aliceId);
@@ -70,6 +74,9 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   assert.equal(state.players.find((p) => p.id === aliceId).name, 'Alice Chen');
   assert.equal(state.players.find((p) => p.id === aliceId).version, 2);
   assert.equal(state.players.find((p) => p.id === aliceId).title, '一二三四五六七');
+  assert.equal(state.players.find((p) => p.id === aliceId).title_color, 'mint');
+  assert.equal(state.sessions[0].participants[0].title_color, 'mint');
+  assert.equal((await alice('payments')).players.find((p) => p.id === aliceId).title_color, 'mint');
   assert.equal(state.sessions[0].participants[0].id, aliceId);
   assert.equal(state.sessions[0].participants[0].name, 'Alice Chen');
   assert.equal(state.sessions[0].participants[0].zelle, '555-123-4567');
@@ -96,9 +103,13 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   await another('profile/update', { ...edit, name: '一二三四五六七八九十甲乙', version: 4 });
   const latest = (await another('state')).players.find((p) => p.id === aliceId);
   // Older clients editing other fields must preserve an existing title.
-  const { title, ...withoutTitle } = { ...edit, name: latest.name, version: 5 };
+  const { title, title_color, ...withoutTitle } = { ...edit, name: latest.name, version: 5 };
   await another('profile/update', withoutTitle);
   assert.equal((await another('state')).players.find((p) => p.id === aliceId).title, title.trim());
+  assert.equal(
+    (await another('state')).players.find((p) => p.id === aliceId).title_color,
+    title_color,
+  );
   await another('profile/update', { ...withoutTitle, title: '🀄'.repeat(7), version: 6 });
   assert.equal(
     (await another('state')).players.find((p) => p.id === aliceId).title,
@@ -106,4 +117,14 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   );
   await another('profile/update', { ...withoutTitle, title: '  ', version: 7 });
   assert.equal((await another('state')).players.find((p) => p.id === aliceId).title, '');
+  let version = 8;
+  for (const color of ['lavender', 'mint', 'sky', 'rose', 'peach', 'slate']) {
+    await another('profile/update', {
+      ...withoutTitle,
+      title: '雀神',
+      title_color: color,
+      version: version++,
+    });
+    assert.equal((await another('state')).players.find((p) => p.id === aliceId).title_color, color);
+  }
 });

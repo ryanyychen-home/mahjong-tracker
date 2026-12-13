@@ -4,6 +4,20 @@ import { playerTitle, playerLink } from '../public/ui.js';
 import { renderPayments } from '../public/payments-ui.js';
 import { chartPlayerSelector } from '../public/chart-players.js';
 import { chartSessionDetails } from '../public/chart-details.js';
+import { titleColors } from '../public/title-colors.js';
+
+test('title rendering only accepts preset colors and defaults to lavender', () => {
+  for (const [color] of titleColors) {
+    assert.ok(
+      playerTitle({ title: '雀神', title_color: color }).includes(`data-title-color="${color}"`),
+    );
+  }
+  for (const color of [undefined, null, 'red', '" onclick="alert(1)']) {
+    const html = playerTitle({ title: '雀神', title_color: color });
+    assert.match(html, /data-title-color="lavender"/);
+    assert.doesNotMatch(html, /onclick/);
+  }
+});
 
 test('titles are optional, escaped, and included in player links and chart displays', () => {
   const player = { id: 'a', name: 'Alice', title: '<雀神&>' };
@@ -27,8 +41,8 @@ test('titles are optional, escaped, and included in player links and chart displ
 
 test('payment balances, transfers and history retain player titles', () => {
   const players = [
-    { id: 'a', name: 'Alice', title: '雀神' },
-    { id: 'b', name: 'Bob', title: '新人' },
+    { id: 'a', name: 'Alice', title: '雀神', title_color: 'mint' },
+    { id: 'b', name: 'Bob', title: '新人', title_color: 'sky' },
   ];
   const data = {
     players,

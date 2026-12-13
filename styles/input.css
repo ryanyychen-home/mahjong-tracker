@@ -799,6 +799,91 @@
   }
   .player-title {
     @apply ml-1 inline-block max-w-full rounded-md bg-lavender px-1.5 py-0.5 align-middle text-xs leading-4 font-normal text-lavender-ink whitespace-nowrap;
+    background-color: var(--title-bg);
+    color: var(--title-ink);
+  }
+  [data-title-color='lavender'] {
+    --title-bg: #eee7f8;
+    --title-ink: #624780;
+  }
+  [data-title-color='mint'] {
+    --title-bg: #cee9da;
+    --title-ink: #285743;
+  }
+  [data-title-color='sky'] {
+    --title-bg: #dfedfc;
+    --title-ink: #30577e;
+  }
+  [data-title-color='rose'] {
+    --title-bg: #fce7eb;
+    --title-ink: #813f55;
+  }
+  [data-title-color='peach'] {
+    --title-bg: #fff0df;
+    --title-ink: #815b27;
+  }
+  [data-title-color='slate'] {
+    --title-bg: #e7ebf0;
+    --title-ink: #455365;
+  }
+  [data-theme='dark'] [data-title-color='lavender'] {
+    --title-bg: #49465f;
+    --title-ink: #e3d9ff;
+  }
+  [data-theme='dark'] [data-title-color='mint'] {
+    --title-bg: #3c5b51;
+    --title-ink: #d1f0df;
+  }
+  [data-theme='dark'] [data-title-color='sky'] {
+    --title-bg: #354f6b;
+    --title-ink: #d4e8ff;
+  }
+  [data-theme='dark'] [data-title-color='rose'] {
+    --title-bg: #68464f;
+    --title-ink: #ffdce5;
+  }
+  [data-theme='dark'] [data-title-color='peach'] {
+    --title-bg: #6b5946;
+    --title-ink: #f1d2ae;
+  }
+  [data-theme='dark'] [data-title-color='slate'] {
+    --title-bg: #47515f;
+    --title-ink: #e0e7f0;
+  }
+  .profile-settings-save.profile-title-save {
+    @apply grid-cols-[minmax(0,1fr)_2.75rem_3rem] items-center;
+  }
+  .title-color-picker {
+    @apply relative min-w-0;
+  }
+  .title-color-picker summary {
+    @apply flex size-11 cursor-pointer list-none items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+  }
+  .title-color-picker summary::-webkit-details-marker {
+    display: none;
+  }
+  .title-color-sample {
+    @apply flex size-8 shrink-0 items-center justify-center rounded-full border border-ink/10 text-sm leading-none;
+    background-color: var(--title-bg);
+    color: var(--title-ink);
+  }
+  .title-color-options {
+    @apply absolute right-0 top-full z-10 m-0 grid w-max grid-cols-3 gap-1 rounded-xl border border-line bg-card p-2 shadow-lg;
+  }
+  .profile-settings-card .title-color-option {
+    @apply relative m-0 flex size-11 cursor-pointer items-center justify-center rounded-full;
+  }
+  .title-color-option input {
+    @apply sr-only;
+  }
+  .title-color-option:has(input:checked) .title-color-sample {
+    @apply outline-2 outline-offset-2 outline-lavender-ink;
+  }
+  .title-color-option:has(input:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+  .title-color-option:has(input:disabled) {
+    @apply cursor-wait opacity-60;
   }
   .player-link-name:has(.player-title) {
     @apply flex flex-col items-start gap-0.5;
@@ -836,7 +921,7 @@
   .profile-settings-card label {
     @apply text-xs;
   }
-  .profile-settings-card input {
+  .profile-settings-card input:not([type='radio']) {
     @apply min-h-11 w-full min-w-0 max-w-full px-2.5 py-2;
   }
   .profile-settings-card + [data-admin-access] {

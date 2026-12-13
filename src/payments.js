@@ -9,7 +9,7 @@ export function paymentService(db, onSqliteError) {
   const { get, all, run, exec } = sqliteQueries(db, onSqliteError);
   let cached;
   const snapshot = () => {
-    const players = all('SELECT id,name,title,zelle,version FROM players ORDER BY id');
+    const players = all('SELECT id,name,title,title_color,zelle,version FROM players ORDER BY id');
     const earnings = all(
       `SELECT r.player_id,r.points,s.multiplier_units,s.id,s.version,r.version AS result_version
       FROM results r JOIN sessions s ON s.id=r.session_id

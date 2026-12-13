@@ -1,3 +1,5 @@
+import { titleColor } from './title-colors.js';
+
 export const escapeHtml = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -10,7 +12,7 @@ export const pencilIcon =
 
 export function playerTitle(player) {
   return player.title
-    ? `<span class="player-title" aria-label="稱號：${escapeHtml(player.title)}">${escapeHtml(player.title)}</span>`
+    ? `<span class="player-title" data-title-color="${titleColor(player.title_color)}" aria-label="稱號：${escapeHtml(player.title)}">${escapeHtml(player.title)}</span>`
     : '';
 }
 

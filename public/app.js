@@ -9,6 +9,7 @@ import {
   fieldValidationMessage,
 } from './ui.js';
 import { prepareProfilePhoto } from './avatar-photo.js';
+import { titleColors, titleColor } from './title-colors.js';
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import {
   renderSession,
@@ -355,7 +356,7 @@ function currentProfileModal() {
       </div>
       <form id="profile-title-form" class="profile-settings-contact">
         <label for="edit-title">稱號（最多 7 字）</label>
-        <div class="profile-settings-save">
+        <div class="profile-settings-save profile-title-save">
           <input
             id="edit-title"
             name="title"
@@ -363,6 +364,28 @@ function currentProfileModal() {
             placeholder="輸入稱號"
             aria-describedby="edit-title-feedback"
           />
+          <details class="title-color-picker" id="title-color-picker">
+            <summary id="title-color-toggle" aria-label="選擇稱號顏色" title="選擇稱號顏色">
+              <span
+                class="title-color-sample"
+                data-title-color="${titleColor(player.title_color)}"
+                aria-hidden="true"
+              >
+                字
+              </span>
+            </summary>
+            <fieldset class="title-color-options">
+              <legend class="sr-only">稱號顏色</legend>
+              ${titleColors
+                .map(
+                  ([color, label]) => `<label class="title-color-option" title="${label}">
+                <input type="radio" name="title_color" value="${color}" aria-label="${label}" ${titleColor(player.title_color) === color ? 'checked' : ''} />
+                <span class="title-color-sample" data-title-color="${color}" aria-hidden="true">字</span>
+              </label>`,
+                )
+                .join('')}
+            </fieldset>
+          </details>
           <button class="primary" type="submit">儲存</button>
         </div>
         <p id="edit-title-feedback" class="field-warning" role="alert" hidden></p>
@@ -400,6 +423,34 @@ function currentProfileModal() {
   const zelleFeedback = $('#edit-zelle-feedback');
   const titleInput = $('#edit-title');
   const titleFeedback = $('#edit-title-feedback');
+  const titleForm = $('#profile-title-form');
+  const colorPicker = $('#title-color-picker');
+  const colorToggle = $('#title-color-toggle');
+  const updateTitlePreview = () => {
+    const color = titleColor(titleForm.elements.title_color.value);
+    colorToggle.querySelector('[data-title-color]').dataset.titleColor = color;
+    colorToggle.setAttribute(
+      'aria-label',
+      `稱號顏色：${titleColors.find(([value]) => value === color)[1]}`,
+    );
+  };
+  updateTitlePreview();
+  titleForm.addEventListener('change', (event) => {
+    if (event.target.name !== 'title_color') return;
+    updateTitlePreview();
+    colorPicker.open = false;
+    colorToggle.focus();
+  });
+  colorPicker.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !colorPicker.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    colorPicker.open = false;
+    colorToggle.focus();
+  });
+  card.addEventListener('click', (event) => {
+    if (!colorPicker.contains(event.target)) colorPicker.open = false;
+  });
   titleInput.addEventListener('input', () => {
     const message = Array.from(titleInput.value.trim()).length > 7 ? '稱號最多 7 字。' : '';
     titleInput.setCustomValidity(message);
@@ -487,14 +538,17 @@ function currentProfileModal() {
       event.preventDefault();
       if (saving) return;
       saving = true;
-      const value = new FormData(form).get(field);
+      const formData = new FormData(form);
+      const value = formData.get(field);
       const input = form.elements[field];
-      input.disabled = true;
+      const inputs = [...form.querySelectorAll('input')];
+      inputs.forEach((element) => (element.disabled = true));
       buttons.forEach((button) => (button.disabled = true));
       try {
         await api('profile/update', {
           name: player.name,
           title: player.title,
+          title_color: field === 'title' ? formData.get('title_color') : player.title_color,
           zelle: player.zelle,
           [field]: value,
           playerId: player.id,
@@ -512,6 +566,9 @@ function currentProfileModal() {
         if (field === 'name') finishNameEdit();
         else if (field === 'title') {
           titleInput.value = player.title;
+          for (const radio of titleForm.elements.title_color)
+            radio.checked = radio.value === player.title_color;
+          updateTitlePreview();
           setFieldWarning(titleInput, titleFeedback, '');
         } else {
           zelleInput.value = formatZelle(player.zelle);
@@ -528,7 +585,7 @@ function currentProfileModal() {
         } else toast(error.message);
       } finally {
         saving = false;
-        input.disabled = false;
+        inputs.forEach((element) => (element.disabled = false));
         buttons.forEach((button) => (button.disabled = false));
         if (field === 'name' && nameEditor.hidden) editName.focus();
       }
