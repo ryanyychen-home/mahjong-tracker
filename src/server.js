@@ -64,6 +64,12 @@ function profileFields(body) {
     fail(400, 'Zelle 請填寫電話號碼或電子郵件。');
   return { name, zelle };
 }
+function profileTitle(value = '') {
+  if (typeof value !== 'string') fail(400, '稱號請填寫文字（最多 7 字）。');
+  const title = value.trim();
+  if (Array.from(title).length > 7 || title.includes('\0')) fail(400, '稱號最多 7 字。');
+  return title;
+}
 export function createApp({
   dbPath = process.env.DB_PATH || resolve(root, 'data/mahjong.sqlite'),
   password = process.env.ADMIN_PASSWORD,
@@ -297,7 +303,7 @@ export function createApp({
       let result = { ok: true };
       if (req.method === 'GET' && url.pathname === '/api/state') {
         const players = all(
-          'SELECT id,name,zelle,created_at,version FROM players ORDER BY created_at,id',
+          'SELECT id,name,title,zelle,created_at,version FROM players ORDER BY created_at,id',
         );
         const avatarVersions = new Map(players.map(({ id }) => [id, avatars.version(id)]));
         result = {
@@ -310,7 +316,7 @@ export function createApp({
           ).map((s) => ({
             ...s,
             participants: all(
-              "SELECT p.id,p.name,p.zelle,t.rowid AS join_order,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,CASE WHEN r.deleted=0 THEN r.note ELSE '' END AS note,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? AND t.left_at IS NULL ORDER BY p.created_at,p.id",
+              "SELECT p.id,p.name,p.title,p.zelle,t.rowid AS join_order,CASE WHEN r.deleted=0 THEN r.points END AS points,CASE WHEN r.deleted=0 THEN r.rounds END AS rounds,CASE WHEN r.deleted=0 THEN r.note ELSE '' END AS note,r.version AS result_version FROM participation t JOIN players p ON p.id=t.player_id LEFT JOIN results r ON r.session_id=t.session_id AND r.player_id=t.player_id WHERE t.session_id=? AND t.left_at IS NULL ORDER BY p.created_at,p.id",
               s.id,
             ).map((p) => ({
               ...p,
@@ -337,13 +343,21 @@ export function createApp({
         result = payments.voidPayment(body, device.player_id, device.admin_until > now);
       } else if (req.method === 'POST' && url.pathname === '/api/players') {
         const { name, zelle } = profileFields(body);
+        const title = profileTitle(body.title);
         transaction(() => {
           const id = randomUUID();
           const key = playerNameKey(name);
           if (all('SELECT name FROM players').some((p) => playerNameKey(p.name) === key)) {
             fail(409, '此姓名已被使用，請選擇現有玩家或使用其他姓名。');
           }
-          run('INSERT INTO players(id,name,zelle,name_key) VALUES (?,?,?,?)', id, name, zelle, key);
+          run(
+            'INSERT INTO players(id,name,title,zelle,name_key) VALUES (?,?,?,?,?)',
+            id,
+            name,
+            title,
+            zelle,
+            key,
+          );
           run('UPDATE devices SET player_id=? WHERE token_hash=?', id, hash(token));
         });
       } else if (req.method === 'POST' && url.pathname === '/api/profile') {
@@ -377,6 +391,7 @@ export function createApp({
           const current = get('SELECT * FROM players WHERE id=?', id);
           version(current);
           const { name, zelle } = profileFields(body);
+          const title = profileTitle(body.title === undefined ? current.title : body.title);
           const key = playerNameKey(name);
           const renamed = key !== playerNameKey(current.name);
           if (
@@ -388,8 +403,9 @@ export function createApp({
             fail(409, '此姓名已被使用，請使用其他姓名。');
           }
           run(
-            'UPDATE players SET name=?,zelle=?,name_key=?,version=version+1 WHERE id=?',
+            'UPDATE players SET name=?,title=?,zelle=?,name_key=?,version=version+1 WHERE id=?',
             name,
+            title,
             zelle,
             renamed ? key : current.name_key,
             id,

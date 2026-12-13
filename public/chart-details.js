@@ -1,4 +1,4 @@
-import { escapeHtml as esc } from './ui.js';
+import { escapeHtml as esc, playerTitle } from './ui.js';
 import { comparePlayerNames } from './player-name.js';
 
 export function chartSessionDetails(session, selectedPlayers, clickedPlayer, { amount }) {
@@ -10,7 +10,7 @@ export function chartSessionDetails(session, selectedPlayers, clickedPlayer, { a
     <dl id="chart-session-results">${participants
       .map(
         (p) =>
-          `<div class="${p.id === clickedPlayer ? 'chart-selected-player' : ''}" ${selectedPlayers.has(p.id) ? '' : 'data-chart-other-result hidden'}><dt>${esc(p.name)}</dt><dd>${amount(p.points, false)}</dd></div>`,
+          `<div class="${p.id === clickedPlayer ? 'chart-selected-player' : ''}" ${selectedPlayers.has(p.id) ? '' : 'data-chart-other-result hidden'}><dt>${esc(p.name)}${playerTitle(p)}</dt><dd>${amount(p.points, false)}</dd></div>`,
       )
       .join('')}</dl>
     ${hasOthers ? '<button type="button" class="chart-expand-results" data-chart-expand aria-expanded="false" aria-controls="chart-session-results">顯示所有玩家成績</button>' : ''}

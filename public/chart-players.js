@@ -1,4 +1,4 @@
-import { escapeHtml as esc } from './ui.js';
+import { escapeHtml as esc, playerTitle } from './ui.js';
 import { playerNameKey } from './player-name.js';
 
 function lineSample(index, { colors, dash }) {
@@ -24,7 +24,7 @@ export function chartPlayerOptions(players, selected, style, query = '') {
         <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 9 3 3 7-7"/></svg>
       </span>
       ${lineSample(index, style)}
-      <span>${esc(player.name)}</span>
+      <span>${esc(player.name)}${playerTitle(player)}</span>
     </label>`;
     if (!key || !checked) matches.push(row);
     else if (matchesQuery) selectedMatches.push(row);
@@ -43,7 +43,9 @@ export function chartPlayerOptions(players, selected, style, query = '') {
 export function chartPlayerSelector(players, selected, style) {
   const chips = players.flatMap((player, index) =>
     selected.has(player.id)
-      ? [`<span class="chart-player-chip">${lineSample(index, style)}${esc(player.name)}</span>`]
+      ? [
+          `<span class="chart-player-chip">${lineSample(index, style)}${esc(player.name)}${playerTitle(player)}</span>`,
+        ]
       : [],
   );
   return `<div class="chart-player-selector">

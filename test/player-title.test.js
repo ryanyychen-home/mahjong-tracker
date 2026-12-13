@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { playerTitle, playerLink } from '../public/ui.js';
+import { renderPayments } from '../public/payments-ui.js';
+import { chartPlayerSelector } from '../public/chart-players.js';
+import { chartSessionDetails } from '../public/chart-details.js';
+
+test('titles are optional, escaped, and included in player links and chart displays', () => {
+  const player = { id: 'a', name: 'Alice', title: '<雀神&>' };
+  assert.equal(playerTitle({ name: 'Bob' }), '');
+  assert.equal(playerTitle({ title: '' }), '');
+  const tag = playerTitle(player);
+  assert.match(tag, /&lt;雀神&amp;&gt;/);
+  assert.doesNotMatch(tag, /<雀神/);
+  assert.ok(playerLink(player).includes(tag));
+  assert.ok(
+    chartPlayerSelector([player], new Set(['a']), { colors: ['red'], dash: () => '' }).includes(
+      tag,
+    ),
+  );
+  assert.ok(
+    chartSessionDetails({ date: '2026-12-12', participants: [player] }, new Set(['a']), 'a', {
+      amount: () => '0',
+    }).includes(tag),
+  );
+});
+
+test('payment balances, transfers and history retain player titles', () => {
+  const players = [
+    { id: 'a', name: 'Alice', title: '雀神' },
+    { id: 'b', name: 'Bob', title: '新人' },
+  ];
+  const data = {
+    players,
+    balances: players.map((p) => ({ id: p.id, remainingMicros: '0' })),
+    transfers: [{ payerId: 'a', payeeId: 'b', amountMicros: '1000000' }],
+    records: [
+      {
+        id: 'r',
+        payer_id: 'a',
+        payee_id: 'b',
+        amount_micros: '1000000',
+        created_at: '2026-12-12 00:00:00',
+      },
+    ],
+  };
+  for (const view of ['balances', 'plan']) {
+    const html = renderPayments(data, { playerId: 'a' }, { view });
+    for (const p of players) assert.ok(html.includes(playerTitle(p)));
+  }
+});

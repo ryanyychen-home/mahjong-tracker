@@ -46,22 +46,38 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   await alice(path + '/result', { points: '0', startGame: 1, endGame: 1, version: 0 });
   await alice(path + '/settings', { totalRounds: 1, finalized: true, version: 0 });
   await alice(path + '/settle', { version: 1, acknowledgeWarning: true });
-  const edit = { playerId: aliceId, name: 'Alice Chen', zelle: '555-123-4567', version: 1 };
+  const edit = {
+    playerId: aliceId,
+    name: 'Alice Chen',
+    title: '  一二三四五六七  ',
+    zelle: '555-123-4567',
+    version: 1,
+  };
   await bob('profile/update', edit, 409);
   await alice('profile/update', { ...edit, name: ' ＢＯＢ ' }, 409);
   await alice('profile/update', { ...edit, name: '' }, 400);
   await alice('profile/update', { ...edit, name: 'a'.repeat(13) }, 400);
   await another('players', { name: 'a'.repeat(13) }, 400);
   await alice('profile/update', { ...edit, zelle: 'invalid' }, 400);
+  assert.equal((await alice('state')).players.find((p) => p.id === aliceId).title, '');
+  for (const title of ['一二三四五六七八', '🀄'.repeat(8), null, 123, 'a\0b']) {
+    await alice('profile/update', { ...edit, title }, 400);
+  }
   await alice('profile/update', edit);
   let state = await alice('state');
   assert.equal(state.playerId, aliceId);
   assert.equal(state.admin, true);
   assert.equal(state.players.find((p) => p.id === aliceId).name, 'Alice Chen');
   assert.equal(state.players.find((p) => p.id === aliceId).version, 2);
+  assert.equal(state.players.find((p) => p.id === aliceId).title, '一二三四五六七');
   assert.equal(state.sessions[0].participants[0].id, aliceId);
   assert.equal(state.sessions[0].participants[0].name, 'Alice Chen');
   assert.equal(state.sessions[0].participants[0].zelle, '555-123-4567');
+  assert.equal(state.sessions[0].participants[0].title, '一二三四五六七');
+  assert.equal(
+    (await alice('payments')).players.find((p) => p.id === aliceId).title,
+    '一二三四五六七',
+  );
   await another('profile', { playerId: aliceId });
   await another('profile/update', edit, 409);
   // Both browsers have version 2; exactly one may update it.
@@ -78,4 +94,16 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
   assert.equal(state.players.find((p) => p.id === aliceId).zelle, '');
   assert.equal(state.players.length, 2);
   await another('profile/update', { ...edit, name: '一二三四五六七八九十甲乙', version: 4 });
+  const latest = (await another('state')).players.find((p) => p.id === aliceId);
+  // Older clients editing other fields must preserve an existing title.
+  const { title, ...withoutTitle } = { ...edit, name: latest.name, version: 5 };
+  await another('profile/update', withoutTitle);
+  assert.equal((await another('state')).players.find((p) => p.id === aliceId).title, title.trim());
+  await another('profile/update', { ...withoutTitle, title: '🀄'.repeat(7), version: 6 });
+  assert.equal(
+    (await another('state')).players.find((p) => p.id === aliceId).title,
+    '🀄'.repeat(7),
+  );
+  await another('profile/update', { ...withoutTitle, title: '  ', version: 7 });
+  assert.equal((await another('state')).players.find((p) => p.id === aliceId).title, '');
 });

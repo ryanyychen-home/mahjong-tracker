@@ -2,6 +2,7 @@ import {
   escapeHtml as esc,
   pencilIcon,
   playerLink,
+  playerTitle,
   playerAvatarContent,
   playerAvatars,
   setFieldWarning,
@@ -305,6 +306,7 @@ function currentProfileModal() {
           <div class="profile-settings-name">
             <div id="profile-name-display">
               <strong id="profile-current-name">${esc(player.name)}</strong>
+              <span id="profile-current-title">${playerTitle(player)}</span>
               <button
                 id="edit-profile-name"
                 type="button"
@@ -351,6 +353,20 @@ function currentProfileModal() {
           </button>
         </div>
       </div>
+      <form id="profile-title-form" class="profile-settings-contact">
+        <label for="edit-title">稱號（最多 7 字）</label>
+        <div class="profile-settings-save">
+          <input
+            id="edit-title"
+            name="title"
+            value="${esc(player.title)}"
+            placeholder="輸入稱號"
+            aria-describedby="edit-title-feedback"
+          />
+          <button class="primary" type="submit">儲存</button>
+        </div>
+        <p id="edit-title-feedback" class="field-warning" role="alert" hidden></p>
+      </form>
       <form id="profile-zelle-form" class="profile-settings-contact">
         <label for="edit-zelle">Zelle（電話或電子郵件）</label>
         <div class="profile-settings-save">
@@ -382,6 +398,18 @@ function currentProfileModal() {
   const nameFeedback = $('#edit-name-feedback');
   const zelleInput = $('#edit-zelle');
   const zelleFeedback = $('#edit-zelle-feedback');
+  const titleInput = $('#edit-title');
+  const titleFeedback = $('#edit-title-feedback');
+  titleInput.addEventListener('input', () => {
+    const message = Array.from(titleInput.value.trim()).length > 7 ? '稱號最多 7 字。' : '';
+    titleInput.setCustomValidity(message);
+    setFieldWarning(titleInput, titleFeedback, message);
+  });
+  titleInput.addEventListener('invalid', (event) => {
+    event.preventDefault();
+    setFieldWarning(titleInput, titleFeedback, titleInput.validationMessage);
+    titleInput.focus();
+  });
   const avatar = $('#profile-avatar');
   const photoButton = $('#edit-profile-photo');
   const photoInput = $('#profile-photo-file');
@@ -466,6 +494,7 @@ function currentProfileModal() {
       try {
         await api('profile/update', {
           name: player.name,
+          title: player.title,
           zelle: player.zelle,
           [field]: value,
           playerId: player.id,
@@ -477,18 +506,24 @@ function currentProfileModal() {
           state.players.find((p) => p.id === player.id),
         );
         nameText.textContent = player.name;
+        $('#profile-current-title').innerHTML = playerTitle(player);
         avatar.innerHTML = playerAvatarContent(player);
         avatar.setAttribute('aria-label', `${player.name}的玩家圖示`);
         if (field === 'name') finishNameEdit();
-        else {
+        else if (field === 'title') {
+          titleInput.value = player.title;
+          setFieldWarning(titleInput, titleFeedback, '');
+        } else {
           zelleInput.value = formatZelle(player.zelle);
           setFieldWarning(zelleInput, zelleFeedback, '');
         }
-        toast(field === 'name' ? '姓名已更新。' : 'Zelle 已更新。');
+        toast(
+          field === 'name' ? '姓名已更新。' : field === 'title' ? '稱號已更新。' : 'Zelle 已更新。',
+        );
       } catch (error) {
         if (error.status === 400 || (field === 'name' && error.message.startsWith('此姓名'))) {
-          const input = field === 'name' ? nameInput : zelleInput;
-          setFieldWarning(input, field === 'name' ? nameFeedback : zelleFeedback, error.message);
+          const feedback = form.querySelector('[role="alert"]');
+          setFieldWarning(input, feedback, error.message);
           input.focus();
         } else toast(error.message);
       } finally {
@@ -500,6 +535,7 @@ function currentProfileModal() {
     });
   };
   bindProfileField(nameEditor, 'name');
+  bindProfileField($('#profile-title-form'), 'title');
   bindProfileField($('#profile-zelle-form'), 'zelle');
   $('#switch-profile').onclick = () => profileModal({ onDismiss: currentProfileModal });
   $('#view-my-profile').onclick = (event) => {
@@ -514,7 +550,7 @@ function profileModal({ onDismiss = null, query = '' } = {}) {
       .map(
         (p) => /* HTML */ `
           <button type="button" class="choice" data-select="${esc(p.id)}">
-            ${esc(p.name)}
+            ${esc(p.name)}${playerTitle(p)}
             <small>${esc(formatZelle(p.zelle) || '尚未填寫 Zelle')}</small>
           </button>
         `,
@@ -914,7 +950,7 @@ function playerPage(id) {
           ${playerAvatarContent(p)}
         </button>`
         : `<span class="avatar profile-settings-avatar" aria-hidden="true">${playerAvatarContent(p)}</span>`}
-      <h1>${esc(p.name)}</h1>
+      <h1>${esc(p.name)}${playerTitle(p)}</h1>
     </div>
     <p class="profile-zelle">Zelle：${esc(formatZelle(p.zelle) || '尚未填寫')}</p>
     <div class="stats">
@@ -1194,7 +1230,7 @@ function trend() {
                       ${selected
                         .map(
                           (p) => /* HTML */ `
-                            <th>${esc(p.name)}</th>
+                            <th>${playerLink(p)}</th>
                           `,
                         )
                         .join('')}
@@ -1695,7 +1731,7 @@ document.addEventListener('click', async (e) => {
         <h2>確認選擇玩家</h2>
         <p>你確定要以這位玩家的身分使用嗎？</p>
         <div class="balance profile-zelle">
-          <h3>${esc(player.name)}</h3>
+          <h3>${esc(player.name)}${playerTitle(player)}</h3>
           <p class="subtle">Zelle：${esc(formatZelle(player.zelle) || '尚未填寫')}</p>
         </div>
         <form id="confirm-profile-form">

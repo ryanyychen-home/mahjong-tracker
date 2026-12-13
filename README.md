@@ -9,7 +9,7 @@ A mobile-friendly mahjong tracker in Traditional Chinese for recording results, 
 - **牌局大廳** — Join sessions, enter net points, participation, and optional 心得 notes, and browse settled history.
 - **排行與走勢** — Compare total points, points per game, and cumulative trends.
 - **付款與收款** — View outstanding USD balances and a payment plan that minimizes transfers. Zero balances appear in a separate table.
-- Remembered player profiles with editable photos, names and Zelle details, and light/system/dark themes.
+- Remembered player profiles with editable photos, names, 稱號 tags (up to 7 characters), and Zelle details, and light/system/dark themes.
 
 Players can remove their own results before settlement and leave a session once they have no result recorded. They can rejoin later.
 

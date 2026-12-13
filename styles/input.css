@@ -797,6 +797,15 @@
   .player-link-name {
     @apply min-w-0 text-lavender-ink wrap-anywhere;
   }
+  .player-title {
+    @apply ml-1 inline-block max-w-full rounded-md bg-lavender px-1.5 py-0.5 align-middle text-xs leading-4 font-normal text-lavender-ink whitespace-nowrap;
+  }
+  .player-link-name:has(.player-title) {
+    @apply flex flex-col items-start gap-0.5;
+  }
+  .player-link-name > .player-title {
+    @apply ml-0;
+  }
   .player-link-avatar {
     @apply mr-1 size-6 shrink-0;
   }
