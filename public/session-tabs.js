@@ -1,6 +1,6 @@
 // Toggle existing panels instead of rendering again, preserving unfinished scores.
 export function selectSessionView(root, view, focus = false) {
-  if (!['mine', 'overview'].includes(view)) return false;
+  if (!['mine', 'overview', 'games'].includes(view)) return false;
   const tabs = [...root.querySelectorAll('[data-session-view]')];
   if (!tabs.length) return false;
   for (const tab of tabs) {

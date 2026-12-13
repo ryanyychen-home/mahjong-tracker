@@ -74,7 +74,7 @@ test('unjoined, future, anonymous and settled players get appropriate states wit
 });
 
 test('tab changes preserve existing panel contents and unfinished inputs', () => {
-  const tabs = ['mine', 'overview'].map((view) => ({
+  const tabs = ['mine', 'overview', 'games'].map((view) => ({
     dataset: { sessionView: view },
     attributes: {},
     tabIndex: 0,
@@ -86,7 +86,7 @@ test('tab changes preserve existing panel contents and unfinished inputs', () =>
     },
   }));
   const draft = { value: 'unsaved note' };
-  const panels = ['mine', 'overview'].map((view) => ({
+  const panels = ['mine', 'overview', 'games'].map((view) => ({
     dataset: { sessionPanel: view },
     hidden: false,
     draft,
@@ -97,6 +97,10 @@ test('tab changes preserve existing panel contents and unfinished inputs', () =>
   assert.equal(selectSessionView(root, 'overview', true), true);
   assert.equal(panels[0].hidden, true);
   assert.equal(tabs[1].focused, true);
+  assert.equal(selectSessionView(root, 'games', true), true);
+  assert.equal(panels[2].hidden, false);
+  assert.equal(panels[1].hidden, true);
+  assert.equal(tabs[2].focused, true);
   selectSessionView(root, 'mine');
   assert.equal(panels[0].draft, draft);
   assert.equal(panels[0].draft.value, 'unsaved note');

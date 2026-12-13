@@ -3,6 +3,8 @@ import { formatMoney } from './money.js';
 import { comparePlayerNames } from './player-name.js';
 import { zelleMarkup } from './zelle.js';
 
+const paymentPlayerLink = (player) => playerLink(player, { showTitle: false });
+
 export const paymentMoney = (value) => formatMoney(BigInt(value), false).replace(/^[+−]/, '');
 const balanceMarkup = (value) => {
   const color = value < 0n ? 'negative' : value > 0n ? 'positive' : 'neutral';
@@ -55,7 +57,7 @@ export function renderPayments(
       const rows = group
         .map((p) => {
           const value = balances.get(p.id) ?? 0n;
-          return `<tr class="${p.id === me ? 'current-player-row' : ''}"><th scope="row">${playerLink(p)}${p.id === me ? ' <small>你</small>' : ''}</th><td>${balanceMarkup(value)}</td></tr>`;
+          return `<tr class="${p.id === me ? 'current-player-row' : ''}"><th scope="row">${paymentPlayerLink(p)}${p.id === me ? ' <small>你</small>' : ''}</th><td>${balanceMarkup(value)}</td></tr>`;
         })
         .join('');
       return `<section class="payment-balances">${showHeading ? `<h2>${title}</h2>` : ''}${rows ? `<div class="table-wrap"><table><caption class="sr-only">${title}，單位為美元</caption><thead><tr><th scope="col">玩家</th><th scope="col">待結金額（USD）</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${empty}</div>`}</section>`;
@@ -88,7 +90,7 @@ export function renderPayments(
       payee = players.get(p.payeeId);
     const canMark = state.admin || p.payerId === me;
     return `<article role="listitem" class="payment-row ${mine(p) ? 'payment-mine' : ''}">
-      <div class="payment-row-main"><div class="payment-parties">${playerLink(payer || { id: p.payerId })}<span aria-label="付款給">→</span>${playerLink(payee || { id: p.payeeId })}</div><strong class="payment-amount ${directionClass(p.payerId, p.payeeId)}">${paymentMoney(p.amountMicros)}</strong></div>
+      <div class="payment-row-main"><div class="payment-parties">${paymentPlayerLink(payer || { id: p.payerId })}<span aria-label="付款給">→</span>${paymentPlayerLink(payee || { id: p.payeeId })}</div><strong class="payment-amount ${directionClass(p.payerId, p.payeeId)}">${paymentMoney(p.amountMicros)}</strong></div>
       <div class="payment-row-details">
         <span class="payment-row-status">${p.payerId === me ? '你需要付款' : p.payeeId === me ? '你將收到' : '待付款'}</span>
         <span class="profile-zelle">Zelle：${zelleMarkup(payee?.zelle, '尚未填寫，請與收款人確認')}</span>
@@ -130,7 +132,7 @@ export function renderPayments(
           r,
         ) => `<article role="listitem" class="payment-row ${r.payer_id === me || r.payee_id === me ? 'payment-mine' : ''}">
       <div class="payment-row-main">
-        <div class="payment-parties">${playerLink(players.get(r.payer_id) || { id: r.payer_id })}<span aria-label="付款給">→</span>${playerLink(players.get(r.payee_id) || { id: r.payee_id })}</div>
+        <div class="payment-parties">${paymentPlayerLink(players.get(r.payer_id) || { id: r.payer_id })}<span aria-label="付款給">→</span>${paymentPlayerLink(players.get(r.payee_id) || { id: r.payee_id })}</div>
         <strong class="payment-amount ${directionClass(r.payer_id, r.payee_id)}">${paymentMoney(r.amount_micros)}</strong>
       </div>
       <div class="payment-row-details">

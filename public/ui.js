@@ -16,11 +16,11 @@ export function playerTitle(player) {
     : '';
 }
 
-export function playerLink(player, { avatar = false } = {}) {
+export function playerLink(player, { avatar = false, showTitle = true } = {}) {
   const icon = avatar
     ? `<span class="avatar player-link-avatar" aria-hidden="true">${playerAvatarContent(player)}</span>`
     : '';
-  return `<a class="player-link" href="/players/${escapeHtml(player.id)}" title="查看${escapeHtml(player.name)}的玩家頁面">${icon}<span class="player-link-name">${escapeHtml(player.name)}${playerTitle(player)}</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 4 4 4-4 4"/></svg></a>`;
+  return `<a class="player-link" href="/players/${escapeHtml(player.id)}" title="查看${escapeHtml(player.name)}的玩家頁面">${icon}<span class="player-link-name">${escapeHtml(player.name)}${showTitle ? playerTitle(player) : ''}</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 4 4 4-4 4"/></svg></a>`;
 }
 
 export function playerAvatarContent({ id, name, avatarVersion }) {

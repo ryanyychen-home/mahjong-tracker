@@ -39,7 +39,7 @@ test('titles are optional, escaped, and included in player links and chart displ
   );
 });
 
-test('payment balances, transfers and history retain player titles', () => {
+test('payment balances, transfers and history hide custom titles and retain player names', () => {
   const players = [
     { id: 'a', name: 'Alice', title: '雀神', title_color: 'mint' },
     { id: 'b', name: 'Bob', title: '新人', title_color: 'sky' },
@@ -60,6 +60,12 @@ test('payment balances, transfers and history retain player titles', () => {
   };
   for (const view of ['balances', 'plan']) {
     const html = renderPayments(data, { playerId: 'a' }, { view });
-    for (const p of players) assert.ok(html.includes(playerTitle(p)));
+    for (const p of players) {
+      assert.ok(html.includes(p.name));
+      assert.ok(html.includes(`/players/${p.id}`));
+      assert.ok(!html.includes(p.title));
+    }
+    assert.doesNotMatch(html, /class="player-title"/);
+    if (view === 'balances') assert.match(html, /<small>你<\/small>/);
   }
 });

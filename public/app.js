@@ -46,6 +46,7 @@ import { handleGameSelection, gameRangeFromForm } from './game-selector.js';
 import { enablePullToRefresh } from './pull-refresh.js';
 import { enablePokerPortal } from './poker-portal.js';
 import { selectSessionView } from './session-tabs.js';
+import { sessionGameWindow, sessionGamesOverview } from './session-games.js';
 import { chartSessionDetails, toggleChartResults } from './chart-details.js';
 import { chartPlayerSelector, chartPlayerPicker, bindChartPlayerPicker } from './chart-players.js';
 import {
@@ -1571,6 +1572,17 @@ document.addEventListener('click', async (e) => {
       '',
       location.pathname + location.search + '#' + sessionTab.dataset.sessionView,
     );
+    return;
+  }
+  const gamePage = e.target.closest('[data-session-game-page]');
+  if (gamePage) {
+    const session = state.sessions.find((s) => s.id === gamePage.dataset.gameSession);
+    if (!session) return;
+    const page = sessionGameWindow(session, Number(gamePage.dataset.sessionGamePage)).page;
+    $('#session-panel-games').innerHTML = sessionGamesOverview(session, state, { amount, page });
+    $('#session-panel-games .session-game-navigation button:not(:disabled)')?.focus({
+      preventScroll: true,
+    });
     return;
   }
   const cancelScore = e.target.closest('[data-cancel-score]');

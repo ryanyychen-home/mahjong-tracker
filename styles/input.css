@@ -889,7 +889,7 @@
     @apply flex flex-col items-start gap-0.5;
   }
   .player-link-name > .player-title {
-    @apply ml-0;
+    @apply -ml-1.5;
   }
   .player-link-avatar {
     @apply mr-1 size-6 shrink-0;
@@ -1373,6 +1373,11 @@
   .participant-result-heading h3 {
     @apply m-0 min-w-0 text-base wrap-anywhere;
   }
+  .participant-result-heading .player-link-avatar,
+  .participant-future .player-link-avatar,
+  .session-game-matrix .player-link-avatar {
+    @apply mr-2 size-10 text-base;
+  }
   .participant-result-heading h3 a {
     @apply hover:underline;
   }
@@ -1587,10 +1592,119 @@
     @apply mt-2 w-full;
   }
   .player-game-ranges {
-    @apply col-span-full -ml-[3px] flex flex-wrap gap-2 text-xs text-muted;
+    @apply col-span-full min-w-0 text-xs;
   }
-  .player-game-ranges > span {
-    @apply rounded-lg bg-paper px-2 py-1;
+  .player-game-tags {
+    @apply flex flex-wrap justify-start gap-1.5;
+  }
+  .game-result-tag {
+    @apply inline-flex items-baseline gap-1 rounded-lg bg-paper px-2 py-1 text-xs text-muted whitespace-nowrap tabular-nums max-sm:px-1.5 max-sm:text-[11px];
+  }
+  .session-game-scroll {
+    @apply max-w-full overflow-x-auto rounded-xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus;
+  }
+  .ranking-tabs.session-views {
+    @apply grid-cols-3;
+  }
+  .session-game-table {
+    @apply w-max table-fixed border-separate border-spacing-0;
+  }
+  .session-game-column {
+    @apply w-26;
+  }
+  .session-game-player-column {
+    @apply w-48;
+  }
+  .session-game-table th,
+  .session-game-table td {
+    @apply min-w-26 border-r border-b border-line px-3 py-2 text-center align-middle text-sm tabular-nums;
+  }
+  .session-game-table thead th {
+    @apply bg-paper text-xs;
+  }
+  .session-game-table td small {
+    @apply mb-1 block text-xs text-muted;
+  }
+  .session-game-empty {
+    @apply text-muted;
+  }
+  .session-game-combined {
+    @apply bg-lavender/30;
+  }
+  .session-game-matrix {
+    @apply w-full table-auto bg-card;
+  }
+  .session-game-overview {
+    @apply mt-5;
+  }
+  .session-game-overview-heading {
+    @apply mb-3 flex flex-wrap items-baseline justify-between gap-2;
+  }
+  .session-game-overview-heading h2 {
+    @apply m-0 text-lg;
+  }
+  .session-game-overview-heading > span,
+  .session-game-help {
+    @apply text-xs leading-relaxed text-muted;
+  }
+  .session-game-help {
+    @apply mt-3 mb-0 px-1;
+  }
+  .session-game-matrix-scroll {
+    @apply w-full rounded-2xl border border-line bg-card shadow-sm;
+  }
+  .session-game-matrix td,
+  .session-game-matrix th {
+    @apply border-r-0 border-b border-line/60 px-4 py-4;
+  }
+  .session-game-matrix thead th {
+    @apply border-b border-line py-3 text-xs font-bold text-ink;
+  }
+  .session-game-matrix tbody tr:last-child > * {
+    @apply border-b-0;
+  }
+  .session-game-matrix tbody tr:nth-child(even) > * {
+    background-color: color-mix(in srgb, var(--paper) 40%, var(--card));
+  }
+  .session-game-matrix tbody tr:hover > * {
+    background-color: color-mix(in srgb, var(--lavender) 55%, var(--card));
+  }
+  .session-game-matrix tr > th:first-child {
+    @apply sticky left-0 z-20 min-w-48 max-w-48 border-r border-line/60 bg-card text-left;
+  }
+  .session-game-matrix thead tr > th:first-child {
+    @apply bg-paper;
+  }
+  .session-game-matrix tr > :last-child {
+    @apply sticky right-0 z-10 border-l border-line bg-paper;
+  }
+  .session-game-matrix .session-game-empty {
+    @apply text-muted/50;
+  }
+  .session-game-matrix .session-game-combined {
+    background-color: color-mix(in srgb, var(--lavender) 35%, var(--card));
+  }
+  .session-game-self > td,
+  .session-game-matrix .session-game-self > th:first-child {
+    @apply bg-mint/40;
+  }
+  .session-game-matrix .session-game-self > th:first-child {
+    background-color: var(--mint);
+  }
+  .session-game-matrix .session-game-self > td {
+    background-color: color-mix(in srgb, var(--mint) 45%, var(--card));
+  }
+  .session-game-matrix .session-game-total {
+    @apply text-base;
+  }
+  .session-game-total {
+    @apply font-bold;
+  }
+  .session-game-navigation {
+    @apply my-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted;
+  }
+  .session-game-navigation button {
+    @apply m-0 min-h-11 px-3 py-2 text-xs;
   }
   .player-note-section {
     @apply my-7;

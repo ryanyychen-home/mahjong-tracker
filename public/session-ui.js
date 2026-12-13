@@ -6,6 +6,7 @@ import { sessionChatShell } from './session-chat.js';
 import { gameRangeLabel, gameResultLedger, nextGameEntry } from './game-ranges.js';
 import { gameSelector } from './game-selector.js';
 import { gameBalanceWarnings } from './game-progress.js';
+import { playerGameStrip, sessionGamesOverview } from './session-games.js';
 
 export function sessionBalanceWarning(session) {
   const warnings = gameBalanceWarnings(session);
@@ -368,12 +369,11 @@ export function renderSession(s, state, { amount, view }) {
   const active = s.status === 'active',
     future = sessionPhase(s) === 'future',
     joined = s.participants.some((p) => p.id === state.playerId);
-  const selected =
-    view === 'mine' || view === 'overview'
-      ? view
-      : joined && active && !future
-        ? 'mine'
-        : 'overview';
+  const selected = ['mine', 'overview', 'games'].includes(view)
+    ? view
+    : joined && active && !future
+      ? 'mine'
+      : 'overview';
   const settings = /* HTML */ `
     <div class="session-settings-heading">
       <h2>牌局設定</h2>
@@ -414,6 +414,7 @@ export function renderSession(s, state, { amount, view }) {
       ${[
         ['mine', '我的成績'],
         ['overview', '牌局總覽'],
+        ['games', '逐將總覽'],
       ]
         .map(
           ([key, label]) =>
@@ -514,7 +515,7 @@ export function renderSession(s, state, { amount, view }) {
                   </div>
                 </dl>
                 ${s.recording_mode === 'ranges'
-                  ? `<div class="player-game-ranges">${(p.entries || []).map((e) => `<span>${gameRangeLabel(e)} · ${amount(e.points, false)} 點</span>`).join('') || '<span>尚無分段紀錄</span>'}</div>`
+                  ? `<div class="player-game-ranges" data-game-strip-player="${esc(p.id)}">${playerGameStrip(s, p, { amount })}</div>`
                   : ''}
               </article>
             `;
@@ -551,6 +552,15 @@ export function renderSession(s, state, { amount, view }) {
             </div>
           `
         : ''}
+    </div>
+    <div
+      id="session-panel-games"
+      role="tabpanel"
+      aria-labelledby="session-tab-games"
+      data-session-panel="games"
+      ${selected === 'games' ? '' : 'hidden'}
+    >
+      ${sessionGamesOverview(s, state, { amount })}
     </div>
   `;
 }
