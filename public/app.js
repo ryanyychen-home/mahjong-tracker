@@ -426,9 +426,11 @@ function currentProfileModal() {
   const titleForm = $('#profile-title-form');
   const colorPicker = $('#title-color-picker');
   const colorToggle = $('#title-color-toggle');
+  const titleDisplay = $('#profile-current-title');
+  const colorInputs = [...titleForm.querySelectorAll('[name="title_color"]')];
   const updateTitlePreview = () => {
     const color = titleColor(titleForm.elements.title_color.value);
-    $('#profile-current-title').innerHTML = playerTitle({ ...player, title_color: color });
+    titleDisplay.innerHTML = playerTitle({ ...player, title_color: color });
     colorToggle.querySelector('[data-title-color]').dataset.titleColor = color;
     colorToggle.setAttribute(
       'aria-label',
@@ -436,11 +438,36 @@ function currentProfileModal() {
     );
   };
   updateTitlePreview();
-  titleForm.addEventListener('change', (event) => {
+  titleForm.addEventListener('change', async (event) => {
     if (event.target.name !== 'title_color') return;
+    const color = event.target.value;
+    if (saving) return;
     updateTitlePreview();
     colorPicker.open = false;
     colorToggle.focus();
+    if (color === player.title_color) return;
+    setSaving(true);
+    try {
+      await api('profile/update', {
+        playerId: player.id,
+        version: player.version,
+        name: player.name,
+        title: player.title,
+        zelle: player.zelle,
+        title_color: color,
+      });
+      await refresh();
+      Object.assign(
+        player,
+        state.players.find((p) => p.id === player.id),
+      );
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      for (const radio of colorInputs) radio.checked = radio.value === player.title_color;
+      updateTitlePreview();
+      setSaving(false);
+    }
   });
   colorPicker.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !colorPicker.open) return;
@@ -509,14 +536,18 @@ function currentProfileModal() {
   });
   let saving = false;
   const buttons = [...card.querySelectorAll('button')];
+  const setSaving = (value) => {
+    saving = value;
+    buttons.forEach((button) => (button.disabled = value));
+    colorInputs.forEach((radio) => (radio.disabled = value));
+  };
   photoButton.onclick = () => photoInput.click();
   photoInput.oncancel = () => photoButton.focus({ preventScroll: true });
   photoInput.onchange = async () => {
     const file = photoInput.files[0];
     photoInput.value = '';
     if (!file || saving) return;
-    saving = true;
-    buttons.forEach((button) => (button.disabled = true));
+    setSaving(true);
     try {
       const png = await prepareProfilePhoto(file).catch(() => {
         throw new Error('無法處理這張照片，請選擇其他圖片。');
@@ -530,21 +561,19 @@ function currentProfileModal() {
     } catch (error) {
       toast(error.message);
     } finally {
-      saving = false;
-      buttons.forEach((button) => (button.disabled = false));
+      setSaving(false);
     }
   };
   const bindProfileField = (form, field) => {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (saving) return;
-      saving = true;
       const formData = new FormData(form);
       const value = formData.get(field);
       const input = form.elements[field];
       const inputs = [...form.querySelectorAll('input')];
       inputs.forEach((element) => (element.disabled = true));
-      buttons.forEach((button) => (button.disabled = true));
+      setSaving(true);
       try {
         await api('profile/update', {
           name: player.name,
@@ -585,9 +614,8 @@ function currentProfileModal() {
           input.focus();
         } else toast(error.message);
       } finally {
-        saving = false;
         inputs.forEach((element) => (element.disabled = false));
-        buttons.forEach((button) => (button.disabled = false));
+        setSaving(false);
         if (field === 'name' && nameEditor.hidden) editName.focus();
       }
     });
