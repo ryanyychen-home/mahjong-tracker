@@ -27,6 +27,7 @@ import {
 } from './session-ui.js';
 import {
   settledSessions,
+  rankingSessions,
   playerTotals,
   comparePlayers,
   trendTimeline,
@@ -86,6 +87,7 @@ const amount = (v, showLabel = true, decimals = 2) => /* HTML */ `
   </span>
 `;
 const settled = () => settledSessions(state);
+const ranked = () => rankingSessions(state);
 const totals = (p) => playerTotals(state, p);
 const winPercentage = (p, decimals = 2) =>
   `<span class="${p.wins + p.losses && p.wins > p.losses ? 'positive' : p.wins + p.losses && p.wins < p.losses ? 'negative' : ''}">${p.wins + p.losses ? `${((p.wins / (p.wins + p.losses)) * 100).toFixed(decimals)}%` : '—'}</span>`;
@@ -143,13 +145,15 @@ async function refresh({ manual = false, resume = false } = {}) {
   ]);
   if (request !== stateRequest || (manual && refreshBlocked())) return;
   if (resume && (state !== previousState || document.hidden || refreshBlocked())) return;
+  nextState.players.sort(comparePlayerNames);
+  if (resume && !payments && JSON.stringify(nextState) === JSON.stringify(previousState))
+    return true;
   if (manual && loadedAssetVersion && nextState.assetVersion !== loadedAssetVersion) {
     window.location.reload();
     return;
   }
   const firstLoad = !state;
   state = nextState;
-  state.players.sort(comparePlayerNames);
   paymentView = payments?.view ?? null;
   paymentError = payments?.error ?? '';
   pageReady = true;
@@ -929,7 +933,7 @@ function rankings() {
               </table>
             </div>
           `
-        : '<div class="empty">尚無已結算的參與紀錄。</div>'}
+        : '<div class="empty">尚無已填寫的成績。</div>'}
     </div>
   `;
   return /* HTML */ `
@@ -962,7 +966,7 @@ function rankings() {
         </div>
       </dl>
       ${!mine
-        ? `<p class="subtle">${me ? '尚無已結算的參與紀錄。' : '選擇玩家後查看你的排行與成績。'}</p>`
+        ? `<p class="subtle">${me ? '尚無已填寫的成績。' : '選擇玩家後查看你的排行與成績。'}</p>`
         : ''}
     </section>
     <div class="ranking-tabs" role="tablist" aria-label="排行檢視">
@@ -1023,7 +1027,7 @@ function playerPage(id) {
   if (!p) return '<p>找不到玩家。</p>';
   const t = totals(p),
     history = sortedRecords(
-      settled().filter((s) => s.participants.some((r) => r.id === id)),
+      ranked().filter((s) => s.participants.some((r) => r.id === id)),
       `player:${id}`,
     );
   const back = profileReturn(window.history.state?.profileSource);
@@ -1044,7 +1048,7 @@ function playerPage(id) {
       <div class="stat">
         <span>累計淨輸贏（點）</span>
         <strong>${amount(t.points, false)}</strong>
-        <small>僅計入已結算牌局</small>
+        <small>包含進行中牌局的已填成績</small>
       </div>
       <div class="stat">
         <span>勝率</span>
@@ -1066,7 +1070,7 @@ function playerPage(id) {
     </div>
     ${history.length
       ? playerHistoryCards(history.slice(0, historyLimit), id)
-      : '<div class="empty">尚無已結算的參與紀錄，勝率將於首次結算後顯示。</div>'}
+      : '<div class="empty">尚無已填寫的成績，填寫後即可查看統計。</div>'}
     ${history.length > historyLimit
       ? `<details class="session-history profile-session-history">
       <summary><span class="history-expand">查看其餘 ${history.length - historyLimit} 場牌局</span><span class="history-collapse">收合其餘牌局</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" /></svg></summary>
@@ -1142,7 +1146,7 @@ function openChartPlayerPicker(trigger) {
 function showChartPoint(target) {
   const playerId = target.dataset.player;
   const sessionId = target.dataset.chartPoint;
-  if (!trendPointDetails(settled(), playerId, sessionId)) return;
+  if (!trendPointDetails(ranked(), playerId, sessionId)) return;
   if (chartSelection?.playerId === playerId && chartSelection.sessionId === sessionId) {
     closeChartPoint();
     return;
@@ -1172,7 +1176,7 @@ function trend() {
     chartPlayerId = state.playerId;
     chartSelection = null;
   }
-  const allSessions = settled();
+  const allSessions = ranked();
   const ranged = chartRangeData(allSessions, chartRange);
   const sessions = ranged.sessions;
   const timeline = trendTimeline(sessions);
@@ -1352,10 +1356,10 @@ function trend() {
           : /* HTML */ `
               <div class="empty">
                 ${!players.length
-                  ? '結算第一場牌局後，就能查看輸贏走勢。'
+                  ? '填寫第一筆成績後，就能查看輸贏走勢。'
                   : !selected.length
                     ? '請選擇想查看的玩家。'
-                    : '所選日期範圍內沒有已結算牌局。'}
+                    : '所選日期範圍內沒有已填寫的成績。'}
               </div>
               ${chartRangeControls(chartRange, chartRangePreset)}
             `}
@@ -1553,7 +1557,7 @@ document.addEventListener('click', async (e) => {
   const chartPreset = e.target.closest('[data-chart-preset]');
   if (chartPreset) {
     chartRangePreset = chartPreset.dataset.chartPreset;
-    chartRange = presetChartRange(chartRangePreset, settled());
+    chartRange = presetChartRange(chartRangePreset, ranked());
     chartSelection = null;
     render();
     $(`[data-chart-preset="${chartRangePreset}"]`).focus({ preventScroll: true });
@@ -2123,8 +2127,8 @@ document.addEventListener('click', async (e) => {
         <h2>${action === 'settle' ? '結算牌局' : '重新開放牌局'}？</h2>
         <p class="muted">
           ${action === 'settle'
-            ? '結算後，此牌局將計入排行榜。需要修改時，管理員可重新開放。'
-            : '本牌局將暫時移出排行榜，玩家也能再次編輯自己的成績。'}
+            ? '結算後，此牌局將納入款項結算。需要修改時，管理員可重新開放。'
+            : '重新開放後，玩家可再次編輯成績，排行榜將隨修改更新。'}
         </p>
         ${unbalanced
           ? `<p class="warning" role="alert">淨輸贏合計為 ${number(balance / 100)} 點，必須剛好為 0 才能結算。請先更正玩家成績。</p>`
@@ -2329,6 +2333,11 @@ function revalidateSessionPage() {
     });
 }
 document.addEventListener('visibilitychange', resumeSessionPage);
+window.addEventListener('focus', resumeSessionPage);
+setInterval(() => {
+  if (!document.hidden && ['rankings', 'player'].includes(resolveRoute(location.pathname).page))
+    revalidateSessionPage();
+}, 5000);
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) void visitPage();
   else refreshSessionTime();

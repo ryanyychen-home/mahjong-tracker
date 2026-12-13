@@ -4,6 +4,7 @@ import {
   playerTotals,
   comparePlayers,
   settledSessions,
+  rankingSessions,
   trendTimeline,
   trendPointDetails,
   trendValues,
@@ -87,7 +88,7 @@ test('chart point details distinguish daily changes, individual sessions, and cu
   assert.equal(trendPointDetails(sessions, 'a', 'zero').dayPoints, 0);
   assert.equal(trendPointDetails(sessions, 'b', 'second'), null);
 });
-test('rankings use total participation denominator, exclude reopened sessions, and retain explicit zero', () => {
+test('rankings include active and reopened scores, use reported participation, and retain explicit zero', () => {
   const a = { id: 'a', name: '甲' },
     b = { id: 'b', name: '乙' },
     c = { id: 'c', name: '丙' };
@@ -108,17 +109,28 @@ test('rankings use total participation denominator, exclude reopened sessions, a
           { id: 'c', points: 0, rounds: 2 },
         ],
       },
-      { status: 'active', participants: [{ id: 'a', points: 999999, rounds: 1 }] },
+      {
+        status: 'active',
+        participants: [
+          { id: 'a', points: 500, rounds: 2 },
+          { id: 'c', points: null, rounds: null },
+        ],
+      },
+      {
+        status: 'active',
+        deleted_at: '2026-12-12',
+        participants: [{ id: 'a', points: 999999, rounds: 1 }],
+      },
     ],
   };
   let totals = [a, b, c].map((p) => playerTotals(state, p));
-  assert.equal(totals[0].points, 500);
-  assert.equal(totals[0].rounds, 10);
-  assert.equal(totals[0].points / totals[0].rounds, 50);
+  assert.equal(totals[0].points, 1000);
+  assert.equal(totals[0].rounds, 12);
+  assert.equal(totals[0].points / totals[0].rounds, 1000 / 12);
   assert.equal(totals[2].count, 1);
-  assert.equal(totals[0].wins, 1);
+  assert.equal(totals[0].wins, 3);
   assert.equal(totals[0].losses, 9);
-  assert.equal(totals[0].wins / (totals[0].wins + totals[0].losses), 0.1);
+  assert.equal(totals[0].wins / (totals[0].wins + totals[0].losses), 0.25);
   assert.equal(totals[2].wins, 0);
   assert.deepEqual(
     totals.sort(comparePlayers('average')).map((p) => p.id),
@@ -128,12 +140,12 @@ test('rankings use total participation denominator, exclude reopened sessions, a
   assert.equal(playerTotals(state, { id: 'new' }).wins, 0);
   state.sessions[0].status = 'active';
   totals = [a, b, c].map((p) => playerTotals(state, p));
-  assert.equal(totals[0].points, -500);
-  assert.equal(totals[0].wins, 0);
+  assert.equal(totals[0].points, 1000);
+  assert.equal(totals[0].wins, 3);
   assert.equal(settledSessions(state).length, 1);
   assert.deepEqual(
     totals.sort(comparePlayers()).map((p) => p.id),
-    ['b', 'c', 'a'],
+    ['a', 'c', 'b'],
   );
 });
 
@@ -166,14 +178,14 @@ test('win rate counts games within each report, ignores zero games, and preserve
           },
         ],
       },
-      { status: 'active', participants: [{ id: 'a', points: 100, rounds: 99 }] },
+      { status: 'active', participants: [{ id: 'a', points: 100, rounds: 2 }] },
     ],
   };
   const total = playerTotals(state, { id: 'a' });
-  assert.equal(total.wins, 4);
+  assert.equal(total.wins, 6);
   assert.equal(total.losses, 2);
-  assert.equal(total.rounds, 10);
-  assert.equal(total.wins / (total.wins + total.losses), 2 / 3);
+  assert.equal(total.rounds, 12);
+  assert.equal(total.wins / (total.wins + total.losses), 0.75);
   const zero = playerTotals(
     {
       sessions: [
@@ -188,4 +200,38 @@ test('win rate counts games within each report, ignores zero games, and preserve
     { id: 'a' },
   );
   assert.equal(zero.wins + zero.losses, 0);
+});
+
+test('live statistics follow reports, edits, settlement and deletion without counting unreported players', () => {
+  const player = { id: 'a', name: 'Alice' };
+  const participant = { id: 'a', points: null, rounds: null, entries: [] };
+  const session = { id: 'live', date: '2026-12-12', status: 'active', participants: [participant] };
+  const state = { sessions: [session] };
+  assert.equal(rankingSessions(state).length, 0);
+  assert.equal(playerTotals(state, player).count, 0);
+  Object.assign(participant, {
+    points: 0,
+    rounds: 1,
+    entries: [{ start_game: 1, end_game: 1, points: 0 }],
+  });
+  assert.equal(playerTotals(state, player).count, 1);
+  assert.equal(playerTotals(state, player).rounds, 1);
+  Object.assign(participant, {
+    points: 12300,
+    entries: [{ start_game: 1, end_game: 1, points: 12300 }],
+  });
+  assert.equal(playerTotals(state, player).wins, 1);
+  assert.deepEqual(trendValues(rankingSessions(state), player.id), [12300]);
+  participant.points = -32100;
+  participant.entries[0].points = -32100;
+  assert.equal(playerTotals(state, player).points, -32100);
+  assert.equal(playerTotals(state, player).losses, 1);
+  assert.equal(playerTotals(state, player).wins, 0);
+  session.status = 'settled';
+  assert.equal(playerTotals(state, player).points, -32100);
+  session.status = 'active';
+  assert.equal(playerTotals(state, player).points, -32100);
+  Object.assign(participant, { points: null, rounds: null, entries: [] });
+  assert.equal(playerTotals(state, player).count, 0);
+  assert.equal(rankingSessions(state).length, 0);
 });

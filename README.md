@@ -25,7 +25,9 @@ To add or replace a photo, open **個人設定** and tap the pencil on your prof
 
 Sessions default to **3/1** scoring and a **0.25×** USD multiplier; both are editable. Money equals net points × the session multiplier.
 
-Admins settle sessions after all results are complete and points balance to zero. Only settled sessions count toward rankings. Admins can reopen sessions for corrections, edit names and dates, and remove records. Three-player games and uneven rotation are supported.
+Rankings, player statistics, and trends include reported scores immediately, including active sessions. Open ranking and player pages refresh every five seconds. Unreported results do not count; edits and deletions update the statistics.
+
+Admins settle sessions after all results are complete and points balance to zero. Only settled sessions count toward payment balances. Admins can reopen sessions for corrections, edit names and dates, and remove records. Three-player games and uneven rotation are supported.
 
 Senders mark their payments complete; admins can manage any payment and record transfers already made outside the suggested plan. Cancelled records disappear from payment history and restore outstanding balances. Recording payments does not transfer money or change rankings.
 

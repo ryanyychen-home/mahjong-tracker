@@ -3,6 +3,17 @@ import { entryRounds } from './game-ranges.js';
 export const settledSessions = (state) =>
   state.sessions.filter((s) => s.status === 'settled' && !s.deleted_at);
 
+export const rankingSessions = (state) =>
+  state.sessions
+    .filter((s) => ['active', 'settled'].includes(s.status) && !s.deleted_at)
+    .map((s) => ({
+      ...s,
+      participants: s.participants.filter(
+        (p) => Number.isSafeInteger(p.points) && Number.isSafeInteger(p.rounds) && p.rounds > 0,
+      ),
+    }))
+    .filter((s) => s.participants.length);
+
 // Session dates are calendar dates; UTC avoids daylight-saving changes in axis spacing.
 export function trendTimeline(sessions) {
   const times = sessions.map((s) => Date.parse(`${s.date}T00:00:00Z`));
@@ -62,10 +73,9 @@ export function trendPointDetails(sessions, playerId, sessionId) {
   };
 }
 export function playerTotals(state, player) {
-  const entries = settledSessions(state).flatMap((s) =>
-    s.participants.filter((r) => r.id === player.id),
-  );
-  const money = settledSessions(state).reduce(
+  const sessions = rankingSessions(state);
+  const entries = sessions.flatMap((s) => s.participants.filter((r) => r.id === player.id));
+  const money = sessions.reduce(
     (sum, s) =>
       sum +
       s.participants

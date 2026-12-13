@@ -79,6 +79,11 @@ test('range reporting supports rotation, combined games, correction, concurrency
   await save(0, 1, 1, '20', 'First game');
   await save(0, 1, 2, '1', '', {}, 400);
   await save(0, 3, 4, '-5', 'Back after a break');
+  assert.equal(playerTotals((await admin('state')).data, { id: ids[0] }).points, 1500);
+  assert.equal(
+    (await admin('payments')).data.balances.find((p) => p.id === ids[0]).remainingMicros,
+    '0',
+  );
   assert.equal((await member(0)).points, 1500);
   assert.equal((await member(0)).rounds, 3);
   assert.equal((await member(0)).entries.length, 2);
@@ -125,12 +130,13 @@ test('range reporting supports rotation, combined games, correction, concurrency
   assert.equal(playerNotes(state.sessions, ids[0]).length, 2);
   await save(0, 2, 2, '0', '', {}, 409);
   await admin(path + '/reopen', { version: 2 });
-  assert.equal(playerTotals((await admin('state')).data, { id: ids[0] }).count, 0);
+  assert.equal(playerTotals((await admin('state')).data, { id: ids[0] }).count, 1);
   await players[0](path + '/delete-result', {
     playerId: ids[0],
     version: (await member(0)).result_version,
   });
   assert.equal((await member(0)).points, null);
+  assert.equal(playerTotals((await admin('state')).data, { id: ids[0] }).count, 0);
   assert.deepEqual((await member(0)).entries, []);
   await players[0](path + '/leave', {
     playerId: ids[0],
