@@ -1643,15 +1643,15 @@
   .session-game-overview-heading h2 {
     @apply m-0 text-lg;
   }
-  .session-game-overview-heading > span,
-  .session-game-help {
+  .session-game-overview-heading > span {
     @apply text-xs leading-relaxed text-muted;
-  }
-  .session-game-help {
-    @apply mt-3 mb-0 px-1;
   }
   .session-game-matrix-scroll {
     @apply w-full rounded-2xl border border-line bg-card shadow-sm;
+    scrollbar-width: none;
+  }
+  .session-game-matrix-scroll::-webkit-scrollbar {
+    display: none;
   }
   .session-game-matrix td,
   .session-game-matrix th {
@@ -1696,6 +1696,69 @@
   }
   .session-game-matrix .session-game-total {
     @apply text-base;
+  }
+  .session-game-player {
+    @apply relative flex flex-col items-start gap-1;
+  }
+  .session-game-player > .player-title {
+    @apply ml-11;
+  }
+  .session-game-self-label {
+    @apply absolute right-0 top-0 text-xs;
+  }
+  .session-game-mobile-total {
+    @apply hidden;
+  }
+  @media (width < 40rem) {
+    .session-game-matrix {
+      @apply w-max min-w-full table-fixed;
+    }
+    .session-game-matrix .session-game-column {
+      @apply w-12;
+    }
+    .session-game-matrix .session-game-player-column {
+      @apply w-28;
+    }
+    .session-game-matrix th,
+    .session-game-matrix td {
+      @apply w-12 min-w-12 px-1 py-2 text-[11px] leading-4;
+    }
+    .session-game-matrix tr > th:first-child {
+      @apply w-28 min-w-28 max-w-28 px-2;
+    }
+    .session-game-matrix .session-game-total-column,
+    .session-game-matrix .session-game-total-heading,
+    .session-game-matrix .session-game-total,
+    .session-game-self-label {
+      display: none;
+    }
+    .session-game-matrix .player-link {
+      @apply w-full gap-1 no-underline;
+    }
+    .session-game-matrix .player-link-avatar {
+      @apply m-0 size-6 text-xs;
+    }
+    .session-game-matrix .player-link-name {
+      @apply text-[11px] leading-4;
+    }
+    .session-game-matrix .player-link > svg {
+      display: none;
+    }
+    .session-game-player > .player-title {
+      @apply m-0 px-1 py-0.5 text-[9px] leading-3;
+    }
+    .session-game-mobile-total {
+      @apply flex items-baseline gap-1 text-[10px] leading-4;
+    }
+    .session-game-mobile-total > span:first-child {
+      @apply text-muted;
+    }
+    .session-game-matrix td small {
+      @apply text-[9px] leading-3;
+    }
+    .session-game-overview-heading h2 {
+      @apply text-base;
+    }
   }
   .session-game-total {
     @apply font-bold;

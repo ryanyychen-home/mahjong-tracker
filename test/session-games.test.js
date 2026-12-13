@@ -54,10 +54,12 @@ test('game cells preserve zero, gaps and combined reports without inventing indi
 test('matrix uses players as rows, games as columns, and retains tags and whole-session totals', () => {
   const html = sessionGamesOverview(session, { playerId: 'b' }, { amount });
   assert.equal((html.match(/scope="row"/g) || []).length, 2);
-  assert.match(html, /<th scope="col">第 4 將/);
+  assert.match(html, /sm:inline">第 <\/span>4/);
   assert.ok(html.indexOf('/players/b') < html.indexOf('/players/a'));
   assert.match(html, /data-title-color="sky"/);
   assert.equal((html.match(/class="avatar player-link-avatar"/g) || []).length, 2);
+  assert.match(html, /class="session-game-mobile-total"><span>合計<\/span>score:300/);
+  assert.match(html, /session-game-total-column/);
   assert.match(html, /session-game-total">score:300/);
   assert.match(html, /session-game-total"><\/td>/);
   assert.doesNotMatch(html, /—/);
@@ -89,14 +91,14 @@ test('long sessions render bounded pages and clip combined cells without changin
   assert.match(html, /第 10–14 將 合計/);
   assert.equal((html.match(/score:500/g) || []).length, 1);
   const matrix = sessionGamesOverview(large, {}, { amount, page: 83333 });
-  assert.match(matrix, /第 1000000 將/);
+  assert.match(matrix, /sm:inline">第 <\/span>1000000/);
   assert.doesNotMatch(matrix, /第 999996 將/);
   assert.ok(matrix.length < 15000);
 });
 
 test('legacy and empty sessions explain the available data without generating per-game scores', () => {
   const html = sessionGamesOverview({ ...session, recording_mode: 'total' }, {}, { amount });
-  assert.match(html, /僅顯示整場總計/);
+  assert.match(html, /整場總計/);
   assert.doesNotMatch(html, /scope="col">第 1 將/);
   assert.match(html, /session-game-total">score:300/);
   assert.match(

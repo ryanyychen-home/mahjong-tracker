@@ -1,4 +1,4 @@
-import { escapeHtml as esc, playerLink } from './ui.js';
+import { escapeHtml as esc, playerLink, playerTitle } from './ui.js';
 import { gameRangeLabel } from './game-ranges.js';
 
 const pageSize = 12;
@@ -88,12 +88,16 @@ export function sessionGamesOverview(session, state, { amount, page = 0 }) {
     <div class="session-game-scroll session-game-matrix-scroll" role="region" aria-label="玩家逐將成績，可左右捲動" tabindex="0">
       <table class="session-game-table session-game-matrix">
         <caption class="sr-only">玩家為列、將數為欄，成績單位為點</caption>
-        <colgroup><col class="session-game-player-column" />${games.map(() => '<col class="session-game-column" />').join('')}<col class="session-game-column" /></colgroup>
-        <thead><tr><th scope="col">玩家</th>${games.map((game) => `<th scope="col">第 ${game} 將</th>`).join('')}<th scope="col">整場總計</th></tr></thead>
+        <colgroup><col class="session-game-player-column" />${games.map(() => '<col class="session-game-column" />').join('')}<col class="session-game-column session-game-total-column" /></colgroup>
+        <thead><tr><th scope="col">玩家</th>${games.map((game) => `<th scope="col"><span class="hidden sm:inline">第 </span>${game}<span class="sm:hidden">將</span><span class="hidden sm:inline"> 將</span></th>`).join('')}<th scope="col" class="session-game-total-heading">整場總計</th></tr></thead>
         <tbody>${players
           .map(
             (player) => `<tr class="${player.id === state.playerId ? 'session-game-self' : ''}">
-          <th scope="row">${playerLink(player, { avatar: true })}${player.id === state.playerId ? ' <small>你</small>' : ''}</th>
+          <th scope="row"><div class="session-game-player">
+            ${playerLink(player, { avatar: true, showTitle: false })}${playerTitle(player)}
+            ${player.id === state.playerId ? '<small class="session-game-self-label">你</small>' : ''}
+            ${player.points === null ? '' : `<span class="session-game-mobile-total"><span>合計</span>${amount(player.points, false)}</span>`}
+          </div></th>
           ${ranges ? sessionGameCells(player, window, { amount }) : ''}
           <td class="session-game-total">${player.points === null ? '' : amount(player.points, false)}</td>
         </tr>`,
@@ -101,6 +105,5 @@ export function sessionGamesOverview(session, state, { amount, page = 0 }) {
           .join('')}</tbody>
       </table>
     </div>
-    <p class="session-game-help">${ranges ? '空白表示尚無紀錄；合併填寫的成績跨將顯示，分數為該段合計，不代表每將得分。' : '此牌局採整場記錄，未記錄逐將分數，僅顯示整場總計。'}</p>
   </section>`;
 }
