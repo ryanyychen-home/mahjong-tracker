@@ -428,6 +428,7 @@ function currentProfileModal() {
   const colorToggle = $('#title-color-toggle');
   const updateTitlePreview = () => {
     const color = titleColor(titleForm.elements.title_color.value);
+    $('#profile-current-title').innerHTML = playerTitle({ ...player, title_color: color });
     colorToggle.querySelector('[data-title-color]').dataset.titleColor = color;
     colorToggle.setAttribute(
       'aria-label',
