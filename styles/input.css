@@ -1684,15 +1684,9 @@
   .session-game-matrix .session-game-combined {
     background-color: color-mix(in srgb, var(--lavender) 35%, var(--card));
   }
-  .session-game-self > td,
+  .session-game-matrix .session-game-self > td,
   .session-game-matrix .session-game-self > th:first-child {
-    @apply bg-mint/40;
-  }
-  .session-game-matrix .session-game-self > th:first-child {
-    background-color: var(--mint);
-  }
-  .session-game-matrix .session-game-self > td {
-    background-color: color-mix(in srgb, var(--mint) 45%, var(--card));
+    @apply bg-ranking-strip;
   }
   .session-game-matrix .session-game-total {
     @apply text-base;

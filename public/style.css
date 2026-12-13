@@ -3985,20 +3985,8 @@
       background-color: color-mix(in srgb, var(--lavender) 35%, var(--card));
     }
   }
-  .session-game-self > td, .session-game-matrix .session-game-self > th:first-child {
-    background-color: var(--mint);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--mint) 40%, transparent);
-    }
-  }
-  .session-game-matrix .session-game-self > th:first-child {
-    background-color: var(--mint);
-  }
-  .session-game-matrix .session-game-self > td {
-    background-color: var(--mint);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in srgb, var(--mint) 45%, var(--card));
-    }
+  .session-game-matrix .session-game-self > td, .session-game-matrix .session-game-self > th:first-child {
+    background-color: var(--ranking-strip);
   }
   .session-game-matrix .session-game-total {
     font-size: var(--text-base);
