@@ -798,9 +798,12 @@
     @apply min-w-0 text-lavender-ink wrap-anywhere;
   }
   .player-title {
-    @apply ml-1 inline-block max-w-full rounded-md bg-lavender px-1.5 py-0.5 align-middle text-xs leading-4 font-normal text-lavender-ink whitespace-normal wrap-anywhere;
+    @apply ml-1 inline-block max-w-full rounded-md bg-lavender px-1.5 py-0.5 align-middle text-xs leading-4 font-normal text-lavender-ink whitespace-nowrap;
     background-color: var(--title-bg);
     color: var(--title-ink);
+  }
+  .player-title-text {
+    @apply inline-block whitespace-nowrap;
   }
   [data-title-color='lavender'] {
     --title-bg: #eee7f8;

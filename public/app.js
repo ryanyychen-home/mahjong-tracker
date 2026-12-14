@@ -10,6 +10,7 @@ import {
 } from './ui.js';
 import { prepareProfilePhoto } from './avatar-photo.js';
 import { titleColors, titleColor } from './title-colors.js';
+import { enablePlayerTitleSizing } from './title-sizing.js';
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import {
   renderSession,
@@ -1043,7 +1044,7 @@ function playerPage(id) {
         : `<span class="avatar profile-settings-avatar" aria-hidden="true">${playerAvatarContent(p)}</span>`}
       <h1>${esc(p.name)}${playerTitle(p)}</h1>
     </div>
-    <p class="profile-zelle">Zelle：${esc(formatZelle(p.zelle) || '尚未填寫')}</p>
+    <p class="profile-zelle">Zelle：${zelleMarkup(p.zelle)}</p>
     <div class="stats">
       <div class="stat">
         <span>累計淨輸贏（點）</span>
@@ -2356,6 +2357,7 @@ window.addEventListener('hashchange', () => {
     if (destination) navigate(destination, true);
   }
 });
+enablePlayerTitleSizing();
 if (location.pathname === '/')
   await navigate(legacyDestination(location.hash) || '/sessions', true);
 else await visitPage();

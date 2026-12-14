@@ -12,7 +12,7 @@ export const pencilIcon =
 
 export function playerTitle(player) {
   return player.title
-    ? `<span class="player-title" data-title-color="${titleColor(player.title_color)}" aria-label="稱號：${escapeHtml(player.title)}">${escapeHtml(player.title)}</span>`
+    ? `<span class="player-title" data-title-color="${titleColor(player.title_color)}" aria-label="稱號：${escapeHtml(player.title)}"><span class="player-title-text">${escapeHtml(player.title)}</span></span>`
     : '';
 }
 

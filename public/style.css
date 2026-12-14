@@ -1883,11 +1883,14 @@
     line-height: calc(var(--spacing) * 4);
     --tw-font-weight: var(--font-weight-normal);
     font-weight: var(--font-weight-normal);
-    overflow-wrap: anywhere;
-    white-space: normal;
+    white-space: nowrap;
     color: var(--lavender-ink);
     background-color: var(--title-bg);
     color: var(--title-ink);
+  }
+  .player-title-text {
+    display: inline-block;
+    white-space: nowrap;
   }
   [data-title-color='lavender'] {
     --title-bg: #eee7f8;
