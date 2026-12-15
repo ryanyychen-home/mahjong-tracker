@@ -1,3 +1,70 @@
+// Keep a held press separate from the normal click, including retargeted touch clicks.
+export function enableLongPress(element, activate, delay = 650) {
+  const doc = element.ownerDocument;
+  let press = null,
+    timer = null,
+    suppressClick = false;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+    press = null;
+  };
+  doc.addEventListener(
+    'pointerdown',
+    () => {
+      suppressClick = false;
+      cancel();
+    },
+    true,
+  );
+  element.addEventListener('pointerdown', (event) => {
+    cancel();
+    if (event.button !== 0 || !event.isPrimary) return;
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    timer = setTimeout(() => {
+      timer = null;
+      suppressClick = true;
+      activate();
+    }, delay);
+  });
+  doc.addEventListener(
+    'pointermove',
+    (event) => {
+      if (
+        press?.id === event.pointerId &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10
+      )
+        cancel();
+    },
+    true,
+  );
+  for (const type of ['pointerup', 'pointercancel']) {
+    doc.addEventListener(
+      type,
+      (event) => {
+        if (press?.id === event.pointerId) cancel();
+      },
+      true,
+    );
+  }
+  doc.addEventListener(
+    'click',
+    (event) => {
+      if (!suppressClick || event.detail === 0) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+  element.addEventListener('contextmenu', (event) => event.preventDefault());
+  element.addEventListener('pointerleave', cancel);
+  doc.defaultView?.addEventListener('blur', cancel);
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.hidden) cancel();
+  });
+}
+
 // Listen on the document: mobile browsers can retarget backdrop touches.
 // Close on gesture end rather than relying on a synthetic mouse click.
 export function enableLightDismiss(dialog, dismiss = () => dialog.close()) {

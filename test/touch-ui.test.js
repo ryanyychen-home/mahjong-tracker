@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { enableLightDismiss } from '../public/dialog.js';
+import { enableLightDismiss, enableLongPress } from '../public/dialog.js';
 
 const emit = (target, type, properties = {}) => {
   const event = new Event(type, { cancelable: true });
@@ -8,6 +8,70 @@ const emit = (target, type, properties = {}) => {
   target.dispatchEvent(event);
   return event;
 };
+
+test('long press opens once, suppresses its retargeted click, and preserves taps and keyboard clicks', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const doc = new EventTarget();
+  const button = new EventTarget();
+  button.ownerDocument = doc;
+  let activations = 0;
+  enableLongPress(button, () => activations++);
+  const pointer = { pointerId: 1, button: 0, isPrimary: true, clientX: 50, clientY: 50 };
+  const start = () => {
+    emit(doc, 'pointerdown', pointer);
+    emit(button, 'pointerdown', pointer);
+  };
+  start();
+  t.mock.timers.tick(200);
+  emit(doc, 'pointerup', pointer);
+  t.mock.timers.tick(1000);
+  assert.equal(activations, 0);
+  assert.equal(emit(doc, 'click', { detail: 1 }).defaultPrevented, false);
+  start();
+  t.mock.timers.tick(650);
+  assert.equal(activations, 1);
+  t.mock.timers.tick(2000);
+  assert.equal(activations, 1);
+  emit(doc, 'pointerup', pointer);
+  assert.equal(emit(doc, 'click', { detail: 1 }).defaultPrevented, true);
+  assert.equal(emit(doc, 'click', { detail: 0 }).defaultPrevented, false);
+  start();
+  emit(doc, 'pointerup', pointer);
+  assert.equal(emit(doc, 'click', { detail: 1 }).defaultPrevented, false);
+  assert.equal(emit(button, 'contextmenu').defaultPrevented, true);
+});
+
+test('movement, cancelled touches, leaving, multitouch, and backgrounding cancel pending long presses', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const doc = new EventTarget();
+  const button = new EventTarget();
+  button.ownerDocument = doc;
+  doc.defaultView = new EventTarget();
+  let activations = 0;
+  enableLongPress(button, () => activations++);
+  const pointer = { pointerId: 1, button: 0, isPrimary: true, clientX: 50, clientY: 50 };
+  for (const cancel of [
+    () => emit(doc, 'pointermove', { ...pointer, clientY: 65 }),
+    () => emit(doc, 'pointercancel', pointer),
+    () => emit(button, 'pointerleave', pointer),
+    () => emit(doc, 'pointerdown', { ...pointer, pointerId: 2 }),
+    () => emit(doc.defaultView, 'blur'),
+    () => {
+      doc.hidden = true;
+      emit(doc, 'visibilitychange');
+    },
+  ]) {
+    emit(doc, 'pointerdown', pointer);
+    emit(button, 'pointerdown', pointer);
+    t.mock.timers.tick(200);
+    cancel();
+    t.mock.timers.tick(1000);
+    assert.equal(activations, 0);
+  }
+  emit(button, 'pointerdown', { ...pointer, button: 2 });
+  t.mock.timers.tick(1000);
+  assert.equal(activations, 0);
+});
 test('outside touch dismisses every reused popup; inside gestures and keyboard clicks do not', () => {
   const doc = new EventTarget(),
     dialog = new EventTarget();

@@ -39,7 +39,7 @@ import { playerNameKey, comparePlayerNames } from './player-name.js';
 import { formatZelle, zelleMarkup } from './zelle.js';
 import { resolveRoute, isAppPath, legacyDestination, profileReturn } from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
-import { enableLightDismiss } from './dialog.js';
+import { enableLightDismiss, enableLongPress } from './dialog.js';
 import { pacificDate, sessionPhase } from './session-time.js';
 import { playerNoteCloud } from './player-notes.js';
 import { enableQuoteCanvas } from './quote-canvas.js';
@@ -211,8 +211,10 @@ function bindForm(id, fn, successMessage = '已儲存。') {
     }
   });
 }
-function adminAccessButton() {
-  return `<button type="button" class="choice profile-switch" data-admin-access>${state.admin ? '退出管理員模式' : '管理員登入'}</button>`;
+function adminLogoutButton() {
+  return state.admin
+    ? '<button type="button" class="choice profile-switch" data-admin-access>退出管理員模式</button>'
+    : '';
 }
 function refreshAppButton() {
   return `<button type="button" class="app-refresh${refreshingApp ? ' is-refreshing' : ''}" data-refresh-app aria-label="重新整理" title="重新整理" ${refreshingApp ? 'disabled aria-busy="true"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"/></svg></button>`;
@@ -416,7 +418,7 @@ function currentProfileModal() {
         <span aria-hidden="true">→</span>
       </a>
     </section>
-    ${adminAccessButton()}
+    ${adminLogoutButton()}
   `);
   const card = $('.profile-settings-card');
   const nameDisplay = $('#profile-name-display');
@@ -1468,6 +1470,11 @@ document.addEventListener('keydown', (event) => {
     tabs[next].click();
     tabs[next].focus();
   }
+});
+enableLongPress($('#identity'), () => {
+  if (!pageReady) return;
+  if (state.admin) currentProfileModal();
+  else adminAccess();
 });
 $('#identity').onclick = () => {
   if (pageReady) currentProfileModal();
