@@ -211,11 +211,6 @@ function bindForm(id, fn, successMessage = '已儲存。') {
     }
   });
 }
-function adminLogoutButton() {
-  return state.admin
-    ? '<button type="button" class="choice profile-switch" data-admin-access>退出管理員模式</button>'
-    : '';
-}
 function refreshAppButton() {
   return `<button type="button" class="app-refresh${refreshingApp ? ' is-refreshing' : ''}" data-refresh-app aria-label="重新整理" title="重新整理" ${refreshingApp ? 'disabled aria-busy="true"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"/></svg></button>`;
 }
@@ -418,7 +413,6 @@ function currentProfileModal() {
         <span aria-hidden="true">→</span>
       </a>
     </section>
-    ${adminLogoutButton()}
   `);
   const card = $('.profile-settings-card');
   const nameDisplay = $('#profile-name-display');
@@ -1472,9 +1466,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 enableLongPress($('#identity'), () => {
-  if (!pageReady) return;
-  if (state.admin) currentProfileModal();
-  else adminAccess();
+  if (pageReady) adminAccess();
 });
 $('#identity').onclick = () => {
   if (pageReady) currentProfileModal();
@@ -1493,16 +1485,12 @@ $('#modal').addEventListener('close', () => {
   if (back) back();
   positionToast();
 });
-async function adminAccess() {
+function adminAccess() {
   if (state.admin) {
-    try {
-      await api('admin/logout', {});
-      close();
-      await refresh();
-      toast('已退出管理員模式。');
-    } catch (e) {
-      toast(e.message);
-    }
+    modal(
+      '<h2>管理員模式</h2><form id="admin-logout-form"><button class="primary" type="submit">退出管理員模式</button></form>',
+    );
+    bindForm('#admin-logout-form', () => api('admin/logout', {}), '已退出管理員模式。');
     return;
   }
   modal(
@@ -1622,10 +1610,6 @@ document.addEventListener('click', async (e) => {
     } finally {
       copyZelle.disabled = false;
     }
-    return;
-  }
-  if (e.target.closest('[data-admin-access]')) {
-    await adminAccess();
     return;
   }
   const sortButton = e.target.closest('[data-record-sort]');
