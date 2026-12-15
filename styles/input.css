@@ -314,7 +314,7 @@
     @apply flex-wrap gap-2;
   }
   .session-detail-top .session-back {
-    @apply mb-0 min-h-8 shrink-0 gap-1 rounded-lg px-2 py-1 text-[10px] whitespace-nowrap sm:text-xs;
+    @apply mb-0 inline-flex size-8 min-h-8 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent p-0 shadow-none hover:bg-lavender/40;
   }
   .session-detail-top .session-date {
     @apply my-0 flex-1 text-[10px] tracking-normal sm:text-[11px] sm:tracking-wider;
@@ -386,6 +386,9 @@
   .intro button {
     @apply shrink-0;
   }
+  .welcome-profile-link {
+    @apply rounded text-inherit decoration-lavender-ink/50 underline-offset-4 hover:underline;
+  }
   .welcome-heading {
     @apply text-welcome-heading leading-tight;
   }
@@ -453,22 +456,99 @@
   .ranking-tabs {
     @apply my-5 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-paper/60 p-1;
   }
-  .ranking-sort {
-    @apply min-h-0 border-0 bg-transparent p-0 text-xs text-lavender-ink whitespace-nowrap;
+  .ranking-views {
+    @apply grid-cols-3;
+  }
+  .ranking-controls {
+    @apply flex items-center gap-2;
+  }
+  .ranking-select {
+    @apply relative min-w-0 flex-1;
+  }
+  .ranking-select-trigger {
+    @apply m-0 flex w-full min-w-0 items-center justify-start gap-2 bg-paper px-3 text-left text-sm;
+  }
+  .ranking-select-trigger svg {
+    @apply pointer-events-none size-4 shrink-0 text-lavender-ink;
+  }
+  #modal:has(.ranking-stat-picker) {
+    max-height: min(70dvh, 36rem);
+    @apply fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none overflow-hidden rounded-b-none rounded-t-3xl border-b-0 p-4;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  #modal:has(.ranking-stat-picker) > .close {
+    @apply absolute top-3 right-3 m-0 float-none;
+  }
+  .ranking-stat-picker {
+    @apply flex min-h-0 w-full flex-col;
+    max-height: calc(min(70dvh, 36rem) - 4rem);
+  }
+  .ranking-stat-picker h2 {
+    @apply mt-0 mb-4 pr-7 text-lg;
+  }
+  .ranking-stat-options {
+    @apply grid min-h-0 grid-cols-2 gap-2 overflow-y-auto overscroll-contain;
+    scrollbar-width: none;
+  }
+  .ranking-stat-options::-webkit-scrollbar {
+    display: none;
+  }
+  .ranking-stat-group {
+    @apply col-span-2 pt-3 pb-1 text-xs font-bold text-muted;
+  }
+  .ranking-stat-group:first-child {
+    @apply pt-0;
+  }
+  .ranking-metric-option {
+    @apply flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-3 text-left text-sm hover:bg-lavender/50;
+  }
+  .ranking-metric-option[aria-selected='true'],
+  .ranking-metric-option[aria-pressed='true'] {
+    @apply border-lavender-ink bg-lavender font-bold text-lavender-ink;
+  }
+  .ranking-metric-option svg {
+    @apply size-4 shrink-0;
+  }
+  .ranking-sheet-handle {
+    @apply mx-auto mb-4 h-1 w-10 rounded-full bg-line sm:hidden;
+  }
+  .ranking-direction {
+    @apply inline-flex max-w-full min-h-11 items-center justify-end gap-1.5 border-0 bg-transparent p-0 text-right text-xs text-lavender-ink hover:bg-transparent;
+  }
+  .ranking-direction > [aria-hidden] {
+    @apply shrink-0 text-lg;
+  }
+  .ranking-record-caption {
+    @apply mt-2 mb-0 text-xs text-muted;
   }
   .player-rankings {
-    @apply table-fixed;
+    @apply w-full table-fixed;
   }
   .player-rankings th:first-child,
   .player-rankings td:first-child {
-    @apply w-1/4 wrap-anywhere;
+    @apply w-[60%] pl-0 wrap-anywhere;
   }
-  .player-rankings th:not(:first-child),
-  .player-rankings td:not(:first-child) {
-    @apply w-[18.75%] text-right tabular-nums;
+  .player-rankings th:last-child,
+  .player-rankings td:last-child {
+    @apply w-[40%] pr-0 text-right tabular-nums wrap-anywhere;
   }
-  .player-rankings .ranking-sort {
-    @apply inline-flex items-center justify-end gap-1 whitespace-nowrap;
+  .player-rankings td:last-child {
+    @apply text-base font-bold;
+  }
+  .ranking-player-info {
+    @apply min-w-0 flex-1;
+  }
+  .ranking-player-info > small {
+    @apply block text-xs text-muted;
+  }
+  .ranking-record-link {
+    @apply inline-flex max-w-full flex-col gap-1 text-right no-underline;
+  }
+  .ranking-record-link:hover {
+    @apply underline;
+  }
+  .ranking-record-link small {
+    @apply text-xs font-normal text-muted;
   }
   .payment-tabs {
     @apply grid-cols-2;
@@ -477,8 +557,156 @@
     @apply my-5;
     @apply w-full;
   }
+  .compact-profile {
+    @apply my-3 min-w-0 rounded-2xl border border-line bg-card/70 p-3 sm:p-4;
+    container-type: inline-size;
+  }
+  .compact-profile-heading {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-2;
+  }
+  .compact-profile-identity {
+    @apply flex min-w-0 flex-1 basis-40 items-center gap-2;
+  }
+  .compact-profile-identity > .avatar {
+    @apply m-0 size-11 shrink-0 text-lg;
+  }
+  .compact-profile-name {
+    @apply min-w-0 flex-1;
+  }
+  .compact-profile-name > div {
+    @apply flex min-w-0 flex-wrap items-baseline gap-x-2;
+  }
+  .compact-profile-name h2 {
+    @apply m-0 min-w-0 text-lg wrap-anywhere;
+  }
+  .profile-rank {
+    @apply text-xs text-muted;
+  }
+  .profile-tag {
+    @apply mt-1 min-w-0 max-w-full text-xs;
+  }
+  .profile-tag > summary {
+    @apply min-w-0 cursor-pointer list-none;
+  }
+  .profile-tag > summary::-webkit-details-marker {
+    display: none;
+  }
+  .profile-tag .player-title {
+    @apply m-0 block w-fit max-w-full overflow-hidden;
+  }
+  .profile-tag .player-title-text {
+    @apply block truncate;
+    font-size: inherit !important;
+  }
+  .profile-tag > div {
+    @apply mt-1 text-xs text-muted wrap-anywhere;
+  }
+  .compact-profile-total {
+    @apply ml-auto max-w-full text-right;
+  }
+  .compact-profile-total small {
+    @apply block text-xs;
+  }
+  .compact-profile-total strong {
+    @apply block text-xl tabular-nums wrap-anywhere;
+  }
+  @container (max-width: 275px) {
+    .compact-profile-total {
+      @apply w-full;
+    }
+  }
+  .compact-profile .profile-zelle {
+    @apply mt-2 mb-2 text-xs;
+  }
+  .compact-profile-stats {
+    @apply m-0 grid grid-cols-3 gap-2 border-t border-line pt-2;
+  }
+  .compact-profile-stats > div {
+    @apply min-w-0;
+  }
+  .compact-profile-stats dt {
+    @apply text-xs text-muted;
+  }
+  .compact-profile-stats dd {
+    @apply m-0 mt-1 text-base font-bold tabular-nums wrap-anywhere;
+  }
+  .compact-profile-streak {
+    @apply mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-2 text-xs;
+  }
+  .compact-profile-streak > span {
+    @apply text-muted;
+  }
+  .compact-profile-streak strong {
+    @apply text-sm;
+  }
+  .profile-records {
+    @apply my-3 border-b border-line pb-2;
+  }
+  .profile-records h2 {
+    @apply mt-0 mb-1 text-sm font-bold;
+  }
+  .profile-record-row {
+    @apply grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 text-xs text-muted;
+  }
+  .profile-record {
+    @apply flex min-h-10 min-w-0 flex-col justify-center rounded-lg py-1 text-ink no-underline;
+  }
+  .profile-record-result {
+    @apply flex min-w-0 items-center gap-2;
+  }
+  .profile-record-note {
+    @apply mt-0.5 block w-full truncate text-[11px] leading-4 text-muted;
+  }
+  a.profile-record:hover {
+    @apply bg-lavender/20;
+  }
+  .profile-record-chevron {
+    @apply -ml-1 size-4 shrink-0 text-lavender-ink;
+  }
+  .profile-record-result > span {
+    @apply text-xs text-muted;
+  }
+  .profile-record strong {
+    @apply min-w-0 text-base font-bold tabular-nums wrap-anywhere;
+  }
+  .profile-companions {
+    @apply my-4 border-b border-line pb-2;
+  }
+  .profile-companions h2 {
+    @apply my-2 text-sm font-bold;
+  }
+  .companion-row {
+    @apply grid min-h-11 grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] items-center gap-x-2 border-t border-line/50 py-2;
+  }
+  .companion-label {
+    @apply text-xs text-muted;
+  }
+  .companion-player {
+    @apply min-w-0 text-sm;
+  }
+  .companion-player .player-link-name {
+    @apply truncate;
+  }
+  .companion-detail {
+    @apply text-right text-xs tabular-nums;
+  }
+  .companion-total {
+    @apply text-right text-sm font-bold tabular-nums;
+  }
+  .companion-empty {
+    @apply col-span-3 text-xs text-muted;
+  }
   .profile-history-card {
-    @apply border-b border-line py-3;
+    @apply min-w-0 border-b border-line py-3 transition-colors hover:bg-lavender/20;
+  }
+  .profile-history-card .card-top > :first-child {
+    @apply min-w-0 flex-1;
+  }
+  .profile-history-card .card-top > :last-child {
+    @apply shrink-0 text-right whitespace-nowrap;
+  }
+  .profile-history-card h3 {
+    @apply truncate;
   }
   .session-admin-controls {
     @apply my-4 border-t border-line pt-3;
@@ -510,6 +738,14 @@
   }
   .ranking-summary dd {
     @apply m-0 mt-1 text-ranking-value leading-7 wrap-anywhere;
+  }
+  .streak-label {
+    @apply whitespace-nowrap;
+  }
+  @media (max-width: 639px) {
+    .ranking-summary dt.streak-label {
+      font-size: clamp(9px, 2.5vw, 12px);
+    }
   }
   .ranking-summary a {
     @apply text-lavender-ink hover:underline;
@@ -700,8 +936,7 @@
   .avatars {
     @apply flex flex-wrap gap-1.5;
   }
-  .history-card .avatars,
-  .profile-history-card .avatars {
+  .history-card .avatars {
     @apply mt-3;
   }
   .avatar {
@@ -795,10 +1030,13 @@
     @apply min-w-0 rounded-2xl border border-line bg-card p-3;
   }
   .player-link {
-    @apply inline-flex max-w-full items-center gap-0.5 rounded align-baseline text-lavender-ink underline decoration-lavender-ink/50 decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+    @apply inline-flex max-w-full items-center gap-0.5 rounded align-baseline text-lavender-ink no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
   }
   .player-link-name {
-    @apply min-w-0 text-lavender-ink wrap-anywhere;
+    @apply min-w-0 text-lavender-ink underline decoration-lavender-ink/50 decoration-dotted underline-offset-4 wrap-anywhere;
+  }
+  .player-link:hover .player-link-name {
+    @apply decoration-solid;
   }
   .player-title {
     @apply ml-1 inline-block max-w-full rounded-md bg-lavender px-1.5 py-0.5 align-middle text-xs leading-4 font-normal text-lavender-ink whitespace-nowrap;
@@ -905,7 +1143,7 @@
     @apply size-3 shrink-0 text-lavender-ink;
   }
   .ranking-player {
-    @apply flex items-baseline gap-1.5;
+    @apply flex items-center gap-2;
   }
   .ranking-place {
     @apply shrink-0 text-xs text-muted tabular-nums;
@@ -918,9 +1156,6 @@
   }
   .ranking-player .player-link svg {
     @apply max-sm:hidden;
-  }
-  .view-my-profile {
-    @apply mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-lavender-hover bg-lavender px-3 py-2 text-sm text-lavender-ink hover:bg-lavender-hover focus-visible:outline-2 focus-visible:outline-focus;
   }
   dialog:has(.profile-settings-card) {
     @apply p-4 sm:p-5;
@@ -952,10 +1187,28 @@
   .profile-photo-edit:hover svg {
     @apply bg-lavender-hover;
   }
-  .player-page-heading {
-    @apply my-3 flex items-center gap-3;
+  .profile-navigation {
+    @apply mb-2 flex min-h-9 items-center gap-3;
   }
-  .player-page-heading h1 {
+  .profile-navigation:not(:has(a)) {
+    display: none;
+  }
+  .profile-navigation a {
+    @apply inline-flex min-h-9 items-center gap-1 text-xs text-lavender-ink no-underline hover:underline;
+  }
+  .profile-navigation .profile-nav-self {
+    @apply ml-auto;
+  }
+  .profile-navigation svg {
+    @apply size-4 shrink-0;
+  }
+  .profile-navigation .profile-nav-back {
+    @apply size-9 justify-center rounded-lg hover:bg-lavender/40;
+  }
+  .player-page-heading {
+    @apply mt-2 mb-1 flex items-center gap-3;
+  }
+  .player-page-heading h2 {
     @apply m-0 min-w-0 wrap-anywhere;
   }
   .player-photo-trigger {
@@ -1203,7 +1456,10 @@
     @apply h-3 w-10 shrink-0;
   }
   .profile-zelle {
-    @apply wrap-anywhere;
+    @apply mt-0 mb-2 wrap-anywhere;
+  }
+  .profile-zelle + .ranking-summary {
+    @apply mt-2;
   }
   footer {
     @apply border-t border-line text-xs text-muted;
@@ -1299,7 +1555,10 @@
     @apply rotate-180;
   }
   .sessions-grid {
-    @apply grid gap-5 min-[850px]:grid-cols-2;
+    @apply grid min-w-0 grid-cols-1 gap-5 min-[850px]:grid-cols-2;
+  }
+  .sessions-grid > * {
+    @apply min-w-0;
   }
   .sessions-grid .card {
     @apply m-0;
@@ -1771,13 +2030,31 @@
     @apply m-0 min-h-11 px-3 py-2 text-xs;
   }
   .player-note-section {
-    @apply my-7;
+    @apply mt-3 mb-2;
+  }
+  .player-note-section > summary {
+    @apply my-2 min-h-11 cursor-pointer list-none;
+  }
+  .player-note-section > summary h2 {
+    @apply flex items-center gap-2;
+  }
+  .player-note-section > summary::-webkit-details-marker {
+    display: none;
+  }
+  .profile-notes-chevron {
+    @apply size-5 shrink-0 text-lavender-ink transition-transform;
+  }
+  .player-note-section[open] .profile-notes-chevron {
+    @apply rotate-180;
+  }
+  .player-note-section + .section-head {
+    @apply mt-2 mb-2;
   }
   .player-note-cloud {
     @apply absolute top-0 left-0 flex w-[var(--quote-board-width)] origin-top-left flex-wrap items-center justify-center gap-y-6 px-10 py-12 select-none will-change-transform;
   }
   .quote-canvas-viewport {
-    @apply relative isolate h-[320px] w-full cursor-grab overflow-hidden rounded-xl border border-line bg-canvas/35 outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus sm:h-[420px];
+    @apply relative isolate h-[240px] w-full cursor-grab overflow-hidden rounded-xl border border-line bg-canvas/35 outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus sm:h-[420px];
     scrollbar-width: none;
   }
   .quote-canvas-viewport::-webkit-scrollbar {
@@ -1788,16 +2065,22 @@
     @apply cursor-grabbing;
   }
   .quote-canvas-toolbar {
-    @apply mb-3 flex items-center justify-end gap-1.5;
+    @apply mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1;
+  }
+  .quote-zoom-controls {
+    @apply col-start-2 flex items-center gap-1 sm:gap-1.5;
+  }
+  .quote-canvas-toolbar > [data-quote-zoom='reset'] {
+    @apply col-start-3 justify-self-end whitespace-nowrap;
   }
   .quote-canvas-toolbar button {
-    @apply min-h-10 min-w-10 rounded-xl border-line bg-paper px-2 py-1 text-sm text-lavender-ink hover:bg-lavender;
+    @apply min-h-9 min-w-9 rounded-lg border-line bg-paper px-2 py-1 text-xs text-lavender-ink hover:bg-lavender sm:min-h-10 sm:min-w-10 sm:text-sm;
   }
   .quote-canvas-toolbar output {
-    @apply w-12 text-center text-xs text-muted tabular-nums;
+    @apply w-10 text-center text-xs text-muted tabular-nums sm:w-12;
   }
   .quote-canvas-help {
-    @apply mt-2 mb-0 text-center text-xs text-muted;
+    @apply mt-1 mb-0 text-center text-xs text-muted;
   }
   .quote-desktop-hint {
     @apply hidden sm:inline;
@@ -2133,31 +2416,64 @@
       @apply my-3 p-4;
     }
     .sessions-grid {
-      @apply gap-4;
+      @apply gap-3;
     }
     .sessions-grid .session-card {
-      @apply p-4;
+      @apply p-3;
     }
     .session-card .card-top p {
       @apply my-0;
     }
     .session-card .session-title-row h3 {
-      @apply mt-2 mb-1 truncate;
+      @apply my-1 truncate;
     }
     .session-card .session-meta {
-      @apply my-4 grid grid-cols-3 gap-x-3 gap-y-2;
+      @apply my-2 flex flex-wrap gap-x-3 gap-y-1 text-xs;
     }
     .session-card .session-meta > span {
-      @apply flex flex-col gap-1;
+      @apply inline-flex items-baseline gap-1;
     }
     .session-card .session-meta strong {
-      @apply text-base;
+      @apply text-sm;
     }
     .session-card .session-foot {
-      @apply pt-3;
+      @apply pt-2;
     }
     .session-card .avatar {
-      @apply size-[30px];
+      @apply size-[26px];
+    }
+    .sessions-grid .history-card {
+      @apply gap-2 px-3 py-2.5;
+    }
+    .history-card-heading h4 {
+      @apply text-base;
+    }
+    .history-card-heading .badge {
+      @apply px-2 py-1 text-[11px];
+    }
+    .history-card-meta {
+      @apply mt-1 text-xs leading-5;
+    }
+    .history-card-result {
+      @apply mt-2 leading-5;
+    }
+    .history-card-note {
+      @apply text-xs leading-5;
+    }
+    .history-card .avatars {
+      @apply mt-2 gap-1;
+    }
+    .history-card .avatar {
+      @apply size-[26px];
+    }
+    .profile-history-card {
+      @apply py-2;
+    }
+    .profile-history-card h3 {
+      @apply my-1 text-base leading-5;
+    }
+    .profile-history-card .card-top p {
+      @apply my-1;
     }
     .section-head {
       @apply mt-5 mb-3;

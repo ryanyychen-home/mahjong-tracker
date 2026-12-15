@@ -16,6 +16,37 @@ export function resolveRoute(pathname) {
 
 export const isAppPath = (pathname) => resolveRoute(pathname).page !== 'not-found';
 
+const isProfileUrl = (url) => {
+  const [path, hash] = url.split('#');
+  const route = resolveRoute(path.split('?')[0]);
+  return route.page === 'player' || (route.page === 'rankings' && hash === 'profile');
+};
+export function profileNavigationState(source, destination, previous = {}) {
+  const context = previous || {};
+  if (context.profileSource === destination && context.profileParentState)
+    return context.profileParentState;
+  if (context.sessionSource === destination && context.sessionParentState)
+    return context.sessionParentState;
+  if (
+    resolveRoute(destination.split(/[?#]/)[0]).page === 'session' &&
+    (isProfileUrl(source) || resolveRoute(source.split(/[?#]/)[0]).page === 'rankings')
+  ) {
+    return { sessionSource: source, sessionParentState: context };
+  }
+  if (!isProfileUrl(destination)) return {};
+  return {
+    profileSource: isAppPath(source.split(/[?#]/)[0]) ? source : '/sessions',
+    profileParentState: context,
+  };
+}
+export function sessionReturn(source) {
+  if (typeof source !== 'string') return { href: '/sessions', label: '返回牌局大廳' };
+  if (isProfileUrl(source)) return { href: source, label: '返回個人戰績' };
+  return resolveRoute(source.split(/[?#]/)[0]).page === 'rankings'
+    ? { href: source, label: '返回排行榜' }
+    : { href: '/sessions', label: '返回牌局大廳' };
+}
+
 export function profileReturn(source) {
   if (typeof source !== 'string') return { href: '/sessions', label: '返回牌局大廳' };
   const page = resolveRoute(source.split(/[?#]/)[0]).page;

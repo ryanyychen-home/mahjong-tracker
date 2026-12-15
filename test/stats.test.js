@@ -2,6 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   playerTotals,
+  sortPlayerHistory,
+  playerGameStreaks,
+  playerGameRecords,
+  playerSessionRecords,
+  playerSessionStreaks,
+  playerCurrentStreak,
+  playerTableCompanions,
   comparePlayers,
   settledSessions,
   rankingSessions,
@@ -9,6 +16,248 @@ import {
   trendPointDetails,
   trendValues,
 } from '../public/stats.js';
+
+test('session streaks are chronological, personal, settled, and broken by ties', () => {
+  const session = (id, points, extra = {}) => ({
+    id,
+    date: `2026-12-${id}`,
+    status: 'settled',
+    participants: [{ id: 'a', points, rounds: 4 }],
+    ...extra,
+  });
+  const state = {
+    sessions: [
+      session('01', 100),
+      session('02', 100),
+      session('03', -100),
+      session('04', 100),
+      session('05', 100),
+      session('06', 100),
+      session('07', 0),
+      session('08', 100),
+      session('09', -100),
+      session('10', -100),
+      session('11', 100, { status: 'active' }),
+      session('12', 100, { deleted_at: '2026-12-15' }),
+      session('13', 100, { participants: [{ id: 'b', points: 100, rounds: 1 }] }),
+      session('14', -100),
+    ],
+  };
+  assert.deepEqual(playerSessionStreaks(state, 'a'), { win: 3, loss: 3 });
+  assert.deepEqual(playerSessionStreaks({ sessions: state.sessions.toReversed() }, 'a'), {
+    win: 3,
+    loss: 3,
+  });
+  assert.deepEqual(playerSessionStreaks(state, 'missing'), { win: 0, loss: 0 });
+  const rows = [
+    { id: 'a', name: 'A', streaks: { win: 3, loss: 1 } },
+    { id: 'b', name: 'B', streaks: { win: 2, loss: 4 } },
+    { id: 'c', name: 'C', streaks: { win: 0, loss: 0 } },
+  ];
+  assert.deepEqual(
+    rows.toSorted(comparePlayers('win-streak')).map((p) => p.id),
+    ['a', 'b', 'c'],
+  );
+  assert.deepEqual(
+    rows.toSorted(comparePlayers('loss-streak')).map((p) => p.id),
+    ['b', 'a', 'c'],
+  );
+  assert.deepEqual(
+    rows.toSorted(comparePlayers('loss-streak', 'ascending')).map((p) => p.id),
+    ['a', 'b', 'c'],
+  );
+});
+
+test('table companions count shared settled games and use personal total results after one game', () => {
+  const players = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id.toUpperCase() }));
+  let serial = 0;
+  const session = (points, peers, extra = {}) => ({
+    id: String(serial++),
+    date: '2026-12-15',
+    status: 'settled',
+    participants: [
+      { id: 'a', points, rounds: 4 },
+      ...peers.map((id) => ({ id, points: -points, rounds: 4 })),
+    ],
+    ...extra,
+  });
+  const state = {
+    players,
+    sessions: [
+      session(100, ['b', 'f']),
+      session(200, ['b', 'f']),
+      session(300, ['b', 'f']),
+      session(-100, ['b']),
+      session(-100, ['c']),
+      session(-200, ['c']),
+      session(-300, ['c']),
+      session(90000, ['d']),
+      session(90000, ['d']),
+      session(999999, ['d'], { status: 'active' }),
+      session(-999999, ['c'], { deleted_at: '2026-12-15' }),
+      session(0, ['e']),
+      session(0, ['e']),
+      session(0, ['e']),
+    ],
+  };
+  const before = structuredClone(state);
+  const records = playerTableCompanions(state, 'a');
+  assert.equal(records.frequent.player.id, 'b');
+  assert.equal(records.frequent.games, 16);
+  assert.equal(records.blessing.player.id, 'd');
+  assert.equal(records.blessing.points, 180000);
+  assert.equal(records.blessing.games, 8);
+  assert.equal(records.nemesis.player.id, 'c');
+  assert.equal(records.nemesis.points, -600);
+  assert.deepEqual(playerTableCompanions(state, 'missing'), {
+    frequent: null,
+    blessing: null,
+    nemesis: null,
+  });
+  assert.deepEqual(
+    playerTableCompanions({ ...state, sessions: state.sessions.toReversed() }, 'a'),
+    records,
+  );
+  assert.deepEqual(state, before);
+});
+
+test('dollar averages sort by exact money per game rather than cumulative money', () => {
+  const rows = [
+    { id: 'a', name: 'A', money: 100000000n, rounds: 4 },
+    { id: 'b', name: 'B', money: 90000000n, rounds: 1 },
+    { id: 'c', name: 'C', money: -50000000n, rounds: 2 },
+  ];
+  assert.deepEqual(
+    rows.toSorted(comparePlayers('average-money')).map((p) => p.id),
+    ['b', 'a', 'c'],
+  );
+  assert.deepEqual(
+    rows.toSorted(comparePlayers('average-money', 'ascending')).map((p) => p.id),
+    ['c', 'a', 'b'],
+  );
+});
+
+test('profile records use settled session totals, exclude invalid results, and break ties by latest session', () => {
+  const session = (id, points, options = {}) => ({
+    id,
+    date: '2026-12-15',
+    status: 'settled',
+    participants: [{ id: 'a', points, rounds: 4 }],
+    ...options,
+  });
+  const state = {
+    sessions: [
+      session('earlier-win', 25000, { date: '2026-12-14' }),
+      session('new-win', 25000),
+      session('segments', 10000, {
+        participants: [
+          { id: 'a', points: 10000, rounds: 4, entries: [{ points: 100000 }, { points: -90000 }] },
+        ],
+      }),
+      session('loss', -40000),
+      session('smaller-loss', -20000),
+      session('active-win', 900000, { status: 'active' }),
+      session('deleted-loss', -900000, { deleted_at: '2026-12-15' }),
+      session('zero', 0),
+      session('missing', null),
+      session('invalid', 1.5),
+      session('no-rounds', 999999, { participants: [{ id: 'a', points: 999999, rounds: 0 }] }),
+      session('other-player', 999999, { participants: [{ id: 'b', points: 999999, rounds: 4 }] }),
+    ],
+  };
+  const before = structuredClone(state);
+  const records = playerSessionRecords(state, 'a');
+  assert.equal(records.win.session.id, 'new-win');
+  assert.equal(records.win.points, 25000);
+  assert.equal(records.win.rounds, 4);
+  assert.equal(records.loss.session.id, 'loss');
+  assert.equal(records.loss.points, -40000);
+  assert.deepEqual(playerSessionRecords({ sessions: state.sessions.toReversed() }, 'a'), records);
+  assert.deepEqual(playerSessionRecords(state, 'missing-player'), { win: null, loss: null });
+  assert.deepEqual(playerSessionRecords({ sessions: [session('zero', 0)] }, 'a'), {
+    win: null,
+    loss: null,
+  });
+  assert.equal(playerSessionRecords({ sessions: [session('only-loss', -100)] }, 'a').win, null);
+  state.sessions.find((s) => s.id === 'loss').status = 'active';
+  assert.equal(playerSessionRecords(state, 'a').loss.session.id, 'smaller-loss');
+  state.sessions.find((s) => s.id === 'loss').status = 'settled';
+  assert.deepEqual(state, before);
+});
+
+test('session record rankings sort by magnitude and keep missing records last in both directions', () => {
+  const rows = [
+    { id: 'a', name: 'A', sessionRecords: { win: { points: 100 }, loss: { points: -400 } } },
+    { id: 'b', name: 'B', sessionRecords: { win: { points: 200 }, loss: { points: -200 } } },
+    { id: 'c', name: 'C', sessionRecords: { win: null, loss: { points: -800 } } },
+    { id: 'd', name: 'D', sessionRecords: { win: null, loss: null } },
+  ];
+  for (const [metric, descending, ascending] of [
+    ['max-win', 'bacd', 'abcd'],
+    ['max-loss', 'cabd', 'bacd'],
+  ]) {
+    assert.equal(
+      rows
+        .toSorted(comparePlayers(metric))
+        .map((p) => p.id)
+        .join(''),
+      descending,
+    );
+    assert.equal(
+      rows
+        .toSorted(comparePlayers(metric, 'ascending'))
+        .map((p) => p.id)
+        .join(''),
+      ascending,
+    );
+  }
+  assert.deepEqual(
+    rows.map((p) => p.id),
+    ['a', 'b', 'c', 'd'],
+  );
+});
+
+test('dollar rankings use each session multiplier and can differ from point rankings', () => {
+  const players = [
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B' },
+  ];
+  const state = {
+    sessions: [
+      {
+        status: 'settled',
+        multiplier_units: 2500,
+        participants: [
+          { id: 'a', points: 10000, rounds: 1 },
+          { id: 'b', points: -10000, rounds: 1 },
+        ],
+      },
+      {
+        status: 'settled',
+        multiplier_units: 10000,
+        participants: [
+          { id: 'a', points: -5000, rounds: 1 },
+          { id: 'b', points: 5000, rounds: 1 },
+        ],
+      },
+    ],
+  };
+  const rows = players.map((player) => playerTotals(state, player));
+  assert.equal(rows[0].money, -25000000n);
+  assert.equal(rows[1].money, 25000000n);
+  assert.deepEqual(
+    rows.toSorted(comparePlayers('total')).map((p) => p.id),
+    ['a', 'b'],
+  );
+  assert.deepEqual(
+    rows.toSorted(comparePlayers('total-money')).map((p) => p.id),
+    ['b', 'a'],
+  );
+  assert.deepEqual(
+    rows.toSorted(comparePlayers('total-money', 'ascending')).map((p) => p.id),
+    ['a', 'b'],
+  );
+});
 
 test('rankings sort all four metrics in either direction and place undefined win rates last', () => {
   const rows = [
@@ -234,4 +483,199 @@ test('live statistics follow reports, edits, settlement and deletion without cou
   Object.assign(participant, { points: null, rounds: null, entries: [] });
   assert.equal(playerTotals(state, player).count, 0);
   assert.equal(rankingSessions(state).length, 0);
+});
+
+test('per-game streaks weight grouped reports and records divide by games reported', () => {
+  const session = (id, result, extra = {}) => ({
+    id,
+    date: `2026-12-${id}`,
+    status: 'settled',
+    participants: [{ id: 'a', ...result }],
+    ...extra,
+  });
+  const state = {
+    sessions: [
+      session('01', { points: 600, rounds: 3 }),
+      session('02', {
+        points: -300,
+        rounds: 5,
+        entries: [
+          { start_game: 3, end_game: 5, points: -900 },
+          { start_game: 1, end_game: 2, points: 600 },
+        ],
+      }),
+      session('03', { points: -400, rounds: 2 }),
+      session('04', { points: 0, rounds: 1 }),
+      session('05', { points: 200, rounds: 1 }),
+      session('06', { points: 999999, rounds: 1 }, { status: 'active' }),
+    ],
+  };
+  assert.deepEqual(playerGameStreaks(state, 'a'), { win: 5, loss: 5 });
+  const records = playerGameRecords(state, 'a');
+  assert.equal(records.win.session.id, '02');
+  assert.equal(records.win.points / records.win.rounds, 300);
+  assert.equal(records.loss.points / records.loss.rounds, -300);
+  assert.deepEqual(playerGameRecords(state, 'missing'), { win: null, loss: null });
+});
+
+test('current streak uses latest settled personal sessions and stops at a tie or reversal', () => {
+  const session = (date, points, extra = {}) => ({
+    id: date,
+    date,
+    status: 'settled',
+    participants: [{ id: 'a', points, rounds: 2 }],
+    ...extra,
+  });
+  const sessions = [
+    session('01', 100),
+    session('02', -100),
+    session('03', -200),
+    session('04', 900, { status: 'active' }),
+    session('05', 900, { deleted_at: 'yes' }),
+    session('06', 900, { participants: [{ id: 'b', points: 900, rounds: 1 }] }),
+  ];
+  assert.equal(playerCurrentStreak({ sessions }, 'a'), -2);
+  assert.equal(playerCurrentStreak({ sessions: sessions.toReversed() }, 'a'), -2);
+  assert.equal(playerCurrentStreak({ sessions: [...sessions, session('07', 0)] }, 'a'), 0);
+  assert.equal(playerCurrentStreak({ sessions: [...sessions, session('07', 100)] }, 'a'), 1);
+  assert.equal(playerCurrentStreak({ sessions }, 'missing'), 0);
+});
+
+test('table companion stats count only overlapping reported games and prorate grouped results', () => {
+  const result = (id, entries) => ({
+    id,
+    entries,
+    points: entries.reduce((sum, e) => sum + e.points, 0),
+    rounds: entries.reduce((sum, e) => sum + e.end_game - e.start_game + 1, 0),
+  });
+  const state = {
+    players: ['a', 'b', 'c'].map((id) => ({ id, name: id })),
+    sessions: [
+      {
+        id: 'overlap',
+        status: 'settled',
+        participants: [
+          result('a', [{ start_game: 1, end_game: 4, points: 800 }]),
+          result('b', [{ start_game: 2, end_game: 4, points: -600 }]),
+          result('c', [{ start_game: 5, end_game: 8, points: 100 }]),
+        ],
+      },
+    ],
+  };
+  const records = playerTableCompanions(state, 'a');
+  assert.equal(records.frequent.player.id, 'b');
+  assert.equal(records.frequent.games, 3);
+  assert.equal(records.blessing.points, 600);
+  assert.equal(records.blessing.games, 3);
+  assert.equal(records.nemesis, null);
+});
+
+test('blessing and nemesis use total shared-game results rather than averages', () => {
+  const session = (id, peer, points, rounds) => ({
+    id,
+    status: 'settled',
+    participants: [
+      { id: 'a', points, rounds },
+      { id: peer, points: -points, rounds },
+    ],
+  });
+  const state = {
+    players: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id })),
+    sessions: [
+      session('1', 'b', 600, 3),
+      session('2', 'c', 900, 9),
+      session('3', 'd', -600, 3),
+      session('4', 'e', -900, 9),
+    ],
+  };
+  const result = playerTableCompanions(state, 'a');
+  assert.equal(result.blessing.player.id, 'c');
+  assert.equal(result.blessing.points, 900);
+  assert.equal(result.nemesis.player.id, 'e');
+  assert.equal(result.nemesis.points, -900);
+});
+
+test('one shared game qualifies for blessing and nemesis', () => {
+  const state = {
+    players: ['a', 'b', 'c'].map((id) => ({ id, name: id })),
+    sessions: [
+      {
+        id: 'win',
+        status: 'settled',
+        participants: [
+          { id: 'a', points: 100, rounds: 1 },
+          { id: 'b', points: -100, rounds: 1 },
+        ],
+      },
+      {
+        id: 'loss',
+        status: 'settled',
+        participants: [
+          { id: 'a', points: -200, rounds: 1 },
+          { id: 'c', points: 200, rounds: 1 },
+        ],
+      },
+    ],
+  };
+  const result = playerTableCompanions(state, 'a');
+  assert.equal(result.blessing.player.id, 'b');
+  assert.equal(result.blessing.games, 1);
+  assert.equal(result.nemesis.player.id, 'c');
+  assert.equal(result.nemesis.games, 1);
+});
+
+test('current game streak weights grouped reports and follows the latest report rather than session total', () => {
+  const sessions = [
+    {
+      id: '1',
+      date: '01',
+      status: 'settled',
+      participants: [{ id: 'a', points: -100, rounds: 2 }],
+    },
+    {
+      id: '2',
+      date: '02',
+      status: 'settled',
+      participants: [
+        {
+          id: 'a',
+          points: 500,
+          rounds: 5,
+          entries: [
+            { start_game: 4, end_game: 5, points: -100 },
+            { start_game: 1, end_game: 3, points: 600 },
+          ],
+        },
+      ],
+    },
+  ];
+  assert.equal(playerCurrentStreak({ sessions }, 'a'), 1);
+  assert.equal(playerCurrentStreak({ sessions }, 'a', 'game'), -2);
+  sessions.push({
+    id: '3',
+    date: '03',
+    status: 'settled',
+    participants: [{ id: 'a', points: -300, rounds: 3 }],
+  });
+  assert.equal(playerCurrentStreak({ sessions }, 'a', 'game'), -5);
+});
+
+test('profile history sorts all sessions by time or signed money amount without mutating input', () => {
+  const session = (id, date, points, multiplier_units) => ({
+    id,
+    date,
+    multiplier_units,
+    participants: [{ id: 'a', points }],
+  });
+  const sessions = [
+    session('first', '2026-12-01', 10000, 1000),
+    session('second', '2026-12-02', 5000, 10000),
+    session('loss', '2026-12-03', -10000, 10000),
+  ];
+  const ids = (order) => sortPlayerHistory(sessions, 'a', order).map((s) => s.id);
+  assert.deepEqual(ids('newest'), ['loss', 'second', 'first']);
+  assert.deepEqual(ids('oldest'), ['first', 'second', 'loss']);
+  assert.deepEqual(ids('amount-high'), ['second', 'first', 'loss']);
+  assert.deepEqual(ids('amount-low'), ['loss', 'first', 'second']);
+  assert.equal(sessions[0].id, 'first');
 });

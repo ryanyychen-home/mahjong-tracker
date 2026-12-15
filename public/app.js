@@ -1,6 +1,7 @@
 import {
   escapeHtml as esc,
   pencilIcon,
+  currentStreakMarkup,
   playerLink,
   playerTitle,
   playerAvatarContent,
@@ -30,6 +31,13 @@ import {
   settledSessions,
   rankingSessions,
   playerTotals,
+  playerSessionRecords,
+  playerSessionStreaks,
+  playerCurrentStreak,
+  sortPlayerHistory,
+  playerGameStreaks,
+  playerGameRecords,
+  playerTableCompanions,
   comparePlayers,
   trendTimeline,
   trendPointDetails,
@@ -37,7 +45,14 @@ import {
 } from './stats.js';
 import { playerNameKey, comparePlayerNames } from './player-name.js';
 import { formatZelle, zelleMarkup } from './zelle.js';
-import { resolveRoute, isAppPath, legacyDestination, profileReturn } from './router.js';
+import {
+  resolveRoute,
+  isAppPath,
+  legacyDestination,
+  profileReturn,
+  profileNavigationState,
+  sessionReturn,
+} from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
 import { enableLightDismiss, enableLongPress } from './dialog.js';
 import { pacificDate, sessionPhase } from './session-time.js';
@@ -73,6 +88,11 @@ let pageLoading = false;
 let pageReady = false;
 let lobbyHistoryExpanded = false;
 let refreshingApp = false;
+let lastRankingHash = '#total';
+try {
+  lastRankingHash = sessionStorage.getItem('mahjong-ranking-sort') || '#total';
+} catch {}
+
 const loadedAssetVersion = new URL(import.meta.url).searchParams.get('v');
 let disposeQuoteCanvas = () => {};
 const recordOrder = new Map();
@@ -92,10 +112,23 @@ const ranked = () => rankingSessions(state);
 const totals = (p) => playerTotals(state, p);
 const winPercentage = (p, decimals = 2) =>
   `<span class="${p.wins + p.losses && p.wins > p.losses ? 'positive' : p.wins + p.losses && p.wins < p.losses ? 'negative' : ''}">${p.wins + p.losses ? `${((p.wins / (p.wins + p.losses)) * 100).toFixed(decimals)}%` : '—'}</span>`;
+const profileHistorySorts = [
+  ['newest', '由新到舊'],
+  ['oldest', '由舊到新'],
+  ['amount-high', '輸贏金額高到低'],
+  ['amount-low', '輸贏金額低到高'],
+];
 function sortedRecords(records, key) {
+  if (key.startsWith('player:'))
+    return sortPlayerHistory(records, key.slice(7), recordOrder.get(key));
   return recordOrder.get(key) === 'oldest' ? records : records.slice().reverse();
 }
 function recordSortButton(key) {
+  if (key.startsWith('player:')) {
+    const selected = recordOrder.get(key) || 'newest';
+    const label = profileHistorySorts.find(([value]) => value === selected)[1];
+    return `<button type="button" data-record-sort="${esc(key)}" aria-haspopup="dialog" aria-label="牌局歷史排序：${label}">${label} ⌄</button>`;
+  }
   const oldest = recordOrder.get(key) === 'oldest';
   return `<button type="button" data-record-sort="${esc(key)}" title="切換為${oldest ? '由新到舊' : '由舊到新'}" aria-label="牌局紀錄排序，目前${oldest ? '由舊到新' : '由新到舊'}，點選切換">${oldest ? '由舊到新 ↑' : '由新到舊 ↓'}</button>`;
 }
@@ -408,10 +441,6 @@ function currentProfileModal() {
         </div>
         <p id="edit-zelle-feedback" class="field-warning" role="alert" hidden></p>
       </form>
-      <a id="view-my-profile" class="view-my-profile" href="/players/${esc(player.id)}">
-        查看我的玩家頁面
-        <span aria-hidden="true">→</span>
-      </a>
     </section>
   `);
   const card = $('.profile-settings-card');
@@ -626,11 +655,6 @@ function currentProfileModal() {
   bindProfileField($('#profile-title-form'), 'title');
   bindProfileField($('#profile-zelle-form'), 'zelle');
   $('#switch-profile').onclick = () => profileModal({ onDismiss: currentProfileModal });
-  $('#view-my-profile').onclick = (event) => {
-    event.preventDefault();
-    close();
-    navigate(`/players/${player.id}`);
-  };
 }
 function profileModal({ onDismiss = null, query = '' } = {}) {
   const choices = (players) =>
@@ -730,7 +754,7 @@ function nav(active) {
         牌局大廳
       </a>
       <a
-        href="/rankings"
+        href="${rankingListPath()}"
         class="${active === 'rankings' ? 'selected' : ''}"
         ${active === 'rankings' ? 'aria-current="page"' : ''}
       >
@@ -771,7 +795,6 @@ function sessionCard(s) {
   `;
 }
 function home() {
-  const historyLimit = twoColumnSessions.matches ? 6 : 3;
   const now = new Date();
   const active = state.sessions.filter((s) => sessionPhase(s, now) === 'active').reverse(),
     future = state.sessions
@@ -790,7 +813,11 @@ function home() {
     <div class="intro welcome-intro">
       <div>
         <div class="eyebrow">THE MAHJONG JOURNAL</div>
-        <h1 class="welcome-heading">${me ? `${esc(me.name)}，上桌了。` : '好牌局，慢慢記。'}</h1>
+        <h1 class="welcome-heading">
+          ${me
+            ? `<a class="welcome-profile-link" href="/rankings#profile" aria-label="查看${esc(me.name)}的戰績">${esc(me.name)}</a>，上桌了。`
+            : '好牌局，慢慢記。'}
+        </h1>
         <p class="welcome-tagline">${tagline}</p>
       </div>
       ${state.admin ? '<button class="primary" data-action="create">＋ 建立牌局</button>' : ''}
@@ -839,134 +866,256 @@ function sessionPage(id) {
   return renderSession(
     state.sessions.find((s) => s.id === id),
     state,
-    { amount, number, view: location.hash.slice(1) },
+    {
+      amount,
+      number,
+      view: location.hash.slice(1),
+      back: sessionReturn(window.history.state?.sessionSource),
+    },
   );
 }
-const rankingColumns = [
-  ['total', '累計', '累計（點）'],
-  ['average', '每將', '每將（點）'],
-  ['rounds', '將數', '參與將數'],
-  ['win-rate', '勝率', '勝率'],
+const rankingMetrics = [
+  ['total', '累積輸贏'],
+  ['total-money', '累積輸贏 – $'],
+  ['average', '平均每將'],
+  ['average-money', '平均每將 – $'],
+  ['rounds', '參與將數'],
+  ['win-rate', '勝率'],
+  ['game-max-win', '贏（將）'],
+  ['game-max-loss', '輸（將）'],
+  ['max-win', '贏（場）'],
+  ['max-loss', '輸（場）'],
+  ['game-win-streak', '連勝（將）'],
+  ['game-loss-streak', '連敗（將）'],
+  ['win-streak', '連勝（場）'],
+  ['loss-streak', '連敗（場）'],
 ];
+const rankingRecord = (player, metric) =>
+  player[metric.startsWith('game-') ? 'gameRecords' : 'sessionRecords'][
+    metric.includes('win') ? 'win' : 'loss'
+  ];
+const rankingStreak = (player, metric) =>
+  player[metric.startsWith('game-') ? 'gameStreaks' : 'streaks'][
+    metric.includes('win') ? 'win' : 'loss'
+  ];
+function rankingValue(player, metric) {
+  if (metric === 'average-money') {
+    const divisor = BigInt(player.rounds) * 10000n;
+    const absolute = player.money < 0n ? -player.money : player.money;
+    const rounded = ((absolute + divisor / 2n) / divisor) * 10000n;
+    return moneyMarkup(player.money < 0n ? -rounded : rounded, false);
+  }
+  if (metric.includes('streak')) {
+    const count = rankingStreak(player, metric);
+    return count
+      ? `<span class="${metric.includes('win') ? 'positive' : 'negative'}">${count} ${metric.startsWith('game-') ? '將' : '場'}</span>`
+      : '<span class="muted">—</span>';
+  }
+  if (metric === 'total-money') return moneyMarkup(player.money, false);
+  if (metric === 'rounds') return `${number(player.rounds, 0)} 將`;
+  if (metric === 'win-rate') return winPercentage(player);
+  if (metric.includes('max-win') || metric.includes('max-loss')) {
+    const record = rankingRecord(player, metric);
+    return record
+      ? `<a class="ranking-record-link" href="/sessions/${encodeURIComponent(record.session.id)}" title="${esc(record.session.title || '日常牌局')}">${amount(metric.startsWith('game-') ? record.points / record.rounds : record.points, false)}<small>${esc(record.session.date)} · ${number(record.rounds, 0)} 將${metric.startsWith('game-') && record.rounds > 1 ? '均分' : ''}</small></a>`
+      : '<span class="muted">—</span>';
+  }
+  return amount(metric === 'average' ? player.points / player.rounds : player.points, false);
+}
 
 function rankingSortFromHash(hash) {
   const [key, order] = hash.slice(1).split(':');
   return {
-    metric: rankingColumns.some(([metric]) => metric === key) ? key : 'total',
+    metric: rankingMetrics.some(([metric]) => metric === key) ? key : 'total',
     direction: order === 'asc' ? 'ascending' : 'descending',
   };
 }
 
-function rankings() {
+function rankingListPath() {
+  const { metric, direction } = rankingSortFromHash(lastRankingHash);
+  return `/rankings#${metric}${direction === 'ascending' ? ':asc' : ''}`;
+}
+function rememberRankingSelection() {
+  const key = location.hash.slice(1).split(':')[0];
+  if (
+    location.pathname !== '/rankings' ||
+    (key && !rankingMetrics.some(([metric]) => metric === key))
+  )
+    return;
+  lastRankingHash = location.hash || '#total';
+  try {
+    sessionStorage.setItem('mahjong-ranking-sort', lastRankingHash);
+  } catch {}
+}
+function openRankingPicker() {
+  const groups = {
+    total: '整體表現',
+    'game-max-win': '最高紀錄',
+    'game-win-streak': '最長連勝／連敗',
+  };
+  const { metric } = rankingSortFromHash(location.hash);
+  const dialog = $('#modal');
+  modal(`<section class="ranking-stat-picker">
+    <div class="ranking-sheet-handle" aria-hidden="true"></div>
+    <h2 id="ranking-picker-title">排行統計</h2>
+    <div class="ranking-stat-options" role="listbox" aria-label="選擇排行統計">
+      ${rankingMetrics.map(([key, label]) => `${groups[key] ? `<div class="ranking-stat-group" role="presentation">${groups[key]}</div>` : ''}<button type="button" role="option" tabindex="${key === metric ? '0' : '-1'}" class="ranking-metric-option" data-ranking-metric-value="${key}" aria-selected="${key === metric}"><span>${label}</span>${key === metric ? '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}
+    </div>
+  </section>`);
+  dialog.setAttribute('aria-labelledby', 'ranking-picker-title');
+  $('#ranking-metric').setAttribute('aria-expanded', 'true');
+  dialog.addEventListener(
+    'close',
+    () => {
+      dialog.removeAttribute('aria-labelledby');
+      $('#ranking-metric')?.setAttribute('aria-expanded', 'false');
+    },
+    { once: true },
+  );
+  $('.ranking-stat-options [aria-selected="true"]').focus({ preventScroll: true });
+}
+
+function standaloneProfileView(route = resolveRoute(location.pathname)) {
+  return (
+    route.page === 'player' ||
+    (route.page === 'rankings' &&
+      location.hash === '#profile' &&
+      Boolean(window.history.state?.profileSource))
+  );
+}
+function rankings(profileId = null) {
   const views = [
     ['total', '玩家排行'],
     ['trend', '輸贏走勢'],
+    ['profile', '個人戰績'],
   ];
   const requested = location.hash.slice(1);
-  const view = views.some(([key]) => key === requested) ? requested : 'total';
+  const view = profileId
+    ? 'profile'
+    : views.some(([key]) => key === requested)
+      ? requested
+      : 'total';
+  const standaloneProfile = standaloneProfileView();
   const { metric, direction } = rankingSortFromHash(location.hash);
-  const rows = state.players.map(totals).filter((p) => p.rounds > 0);
-  const me = state.players.find((p) => p.id === state.playerId);
-  const mine = me && rows.find((p) => p.id === me.id);
-  const myRank = mine
-    ? rows
-        .slice()
-        .sort(comparePlayers())
-        .findIndex((p) => p.id === me.id) + 1
-    : null;
+  const rows = state.players
+    .map((player) => ({
+      ...totals(player),
+      sessionRecords: playerSessionRecords(state, player.id),
+      streaks: playerSessionStreaks(state, player.id),
+      gameStreaks: playerGameStreaks(state, player.id),
+      gameRecords: playerGameRecords(state, player.id),
+    }))
+    .filter((p) => p.rounds > 0);
+  const recordMetric = metric.includes('max-win') || metric.includes('max-loss');
+  const metricLabel = rankingMetrics.find(([key]) => key === metric)[1];
+  const selectedMetricLabel =
+    {
+      'game-max-win': '單將最高贏分',
+      'game-max-loss': '單將最高輸分',
+      'max-win': '單場最高贏分',
+      'max-loss': '單場最高輸分',
+      'game-win-streak': '最長連勝（將）',
+      'game-loss-streak': '最長連敗（將）',
+      'win-streak': '最長連勝（場）',
+      'loss-streak': '最長連敗（場）',
+    }[metric] || metricLabel;
   const table = () => /* HTML */ `
     <div class="rankings-content">
+      <div class="ranking-controls">
+        <div class="ranking-select">
+          <button
+            id="ranking-metric"
+            class="ranking-select-trigger"
+            type="button"
+            data-ranking-menu
+            aria-label="排行統計：${selectedMetricLabel}"
+            aria-haspopup="dialog"
+            aria-controls="modal"
+            aria-expanded="false"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              aria-hidden="true"
+            >
+              <path d="M4 7h7m4 0h5M4 17h3m4 0h9" stroke-linecap="round" />
+              <circle cx="13" cy="7" r="2" />
+              <circle cx="9" cy="17" r="2" />
+            </svg>
+            <span>${selectedMetricLabel}</span>
+          </button>
+        </div>
+      </div>
+      ${recordMetric ? '<p class="ranking-record-caption">點選分數查看牌局</p>' : ''}
       ${rows.length
         ? /* HTML */ `
-            <div class="table-wrap">
-              <table class="player-rankings">
-                <thead>
-                  <tr>
-                    <th>名次／玩家</th>
-                    ${rankingColumns
-                      .map(
-                        ([key, short, label]) => /* HTML */ `
-                          <th scope="col" ${key === metric ? `aria-sort="${direction}"` : ''}>
-                            <button
-                              type="button"
-                              class="ranking-sort"
-                              data-ranking-sort="${key}"
-                              aria-label="${label}"
-                            >
-                              <span class="sm:hidden">${short}</span>
-                              <span class="hidden sm:inline">${label}</span>
-                              ${key === metric
-                                ? `<span aria-hidden="true">${direction === 'ascending' ? '↑' : '↓'}</span>`
-                                : ''}
-                            </button>
-                          </th>
-                        `,
-                      )
-                      .join('')}
-                  </tr>
-                </thead>
-                <tbody>
-                  ${rows
-                    .slice()
-                    .sort(comparePlayers(metric, direction))
-                    .map(
-                      (p, i) => /* HTML */ `
-                        <tr class="${p.id === state.playerId ? 'current-player-row' : ''}">
-                          <td>
-                            <div class="ranking-player">
-                              <span class="ranking-place">${i + 1}</span>
-                              ${playerLink(p)}
+            <table class="player-rankings">
+              <thead>
+                <tr>
+                  <th scope="col">名次／玩家</th>
+                  <th scope="col" aria-sort="${direction}">
+                    <button
+                      type="button"
+                      class="ranking-direction"
+                      data-ranking-direction
+                      aria-label="${metricLabel}，${direction === 'descending'
+                        ? '目前由大到小，切換為由小到大'
+                        : '目前由小到大，切換為由大到小'}"
+                      title="切換排序方向"
+                    >
+                      <span>${metricLabel}</span>
+                      <span aria-hidden="true">${direction === 'descending' ? '↓' : '↑'}</span>
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows
+                  .slice()
+                  .sort(comparePlayers(metric, direction))
+                  .map(
+                    (p, i) => /* HTML */ `
+                      <tr class="${p.id === state.playerId ? 'current-player-row' : ''}">
+                        <td>
+                          <div class="ranking-player">
+                            <span class="ranking-place">
+                              ${(recordMetric && !rankingRecord(p, metric)) ||
+                              (metric.includes('streak') && !rankingStreak(p, metric))
+                                ? '—'
+                                : i + 1}
+                            </span>
+                            <div class="ranking-player-info">
+                              ${playerLink(p, { avatar: true })}
+                              <small>
+                                ${[
+                                  metric !== 'rounds' ? `${number(p.rounds, 0)} 將` : '',
+                                  metric !== 'win-rate' ? `勝率 ${winPercentage(p)}` : '',
+                                  metric !== 'total' ? `${amount(p.points, false)} 點` : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </small>
                             </div>
-                          </td>
-                          <td>${amount(p.points, false)}</td>
-                          <td>${amount(p.points / p.rounds, false)}</td>
-                          <td>${p.rounds} 將</td>
-                          <td>${winPercentage(p)}</td>
-                        </tr>
-                      `,
-                    )
-                    .join('')}
-                </tbody>
-              </table>
-            </div>
+                          </div>
+                        </td>
+                        <td>${rankingValue(p, metric)}</td>
+                      </tr>
+                    `,
+                  )
+                  .join('')}
+              </tbody>
+            </table>
           `
         : '<div class="empty">尚無已填寫的成績。</div>'}
     </div>
   `;
   return /* HTML */ `
     <h1 class="sr-only">排行與走勢</h1>
-    <section class="ranking-summary" aria-label="我的排行摘要">
-      <dl>
-        <div>
-          <dt>累計名次</dt>
-          <dd>${myRank ? `第 ${myRank} 名` : '—'}</dd>
-        </div>
-        <div>
-          <dt>姓名</dt>
-          <dd>${me ? playerLink(me) : '尚未選擇'}</dd>
-        </div>
-        <div>
-          <dt>累計淨輸贏（點）</dt>
-          <dd>${mine ? amount(mine.points, false, 0) : '—'}</dd>
-        </div>
-        <div>
-          <dt>參與將數</dt>
-          <dd>${mine ? `${mine.rounds} 將` : '—'}</dd>
-        </div>
-        <div>
-          <dt>平均每將（點）</dt>
-          <dd>${mine ? amount(mine.points / mine.rounds, false, 0) : '—'}</dd>
-        </div>
-        <div>
-          <dt>勝率</dt>
-          <dd>${mine ? winPercentage(mine, 0) : '—'}</dd>
-        </div>
-      </dl>
-      ${!mine
-        ? `<p class="subtle">${me ? '尚無已填寫的成績。' : '選擇玩家後查看你的排行與成績。'}</p>`
-        : ''}
-    </section>
-    <div class="ranking-tabs" role="tablist" aria-label="排行檢視">
+    ${standaloneProfile
+      ? ''
+      : `    <div class="ranking-tabs ranking-views" role="tablist" aria-label="排行檢視">
       ${views
         .map(
           ([key, label]) => /* HTML */ `
@@ -984,9 +1133,18 @@ function rankings() {
           `,
         )
         .join('')}
-    </div>
-    <div id="ranking-panel" role="tabpanel" aria-labelledby="ranking-tab-${view}" tabindex="0">
-      ${view === 'trend' ? trend() : table()}
+    </div>`}
+    <div
+      id="ranking-panel"
+      ${standaloneProfile
+        ? ''
+        : `role="tabpanel" aria-labelledby="ranking-tab-${view}" tabindex="0"`}
+    >
+      ${view === 'trend'
+        ? trend()
+        : view === 'profile'
+          ? playerStats(profileId || state.playerId, rows)
+          : table()}
     </div>
   `;
 }
@@ -1000,8 +1158,8 @@ function playerHistoryCards(sessions, playerId) {
             <div class="card-top">
               <div>
                 <small>${s.date}</small>
-                <h3>${esc(s.title || '日常牌局')}</h3>
-                <small>參與 ${r.rounds} 將</small>
+                <h3 title="${esc(s.title || '日常牌局')}">${esc(s.title || '日常牌局')}</h3>
+                <small>${r.rounds} 將</small>
               </div>
               <div>
                 <strong>${amount(r.points)}</strong>
@@ -1012,68 +1170,134 @@ function playerHistoryCards(sessions, playerId) {
                 </small>
               </div>
             </div>
-            ${playerAvatars(s.participants, state.playerId)}
           </article>
         </a>
       `;
     })
     .join('')}</div>`;
 }
-function playerPage(id) {
+function playerStats(id, rows) {
   const p = state.players.find((p) => p.id === id);
-  if (!p) return '<p>找不到玩家。</p>';
-  const t = totals(p),
+  if (!p)
+    return id
+      ? '<div class="empty">找不到玩家。</div>'
+      : '<div class="empty"><p>選擇玩家後查看個人戰績。</p><button type="button" data-stats-profile>選擇玩家</button></div>';
+  const t = rows.find((row) => row.id === id) || totals(p),
     history = sortedRecords(
       ranked().filter((s) => s.participants.some((r) => r.id === id)),
       `player:${id}`,
     );
-  const back = profileReturn(window.history.state?.profileSource);
-  const historyLimit = twoColumnSessions.matches ? 6 : 3;
+  const back =
+    window.history.state?.profileSource || resolveRoute(location.pathname).page === 'player'
+      ? profileReturn(window.history.state?.profileSource)
+      : null;
+  const rank =
+    rows
+      .slice()
+      .sort(comparePlayers())
+      .findIndex((row) => row.id === id) + 1;
+  const records = playerSessionRecords(state, id);
+  const gameRecords = playerGameRecords(state, id);
+  const companions = playerTableCompanions(state, id);
   return /* HTML */ `
-    <a href="${esc(back.href)}" class="back-button" data-profile-back>← ${back.label}</a>
-    <div class="player-page-heading">
-      ${p.avatarVersion
-        ? `<button class="avatar profile-settings-avatar player-photo-trigger" type="button"
-          data-player-photo="${esc(p.id)}" aria-label="放大${esc(p.name)}的照片" aria-haspopup="dialog">
-          ${playerAvatarContent(p)}
-        </button>`
-        : `<span class="avatar profile-settings-avatar" aria-hidden="true">${playerAvatarContent(p)}</span>`}
-      <h1>${esc(p.name)}${playerTitle(p)}</h1>
+    <div class="profile-navigation">
+      ${back
+        ? `<a href="${esc(back.href)}" class="profile-nav-back" data-profile-back aria-label="${esc(back.label)}" title="${esc(back.label)}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`
+        : ''}
+      ${state.playerId && state.playerId !== id
+        ? '<a class="profile-nav-self" href="/rankings#profile"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 17v-1a6 6 0 0 1 12 0v1" stroke-linecap="round"/></svg>我的戰績</a>'
+        : ''}
     </div>
-    <p class="profile-zelle">Zelle：${zelleMarkup(p.zelle)}</p>
-    <div class="stats">
-      <div class="stat">
-        <span>累計淨輸贏（點）</span>
-        <strong>${amount(t.points, false)}</strong>
-        <small>包含進行中牌局的已填成績</small>
+    <section class="compact-profile" aria-label="${esc(p.name)}的戰績摘要">
+      <div class="compact-profile-heading">
+        <div class="compact-profile-identity">
+          ${p.avatarVersion
+            ? `<button class="avatar player-photo-trigger" type="button" data-player-photo="${esc(p.id)}" aria-label="放大${esc(p.name)}的照片" aria-haspopup="dialog">${playerAvatarContent(p)}</button>`
+            : `<span class="avatar" aria-hidden="true">${playerAvatarContent(p)}</span>`}
+          <div class="compact-profile-name">
+            <div>
+              <h2>${esc(p.name)}</h2>
+              <span class="profile-rank">${rank ? `#${rank}` : '—'}</span>
+            </div>
+            ${p.title
+              ? `<details class="profile-tag"><summary aria-label="稱號：${esc(p.title)}，點選展開">${playerTitle(p)}</summary><div>${esc(p.title)}</div></details>`
+              : ''}
+          </div>
+        </div>
+        <div class="compact-profile-total">
+          <small>累積輸贏</small>
+          <strong>${amount(t.points, false)}</strong>
+        </div>
       </div>
-      <div class="stat">
-        <span>勝率</span>
-        <strong>${winPercentage(t)}</strong>
-        <small>${t.wins} 將勝／${t.losses} 將負 · 持平不計入勝率</small>
-      </div>
-      <div class="stat">
-        <span>累計參與將數</span>
+      <p class="profile-zelle">Zelle：${zelleMarkup(p.zelle)}</p>
+      <dl class="compact-profile-stats">
+        <div>
+          <dt>將數</dt>
+          <dd>${number(t.rounds, 0)}</dd>
+        </div>
+        <div>
+          <dt>勝率</dt>
+          <dd>${winPercentage(t)}</dd>
+        </div>
+        <div>
+          <dt>平均每將</dt>
+          <dd>${t.rounds ? amount(t.points / t.rounds, false) : '—'}</dd>
+        </div>
+      </dl>
+      <div class="compact-profile-streak">
+        <span>連勝紀錄（場/將）</span>
         <strong>
-          ${t.rounds}
-          <small>將</small>
+          ${currentStreakMarkup(playerCurrentStreak(state, id))} /
+          ${currentStreakMarkup(playerCurrentStreak(state, id, 'game'))}
         </strong>
       </div>
-    </div>
+    </section>
+    <section class="profile-records" aria-label="最高紀錄">
+      <h2>最高紀錄</h2>
+      ${[
+        ['將', gameRecords, true],
+        ['場', records, false],
+      ]
+        .map(
+          ([unit, group, perGame]) =>
+            `<div class="profile-record-row"><span>${unit}</span>${[
+              ['贏', group.win],
+              ['輸', group.loss],
+            ]
+              .map(([label, record]) => {
+                const note = (record?.note || '').trim().replace(/\s*[\r\n]+\s*/g, ' · ');
+                const content = `<span class="profile-record-result"><span>${label}</span><strong>${record ? amount(perGame ? record.points / record.rounds : record.points, false) : '—'}</strong>${record ? '<svg class="profile-record-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</span>${note ? `<small class="profile-record-note" title="${esc(note)}">${esc(note)}</small>` : ''}`;
+                return record
+                  ? `<a class="profile-record" href="/sessions/${encodeURIComponent(record.session.id)}" title="${esc(record.session.date)} · ${esc(record.session.title || '日常牌局')}" aria-label="單${unit}${label}，${esc(record.session.date)}，${esc(record.session.title || '日常牌局')}">${content}</a>`
+                  : `<div class="profile-record">${content}</div>`;
+              })
+              .join('')}</div>`,
+        )
+        .join('')}
+    </section>
+    <section class="profile-companions" aria-label="同桌紀錄">
+      <h2>同桌紀錄</h2>
+      ${[
+        ['最常同桌', companions.frequent, false],
+        ['同桌福星', companions.blessing, true],
+        ['同桌剋星', companions.nemesis, true],
+      ]
+        .map(
+          ([label, record, showTotal]) => `<div class="companion-row">
+        <span class="companion-label">${label}</span>
+        ${record ? `<div class="companion-player">${playerLink(record.player, { avatar: true, showTitle: false })}</div><div class="companion-total">${showTotal ? `${amount(record.points, false)}` : ''}</div><div class="companion-detail">${record.games} 將</div>` : `<span class="companion-empty">尚無紀錄</span>`}
+      </div>`,
+        )
+        .join('')}
+    </section>
     ${playerNoteCloud(state.sessions, id, { amount })}
     <div class="section-head">
       <h2>牌局歷史</h2>
       ${recordSortButton(`player:${id}`)}
     </div>
     ${history.length
-      ? playerHistoryCards(history.slice(0, historyLimit), id)
+      ? playerHistoryCards(history, id)
       : '<div class="empty">尚無已填寫的成績，填寫後即可查看統計。</div>'}
-    ${history.length > historyLimit
-      ? `<details class="session-history profile-session-history">
-      <summary><span class="history-expand">查看其餘 ${history.length - historyLimit} 場牌局</span><span class="history-collapse">收合其餘牌局</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" /></svg></summary>
-      ${playerHistoryCards(history.slice(historyLimit), id)}
-    </details>`
-      : ''}
   `;
 }
 const colors = [
@@ -1222,7 +1446,7 @@ function trend() {
                 class="chart"
                 viewBox="0 0 780 295"
                 role="group"
-                aria-label="所選玩家的累計淨輸贏走勢"
+                aria-label="所選玩家的累積輸贏走勢"
               >
                 ${timeline.guides
                   .map(
@@ -1366,11 +1590,12 @@ function trend() {
 }
 function render() {
   if (!pageReady) return;
+  rememberRankingSelection();
   const route = resolveRoute(location.pathname);
   const lobbyHistory = $('.session-history:not(.profile-session-history)');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
   const historySelector =
-    route.page === 'player'
+    route.page === 'player' || (route.page === 'rankings' && location.hash === '#profile')
       ? '.profile-session-history'
       : '.session-history:not(.profile-session-history)';
   const historyExpanded =
@@ -1388,16 +1613,18 @@ function render() {
           : route.page === 'session'
             ? sessionPage(route.id)
             : route.page === 'player'
-              ? playerPage(route.id)
+              ? rankings(route.id)
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
   disposeQuoteCanvas();
-  $('#app').innerHTML = nav(route.section) + content;
+  $('#app').innerHTML = nav(standaloneProfileView(route) ? null : route.section) + content;
   if (historyExpanded && $(historySelector)) $(historySelector).open = true;
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
   document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
 }
 async function visitPage({ focusHeading = false } = {}) {
   const visit = ++pageVisit;
+  if (location.pathname === '/rankings' && !location.hash)
+    history.replaceState(history.state, '', rankingListPath());
   const route = resolveRoute(location.pathname);
   const lobbyHistory = $('.session-history:not(.profile-session-history)');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
@@ -1405,7 +1632,9 @@ async function visitPage({ focusHeading = false } = {}) {
   pageReady = false;
   disposeQuoteCanvas();
   disposeQuoteCanvas = () => {};
-  $('#app').innerHTML = nav(route.section) + '<p class="empty" role="status">正在載入資料…</p>';
+  $('#app').innerHTML =
+    nav(standaloneProfileView(route) ? null : route.section) +
+    '<p class="empty" role="status">正在載入資料…</p>';
   scrollToPage();
   try {
     if (!(await refresh()) || visit !== pageVisit) return;
@@ -1417,7 +1646,7 @@ async function visitPage({ focusHeading = false } = {}) {
   } catch (error) {
     if (visit !== pageVisit || pageReady) return;
     $('#app').innerHTML =
-      nav(route.section) +
+      nav(standaloneProfileView(route) ? null : route.section) +
       '<div class="empty" role="alert">暫時無法載入資料，請重新整理再試。</div>';
     toast(error.message);
   } finally {
@@ -1425,20 +1654,42 @@ async function visitPage({ focusHeading = false } = {}) {
   }
 }
 function navigate(destination, replace = false) {
-  const navigationState = {};
-  if (resolveRoute(destination.split(/[?#]/)[0]).page === 'player') {
-    if (destination === location.pathname + location.search + location.hash) return visitPage();
-    const current = resolveRoute(location.pathname);
-    if (current.page !== 'not-found')
-      navigationState.profileSource = location.pathname + location.search + location.hash;
-  }
+  if (destination === '/rankings') destination = rankingListPath();
+  const source = location.pathname + location.search + location.hash;
+  if (destination === source) return visitPage();
+  const navigationState = profileNavigationState(source, destination, history.state);
   history[replace ? 'replaceState' : 'pushState'](navigationState, '', destination);
   return visitPage({ focusHeading: true });
 }
+
 function scrollToPage() {
   window.scrollTo(0, 0);
 }
 document.addEventListener('keydown', (event) => {
+  const trigger = event.target.closest('[data-ranking-menu]');
+  const option = event.target.closest('[data-ranking-metric-value]');
+  if (trigger && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+    event.preventDefault();
+    openRankingPicker();
+    return;
+  }
+  if (
+    option &&
+    ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
+  ) {
+    event.preventDefault();
+    const options = [...$('.ranking-stat-options').querySelectorAll('[role="option"]')];
+    const index = options.indexOf(document.activeElement);
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? options.length - 1
+          : (index + (['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1) + options.length) %
+            options.length;
+    options[next].focus({ preventScroll: true });
+    return;
+  }
   const point = event.target.closest('[data-chart-point]');
   if (point && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
@@ -1524,6 +1775,23 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-ranking-menu]')) {
+    openRankingPicker();
+    return;
+  }
+  const metricOption = e.target.closest('[data-ranking-metric-value]');
+  if (metricOption) {
+    close();
+    history.pushState({}, '', `/rankings#${metricOption.dataset.rankingMetricValue}`);
+    render();
+    $('#ranking-metric').focus({ preventScroll: true });
+    return;
+  }
+
+  if (e.target.closest('[data-stats-profile]')) {
+    profileModal();
+    return;
+  }
   const photoTrigger = e.target.closest('[data-player-photo]');
   if (photoTrigger) {
     const player = state.players.find((p) => p.id === photoTrigger.dataset.playerPhoto);
@@ -1612,9 +1880,23 @@ document.addEventListener('click', async (e) => {
     }
     return;
   }
+  const historyOption = e.target.closest('[data-history-sort]');
+  if (historyOption) {
+    recordOrder.set(historyOption.dataset.recordKey, historyOption.dataset.historySort);
+    close();
+    render();
+    return;
+  }
   const sortButton = e.target.closest('[data-record-sort]');
   if (sortButton) {
     const key = sortButton.dataset.recordSort;
+    if (key.startsWith('player:')) {
+      const selected = recordOrder.get(key) || 'newest';
+      modal(
+        `<section class="ranking-stat-picker"><div class="ranking-sheet-handle" aria-hidden="true"></div><h2>牌局歷史排序</h2><div class="ranking-stat-options">${profileHistorySorts.map(([value, label]) => `<button type="button" class="ranking-metric-option" data-history-sort="${value}" data-record-key="${esc(key)}" aria-pressed="${selected === value}">${label}${selected === value ? ' ✓' : ''}</button>`).join('')}</div></section>`,
+      );
+      return;
+    }
     recordOrder.set(key, recordOrder.get(key) === 'oldest' ? 'newest' : 'oldest');
     render();
     [...document.querySelectorAll('[data-record-sort]')]
@@ -1768,21 +2050,20 @@ document.addEventListener('click', async (e) => {
     }
     return;
   }
-  const rankingSort = e.target.closest('[data-ranking-sort]');
-  if (rankingSort) {
-    const sort = rankingSort.dataset.rankingSort;
+  if (e.target.closest('[data-ranking-direction]')) {
     const { metric, direction } = rankingSortFromHash(location.hash);
-    const suffix = sort === metric && direction === 'descending' ? ':asc' : '';
-    history.pushState({}, '', `/rankings#${sort}${suffix}`);
+    const suffix = direction === 'descending' ? ':asc' : '';
+    history.pushState({}, '', `/rankings#${metric}${suffix}`);
     render();
-    $(`[data-ranking-sort="${sort}"]`).focus({ preventScroll: true });
+    $('[data-ranking-direction]').focus({ preventScroll: true });
     return;
   }
   const rankingTab = e.target.closest('[data-ranking-view]');
   if (rankingTab) {
     const view = rankingTab.dataset.rankingView;
-    if (rankingTab.getAttribute('aria-selected') !== 'true') {
-      history.pushState({}, '', `/rankings#${view}`);
+    if (view === 'profile' || rankingTab.getAttribute('aria-selected') !== 'true') {
+      const destination = view === 'total' ? rankingListPath() : `/rankings#${view}`;
+      history.pushState({}, '', destination);
       render();
       $(`#ranking-tab-${view}`).focus({ preventScroll: true });
     }
@@ -1803,14 +2084,6 @@ document.addEventListener('click', async (e) => {
     const url = new URL(link.href);
     if (url.origin === location.origin && isAppPath(url.pathname)) {
       e.preventDefault();
-      if (
-        link.hasAttribute('data-profile-back') &&
-        history.state?.profileSource &&
-        history.length > 1
-      ) {
-        history.back();
-        return;
-      }
       navigate(url.pathname + url.search + url.hash);
       return;
     }

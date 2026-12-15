@@ -6,7 +6,7 @@ export function chartSessionDetails(session, selectedPlayers, clickedPlayer, { a
   const hasOthers = participants.some((p) => !selectedPlayers.has(p.id));
   return `<section class="chart-details" aria-label="所選牌局成績" aria-live="polite">
     <div class="chart-details-heading"><h3>${esc(session.date)}</h3><a href="/sessions/${esc(session.id)}">${esc(session.title || '日常牌局')}</a><button type="button" data-chart-details-close>關閉</button></div>
-    <p class="subtle">本局淨輸贏（點）</p>
+    <p class="subtle">本局淨輸贏</p>
     <dl id="chart-session-results">${participants
       .map(
         (p) =>

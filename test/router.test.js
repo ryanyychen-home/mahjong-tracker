@@ -1,7 +1,46 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveRoute, isAppPath, legacyDestination, profileReturn } from '../public/router.js';
+import {
+  resolveRoute,
+  isAppPath,
+  legacyDestination,
+  profileReturn,
+  profileNavigationState,
+  sessionReturn,
+} from '../public/router.js';
 import { createApp } from '../src/server.js';
+
+test('profile and session navigation retraces each view and restores its original ranking or session context', () => {
+  for (const source of ['/rankings#max-loss:asc', '/sessions/session-1#games', '/payments#plan']) {
+    const first = profileNavigationState(source, '/players/player-1');
+    assert.deepEqual(first, { profileSource: source, profileParentState: {} });
+    const second = profileNavigationState('/players/player-1', '/players/player-2', first);
+    assert.deepEqual(second, { profileSource: '/players/player-1', profileParentState: first });
+    const own = profileNavigationState('/players/player-2', '/rankings#profile', second);
+    assert.deepEqual(profileNavigationState('/rankings#profile', '/players/player-2', own), second);
+    assert.deepEqual(
+      profileNavigationState('/players/player-2', '/players/player-1', second),
+      first,
+    );
+    assert.deepEqual(profileNavigationState('/players/player-1', source, first), {});
+    const details = profileNavigationState('/rankings#profile', '/sessions/session-2', own);
+    assert.equal(sessionReturn(details.sessionSource).href, '/rankings#profile');
+    assert.deepEqual(
+      profileNavigationState('/sessions/session-2', '/rankings#profile', details),
+      own,
+    );
+  }
+  assert.deepEqual(profileNavigationState('/players/player-1', '/rankings#profile'), {
+    profileSource: '/players/player-1',
+    profileParentState: {},
+  });
+  for (const value of [undefined, 'https://example.com'])
+    assert.equal(sessionReturn(value).href, '/sessions');
+  const ranking = '/rankings#game-max-loss:asc';
+  const fromRanking = profileNavigationState(ranking, '/sessions/s');
+  assert.equal(sessionReturn(fromRanking.sessionSource).href, ranking);
+  assert.deepEqual(profileNavigationState('/sessions/s', ranking, fromRanking), {});
+});
 
 test('profile return preserves app pages and selected tabs, with a lobby fallback', () => {
   assert.deepEqual(profileReturn('/payments#plan'), {

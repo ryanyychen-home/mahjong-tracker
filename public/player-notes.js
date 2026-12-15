@@ -52,19 +52,25 @@ export function playerNoteCloud(sessions, playerId, { amount }) {
     ),
   );
   return /* HTML */ `
-    <section class="player-note-section" aria-labelledby="player-notes-heading">
-      <div class="section-head">
-        <h2 id="player-notes-heading">牌桌語錄</h2>
+    <details class="player-note-section" aria-labelledby="player-notes-heading">
+      <summary class="section-head">
+        <h2 id="player-notes-heading">
+          牌桌語錄
+          <svg
+            class="profile-notes-chevron"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </h2>
         <span class="subtle">${notes.length} 則</span>
-      </div>
+      </summary>
       ${notes.length
-        ? `<div class="quote-canvas-toolbar" role="group" aria-label="語錄畫布縮放">
-          <button type="button" data-quote-zoom="out" aria-label="縮小語錄" title="縮小">−</button>
-          <output data-quote-zoom-label aria-live="polite" aria-label="縮放比例"></output>
-          <button type="button" data-quote-zoom="in" aria-label="放大語錄" title="放大">＋</button>
-          <button type="button" data-quote-zoom="reset" aria-label="重設語錄視野" title="重設縮放並置中">重設視野</button>
-        </div>
-        <div class="quote-canvas-viewport" data-quote-viewport role="region" aria-label="玩家語錄畫布" aria-describedby="quote-canvas-help" tabindex="0">
+        ? `        <div class="quote-canvas-viewport" data-quote-viewport role="region" aria-label="玩家語錄畫布" aria-describedby="quote-canvas-help" tabindex="0">
         <div class="player-note-cloud" data-quote-board data-quote-width="${canvasWidth}">${notes
           .map(
             ({ session, result, range }) => /* HTML */ `
@@ -91,8 +97,16 @@ export function playerNoteCloud(sessions, playerId, { amount }) {
             `,
           )
           .join('')}</div></div>
-            <p id="quote-canvas-help" class="quote-canvas-help"><span class="quote-desktop-hint">拖曳移動 · ＋／− 縮放 · 方向鍵移動</span><span class="quote-touch-hint">單指捲動頁面 · 雙指移動畫布或縮放</span></p>`
+        <div class="quote-canvas-toolbar">
+          <div class="quote-zoom-controls" role="group" aria-label="語錄畫布縮放">
+            <button type="button" data-quote-zoom="out" aria-label="縮小語錄" title="縮小">−</button>
+            <output data-quote-zoom-label aria-live="polite" aria-label="縮放比例"></output>
+            <button type="button" data-quote-zoom="in" aria-label="放大語錄" title="放大">＋</button>
+          </div>
+          <button type="button" data-quote-zoom="reset" aria-label="重設語錄視野" title="重設縮放並置中">重設視野</button>
+        </div>
+            <p id="quote-canvas-help" class="quote-canvas-help"><span class="quote-desktop-hint">拖曳移動 · ＋／− 縮放 · 方向鍵移動</span><span class="quote-touch-hint">雙指移動畫布或縮放</span></p>`
         : '<div class="empty">還沒有留下心得，下一場來寫一句吧。</div>'}
-    </section>
+    </details>
   `;
 }

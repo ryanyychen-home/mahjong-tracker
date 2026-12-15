@@ -50,6 +50,9 @@ test('note bubbles escape user text and pair each note with its session link and
     'a',
     { amount: String },
   );
+  assert.match(html, /<details class="player-note-section"/);
+  assert.doesNotMatch(html, /<details class="player-note-section"[^>]*\bopen\b/);
+  assert.match(html, /<summary class="section-head">/);
   assert.match(html, /href="\/sessions\/session"/);
   assert.match(html, /&lt;img src=x&gt;\nHello/);
   assert.match(html, /&lt;script&gt;title&lt;\/script&gt;/);

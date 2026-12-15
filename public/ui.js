@@ -10,6 +10,11 @@ export const escapeHtml = (value) =>
 export const pencilIcon =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg>';
 
+export const currentStreakMarkup = (streak) =>
+  streak
+    ? `<span class="${streak > 0 ? 'positive' : 'negative'}">${streak > 0 ? '勝' : '輸'}${Math.abs(streak)}</span>`
+    : '<span class="muted">—</span>';
+
 export function playerTitle(player) {
   return player.title
     ? `<span class="player-title" data-title-color="${titleColor(player.title_color)}" aria-label="稱號：${escapeHtml(player.title)}"><span class="player-title-text">${escapeHtml(player.title)}</span></span>`
