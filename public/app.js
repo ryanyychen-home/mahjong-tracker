@@ -796,6 +796,7 @@ function sessionCard(s) {
 }
 function home() {
   const now = new Date();
+  const historyLimit = twoColumnSessions.matches ? 6 : 3;
   const active = state.sessions.filter((s) => sessionPhase(s, now) === 'active').reverse(),
     future = state.sessions
       .filter((s) => sessionPhase(s, now) === 'future')

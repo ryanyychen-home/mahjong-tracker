@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const home = source.slice(
+  source.indexOf('function home() {'),
+  source.indexOf('function sessionPage('),
+);
+
+test('home renders settled history at phone and desktop widths without missing variables', () => {
+  const sessions = Array.from({ length: 8 }, (_, id) => ({ id, status: 'settled' }));
+  for (const [wide, limit] of [
+    [false, 3],
+    [true, 6],
+  ]) {
+    const batches = [];
+    const html = runInNewContext(`${home}; home()`, {
+      Date,
+      twoColumnSessions: { matches: wide },
+      state: { sessions, players: [], admin: false },
+      settled: () => sessions,
+      sessionPhase: () => 'settled',
+      sessionCard: () => '',
+      amount: String,
+      sessionHistory: (items) => {
+        batches.push(items.length);
+        return '<div>history</div>';
+      },
+    });
+    assert.match(html, /已結算紀錄/);
+    assert.match(html, new RegExp(`查看較早的 ${8 - limit} 場牌局`));
+    assert.deepEqual(batches, [limit, 8 - limit]);
+  }
+});
