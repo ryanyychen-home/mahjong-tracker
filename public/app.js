@@ -2,6 +2,7 @@ import {
   escapeHtml as esc,
   pencilIcon,
   currentStreakMarkup,
+  companionRolePreview,
   playerLink,
   playerTitle,
   playerAvatarContent,
@@ -38,7 +39,10 @@ import {
   playerGameStreaks,
   playerGameRecords,
   playerTableCompanions,
+  playerTableCompanionRankings,
+  playerCompanionRoles,
   comparePlayers,
+  playerRankingPlaces,
   trendTimeline,
   trendPointDetails,
   trendValues,
@@ -876,20 +880,20 @@ function sessionPage(id) {
   );
 }
 const rankingMetrics = [
-  ['total', '累積輸贏'],
+  ['total', '累積輸贏', null, '整體表現'],
   ['total-money', '累積輸贏 – $'],
   ['average', '平均每將'],
   ['average-money', '平均每將 – $'],
   ['rounds', '參與將數'],
   ['win-rate', '勝率'],
-  ['game-max-win', '贏（將）'],
-  ['game-max-loss', '輸（將）'],
-  ['max-win', '贏（場）'],
-  ['max-loss', '輸（場）'],
-  ['game-win-streak', '連勝（將）'],
-  ['game-loss-streak', '連敗（將）'],
-  ['win-streak', '連勝（場）'],
-  ['loss-streak', '連敗（場）'],
+  ['game-max-win', '贏（將）', '單將最高贏分', '最高紀錄'],
+  ['game-max-loss', '輸（將）', '單將最高輸分'],
+  ['max-win', '贏（場）', '單場最高贏分'],
+  ['max-loss', '輸（場）', '單場最高輸分'],
+  ['game-win-streak', '連勝（將）', '最長連勝（將）', '最長連勝／連敗'],
+  ['game-loss-streak', '連敗（將）', '最長連敗（將）'],
+  ['win-streak', '連勝（場）', '最長連勝（場）'],
+  ['loss-streak', '連敗（場）', '最長連敗（場）'],
 ];
 const rankingRecord = (player, metric) =>
   player[metric.startsWith('game-') ? 'gameRecords' : 'sessionRecords'][
@@ -910,7 +914,7 @@ function rankingValue(player, metric) {
     const count = rankingStreak(player, metric);
     return count
       ? `<span class="${metric.includes('win') ? 'positive' : 'negative'}">${count} ${metric.startsWith('game-') ? '將' : '場'}</span>`
-      : '<span class="muted">—</span>';
+      : `<span class="muted">0 ${metric.startsWith('game-') ? '將' : '場'}</span>`;
   }
   if (metric === 'total-money') return moneyMarkup(player.money, false);
   if (metric === 'rounds') return `${number(player.rounds, 0)} 將`;
@@ -919,7 +923,7 @@ function rankingValue(player, metric) {
     const record = rankingRecord(player, metric);
     return record
       ? `<a class="ranking-record-link" href="/sessions/${encodeURIComponent(record.session.id)}" title="${esc(record.session.title || '日常牌局')}">${amount(metric.startsWith('game-') ? record.points / record.rounds : record.points, false)}<small>${esc(record.session.date)} · ${number(record.rounds, 0)} 將${metric.startsWith('game-') && record.rounds > 1 ? '均分' : ''}</small></a>`
-      : '<span class="muted">—</span>';
+      : '<span class="muted">0</span>';
   }
   return amount(metric === 'average' ? player.points / player.rounds : player.points, false);
 }
@@ -949,18 +953,13 @@ function rememberRankingSelection() {
   } catch {}
 }
 function openRankingPicker() {
-  const groups = {
-    total: '整體表現',
-    'game-max-win': '最高紀錄',
-    'game-win-streak': '最長連勝／連敗',
-  };
   const { metric } = rankingSortFromHash(location.hash);
   const dialog = $('#modal');
   modal(`<section class="ranking-stat-picker">
     <div class="ranking-sheet-handle" aria-hidden="true"></div>
     <h2 id="ranking-picker-title">排行統計</h2>
     <div class="ranking-stat-options" role="listbox" aria-label="選擇排行統計">
-      ${rankingMetrics.map(([key, label]) => `${groups[key] ? `<div class="ranking-stat-group" role="presentation">${groups[key]}</div>` : ''}<button type="button" role="option" tabindex="${key === metric ? '0' : '-1'}" class="ranking-metric-option" data-ranking-metric-value="${key}" aria-selected="${key === metric}"><span>${label}</span>${key === metric ? '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}
+      ${rankingMetrics.map(([key, label, , group]) => `${group ? `<div class="ranking-stat-group" role="presentation">${group}</div>` : ''}<button type="button" role="option" tabindex="${key === metric ? '0' : '-1'}" class="ranking-metric-option" data-ranking-metric-value="${key}" aria-selected="${key === metric}"><span>${label}</span>${key === metric ? '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}
     </div>
   </section>`);
   dialog.setAttribute('aria-labelledby', 'ranking-picker-title');
@@ -1007,19 +1006,11 @@ function rankings(profileId = null) {
       gameRecords: playerGameRecords(state, player.id),
     }))
     .filter((p) => p.rounds > 0);
+  const sortedPlayers = rows.toSorted(comparePlayers(metric, direction));
+  const places = playerRankingPlaces(sortedPlayers, metric);
   const recordMetric = metric.includes('max-win') || metric.includes('max-loss');
-  const metricLabel = rankingMetrics.find(([key]) => key === metric)[1];
-  const selectedMetricLabel =
-    {
-      'game-max-win': '單將最高贏分',
-      'game-max-loss': '單將最高輸分',
-      'max-win': '單場最高贏分',
-      'max-loss': '單場最高輸分',
-      'game-win-streak': '最長連勝（將）',
-      'game-loss-streak': '最長連敗（將）',
-      'win-streak': '最長連勝（場）',
-      'loss-streak': '最長連敗（場）',
-    }[metric] || metricLabel;
+  const [, metricLabel, fullLabel] = rankingMetrics.find(([key]) => key === metric);
+  const selectedMetricLabel = fullLabel || metricLabel;
   const table = () => /* HTML */ `
     <div class="rankings-content">
       <div class="ranking-controls">
@@ -1073,20 +1064,13 @@ function rankings(profileId = null) {
                 </tr>
               </thead>
               <tbody>
-                ${rows
-                  .slice()
-                  .sort(comparePlayers(metric, direction))
+                ${sortedPlayers
                   .map(
                     (p, i) => /* HTML */ `
                       <tr class="${p.id === state.playerId ? 'current-player-row' : ''}">
                         <td>
                           <div class="ranking-player">
-                            <span class="ranking-place">
-                              ${(recordMetric && !rankingRecord(p, metric)) ||
-                              (metric.includes('streak') && !rankingStreak(p, metric))
-                                ? '—'
-                                : i + 1}
-                            </span>
+                            <span class="ranking-place">${places[i]}</span>
                             <div class="ranking-player-info">
                               ${playerLink(p, { avatar: true })}
                               <small>
@@ -1177,6 +1161,39 @@ function playerHistoryCards(sessions, playerId) {
     })
     .join('')}</div>`;
 }
+const companionCategories = [
+  ['frequent', '最常同桌'],
+  ['blessing', '同桌福星'],
+  ['nemesis', '同桌剋星'],
+];
+function openCompanionRankings(
+  playerId,
+  category = 'frequent',
+  focusCategory = false,
+  reverse = false,
+) {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || !companionCategories.some(([key]) => key === category)) return;
+  const records = (reverse ? playerCompanionRoles : playerTableCompanionRankings)(state, playerId)[
+    category
+  ];
+  modal(`<section class="ranking-stat-picker companion-picker">
+    <div class="ranking-sheet-handle" aria-hidden="true"></div>
+    <h2 id="companion-picker-title">${esc(player.name)}${reverse ? '是誰的…' : '的同桌排行'}</h2>
+    <div class="ranking-tabs companion-tabs" role="group" aria-label="同桌排行類別">
+      ${companionCategories.map(([key, label]) => `<button type="button" data-companion-category="${key}" data-companion-player="${esc(playerId)}" data-companion-reverse="${reverse}" aria-pressed="${key === category}">${label}</button>`).join('')}
+    </div>
+    <div class="companion-list-head" aria-hidden="true"><span>玩家</span><span>${reverse ? '對方輸贏' : '累積輸贏'}</span><span>將數</span></div>
+    <div class="companion-list-scroll">
+      ${records.length ? `<ol class="companion-list">${records.map((record, index) => `<li><span class="companion-position">${index + 1}</span><div class="companion-player">${playerLink(record.player, { avatar: true, showTitle: false })}</div><span class="companion-total">${amount(record.points, false)}</span><span class="companion-detail">${record.games} 將</span></li>`).join('')}</ol>` : '<p class="empty" role="status">尚無紀錄</p>'}
+    </div>
+  </section>`);
+  if (focusCategory)
+    $('#modal')
+      .querySelector(`[data-companion-category="${category}"]`)
+      .focus({ preventScroll: true });
+}
+
 function playerStats(id, rows) {
   const p = state.players.find((p) => p.id === id);
   if (!p)
@@ -1192,14 +1209,13 @@ function playerStats(id, rows) {
     window.history.state?.profileSource || resolveRoute(location.pathname).page === 'player'
       ? profileReturn(window.history.state?.profileSource)
       : null;
-  const rank =
-    rows
-      .slice()
-      .sort(comparePlayers())
-      .findIndex((row) => row.id === id) + 1;
+  const rank = rows.some((row) => row.id === id)
+    ? rows.filter((row) => row.points > t.points).length + 1
+    : 0;
   const records = playerSessionRecords(state, id);
   const gameRecords = playerGameRecords(state, id);
   const companions = playerTableCompanions(state, id);
+  const companionRoles = playerCompanionRoles(state, id);
   return /* HTML */ `
     <div class="profile-navigation">
       ${back
@@ -1267,7 +1283,7 @@ function playerStats(id, rows) {
             ]
               .map(([label, record]) => {
                 const note = (record?.note || '').trim().replace(/\s*[\r\n]+\s*/g, ' · ');
-                const content = `<span class="profile-record-result"><span>${label}</span><strong>${record ? amount(perGame ? record.points / record.rounds : record.points, false) : '—'}</strong>${record ? '<svg class="profile-record-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</span>${note ? `<small class="profile-record-note" title="${esc(note)}">${esc(note)}</small>` : ''}`;
+                const content = `<span class="profile-record-result"><span>${label}</span><strong>${record ? amount(perGame ? record.points / record.rounds : record.points, false) : '0'}</strong>${record ? '<svg class="profile-record-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</span>${note ? `<small class="profile-record-note" title="${esc(note)}">${esc(note)}</small>` : ''}`;
                 return record
                   ? `<a class="profile-record" href="/sessions/${encodeURIComponent(record.session.id)}" title="${esc(record.session.date)} · ${esc(record.session.title || '日常牌局')}" aria-label="單${unit}${label}，${esc(record.session.date)}，${esc(record.session.title || '日常牌局')}">${content}</a>`
                   : `<div class="profile-record">${content}</div>`;
@@ -1278,19 +1294,36 @@ function playerStats(id, rows) {
     </section>
     <section class="profile-companions" aria-label="同桌紀錄">
       <h2>同桌紀錄</h2>
-      ${[
-        ['最常同桌', companions.frequent, false],
-        ['同桌福星', companions.blessing, true],
-        ['同桌剋星', companions.nemesis, true],
-      ]
-        .map(
-          ([label, record, showTotal]) => `<div class="companion-row">
-        <span class="companion-label">${label}</span>
-        ${record ? `<div class="companion-player">${playerLink(record.player, { avatar: true, showTitle: false })}</div><div class="companion-total">${showTotal ? `${amount(record.points, false)}` : ''}</div><div class="companion-detail">${record.games} 將</div>` : `<span class="companion-empty">尚無紀錄</span>`}
-      </div>`,
-        )
+      ${companionCategories
+        .map(([key, label]) => {
+          const record = companions[key];
+          return `<div class="companion-row">
+          <button type="button" class="companion-label companion-open" data-companion-category="${key}" data-companion-player="${esc(id)}" aria-haspopup="dialog" aria-label="查看${label}完整排行">${label}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          ${record ? `<div class="companion-player">${playerLink(record.player, { avatar: true, showTitle: false })}</div><div class="companion-total">${key !== 'frequent' ? amount(record.points, false) : ''}</div><div class="companion-detail">${record.games} 將</div>` : '<span class="companion-empty">尚無紀錄</span>'}
+        </div>`;
+        })
         .join('')}
     </section>
+    <details class="companion-roles">
+      <summary>
+        ${state.playerId === id ? '我是' : esc(p.name) + '是'}誰的…
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          aria-hidden="true"
+        >
+          <path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </summary>
+      ${companionCategories
+        .map(
+          ([key, label]) =>
+            `<div class="companion-role-row"><span>${label}</span><div>${companionRolePreview(id, key, companionRoles[key])}</div></div>`,
+        )
+        .join('')}
+    </details>
     ${playerNoteCloud(state.sessions, id, { amount })}
     <div class="section-head">
       <h2>牌局歷史</h2>
@@ -1593,14 +1626,11 @@ function render() {
   if (!pageReady) return;
   rememberRankingSelection();
   const route = resolveRoute(location.pathname);
-  const lobbyHistory = $('.session-history:not(.profile-session-history)');
+  const expandedProfileSections = ['.companion-roles', '.player-note-section'].filter(
+    (selector) => $(selector)?.open,
+  );
+  const lobbyHistory = $('.session-history');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
-  const historySelector =
-    route.page === 'player' || (route.page === 'rankings' && location.hash === '#profile')
-      ? '.profile-session-history'
-      : '.session-history:not(.profile-session-history)';
-  const historyExpanded =
-    route.page === 'sessions' ? lobbyHistoryExpanded : $(historySelector)?.open;
   const content =
     route.page === 'sessions'
       ? home()
@@ -1618,7 +1648,9 @@ function render() {
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
   disposeQuoteCanvas();
   $('#app').innerHTML = nav(standaloneProfileView(route) ? null : route.section) + content;
-  if (historyExpanded && $(historySelector)) $(historySelector).open = true;
+  for (const selector of expandedProfileSections) if ($(selector)) $(selector).open = true;
+  if (route.page === 'sessions' && lobbyHistoryExpanded && $('.session-history'))
+    $('.session-history').open = true;
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
   document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
 }
@@ -1627,7 +1659,7 @@ async function visitPage({ focusHeading = false } = {}) {
   if (location.pathname === '/rankings' && !location.hash)
     history.replaceState(history.state, '', rankingListPath());
   const route = resolveRoute(location.pathname);
-  const lobbyHistory = $('.session-history:not(.profile-session-history)');
+  const lobbyHistory = $('.session-history');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
   pageLoading = true;
   pageReady = false;
@@ -1776,6 +1808,16 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const companionCategory = e.target.closest('[data-companion-category]');
+  if (companionCategory) {
+    openCompanionRankings(
+      companionCategory.dataset.companionPlayer,
+      companionCategory.dataset.companionCategory,
+      $('#modal').open,
+      companionCategory.dataset.companionReverse === 'true',
+    );
+    return;
+  }
   if (e.target.closest('[data-ranking-menu]')) {
     openRankingPicker();
     return;
@@ -2085,6 +2127,7 @@ document.addEventListener('click', async (e) => {
     const url = new URL(link.href);
     if (url.origin === location.origin && isAppPath(url.pathname)) {
       e.preventDefault();
+      if (link.closest('.companion-picker')) close();
       navigate(url.pathname + url.search + url.hash);
       return;
     }

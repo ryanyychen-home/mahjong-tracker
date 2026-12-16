@@ -9,7 +9,10 @@ import {
   playerSessionStreaks,
   playerCurrentStreak,
   playerTableCompanions,
+  playerTableCompanionRankings,
+  playerCompanionRoles,
   comparePlayers,
+  playerRankingPlaces,
   settledSessions,
   rankingSessions,
   trendTimeline,
@@ -64,7 +67,7 @@ test('session streaks are chronological, personal, settled, and broken by ties',
   );
   assert.deepEqual(
     rows.toSorted(comparePlayers('loss-streak', 'ascending')).map((p) => p.id),
-    ['a', 'b', 'c'],
+    ['c', 'a', 'b'],
   );
 });
 
@@ -678,4 +681,263 @@ test('profile history sorts all sessions by time or signed money amount without 
   assert.deepEqual(ids('amount-high'), ['second', 'first', 'loss']);
   assert.deepEqual(ids('amount-low'), ['loss', 'first', 'second']);
   assert.equal(sessions[0].id, 'first');
+});
+
+test('full companion rankings include every shared player in deterministic category order', () => {
+  const players = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id }));
+  const session = (id, peer, points, rounds) => ({
+    id,
+    status: 'settled',
+    participants: [
+      { id: 'a', points, rounds },
+      { id: peer, points: -points, rounds },
+    ],
+  });
+  const state = {
+    players,
+    sessions: [
+      session('1', 'b', 100, 1),
+      session('2', 'c', 300, 2),
+      session('3', 'd', -100, 1),
+      session('4', 'e', -300, 2),
+      session('5', 'f', 0, 1),
+    ],
+  };
+  const before = structuredClone(state);
+  const lists = playerTableCompanionRankings(state, 'a');
+  assert.deepEqual(
+    lists.frequent.map((r) => r.player.id),
+    ['c', 'e', 'b', 'd', 'f'],
+  );
+  assert.deepEqual(
+    lists.blessing.map((r) => r.player.id),
+    ['c', 'b'],
+  );
+  assert.deepEqual(
+    lists.nemesis.map((r) => r.player.id),
+    ['e', 'd'],
+  );
+  for (const [key, records] of Object.entries(lists))
+    assert.deepEqual(playerTableCompanions(state, 'a')[key], records[0]);
+  assert.deepEqual(playerTableCompanionRankings(state, 'missing'), {
+    frequent: [],
+    blessing: [],
+    nemesis: [],
+  });
+  assert.deepEqual(state, before);
+});
+
+test('reverse companion roles reflect other players top matches, using their own results', () => {
+  const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id }));
+  const session = (id, first, second, points, rounds) => ({
+    id,
+    status: 'settled',
+    participants: [
+      { id: first, points, rounds },
+      { id: second, points: -points, rounds },
+    ],
+  });
+  const state = {
+    players,
+    sessions: [
+      session('1', 'a', 'b', 100, 2),
+      session('2', 'a', 'c', -300, 3),
+      session('3', 'b', 'd', -200, 1),
+    ],
+  };
+  const before = structuredClone(state);
+  const roles = playerCompanionRoles(state, 'a');
+  assert.deepEqual(
+    roles.frequent.map((r) => r.player.id),
+    ['c', 'b'],
+  );
+  assert.deepEqual(
+    roles.blessing.map((r) => r.player.id),
+    ['c'],
+  );
+  assert.deepEqual(
+    roles.nemesis.map((r) => r.player.id),
+    [],
+  );
+  assert.equal(roles.blessing[0].points, 300);
+  assert.deepEqual(playerCompanionRoles(state, 'missing'), {
+    frequent: [],
+    blessing: [],
+    nemesis: [],
+  });
+  assert.deepEqual(state, before);
+});
+
+test('ranking ties use lifetime net results for both session and game streaks', () => {
+  const rows = [
+    {
+      id: 'a',
+      name: 'A',
+      rounds: 10,
+      points: 100,
+      streaks: { win: 2, loss: 1 },
+      gameStreaks: { win: 4, loss: 1 },
+    },
+    {
+      id: 'b',
+      name: 'B',
+      rounds: 10,
+      points: 300,
+      streaks: { win: 2, loss: 1 },
+      gameStreaks: { win: 4, loss: 1 },
+    },
+    {
+      id: 'c',
+      name: 'C',
+      rounds: 10,
+      points: -50,
+      streaks: { win: 2, loss: 1 },
+      gameStreaks: { win: 4, loss: 1 },
+    },
+  ];
+  for (const direction of ['ascending', 'descending']) {
+    assert.deepEqual(
+      rows.toSorted(comparePlayers('rounds', direction)).map((r) => r.id),
+      ['b', 'a', 'c'],
+    );
+    for (const metric of ['win-streak', 'game-win-streak'])
+      assert.deepEqual(
+        rows.toSorted(comparePlayers(metric, direction)).map((r) => r.id),
+        ['b', 'a', 'c'],
+      );
+    assert.deepEqual(
+      rows.toSorted(comparePlayers('loss-streak', direction)).map((r) => r.id),
+      ['c', 'a', 'b'],
+    );
+  }
+});
+
+test('tied negative stats place greater lifetime winnings later in both sorting directions', () => {
+  const rows = [
+    {
+      id: 'a',
+      name: 'A',
+      points: 500,
+      streaks: { loss: 2 },
+      gameStreaks: { loss: 4 },
+      sessionRecords: { loss: { points: -100 } },
+      gameRecords: { loss: { points: -200, rounds: 2 } },
+    },
+    {
+      id: 'b',
+      name: 'B',
+      points: -500,
+      streaks: { loss: 2 },
+      gameStreaks: { loss: 4 },
+      sessionRecords: { loss: { points: -100 } },
+      gameRecords: { loss: { points: -100, rounds: 1 } },
+    },
+  ];
+  for (const metric of ['max-loss', 'game-max-loss', 'loss-streak', 'game-loss-streak'])
+    for (const direction of ['ascending', 'descending'])
+      assert.deepEqual(
+        rows.toSorted(comparePlayers(metric, direction)).map((p) => p.id),
+        ['b', 'a'],
+      );
+});
+
+test('equal win streaks rank Grace Y above Ivy above Eric by lifetime net winnings', () => {
+  const rows = [
+    { id: 'ivy', name: 'Ivy', points: -8800, streaks: { win: 5 }, gameStreaks: { win: 5 } },
+    { id: 'grace', name: 'Grace Y', points: 3800, streaks: { win: 5 }, gameStreaks: { win: 5 } },
+    { id: 'eric', name: 'Eric Hsu', points: -29100, streaks: { win: 5 }, gameStreaks: { win: 5 } },
+  ];
+  for (const metric of ['win-streak', 'game-win-streak'])
+    for (const direction of ['ascending', 'descending'])
+      assert.deepEqual(
+        rows.toSorted(comparePlayers(metric, direction)).map((p) => p.id),
+        ['grace', 'ivy', 'eric'],
+      );
+});
+
+test('total winnings use competition ranks with gaps after tied totals', () => {
+  const rows = Array.from({ length: 13 }, (_, index) => ({
+    id: String(index),
+    name: String(index),
+    points: 1300 - index * 100,
+    money: BigInt(1300 - index * 100),
+  }));
+  rows[11].points = rows[10].points;
+  rows[11].money = rows[10].money;
+  for (const metric of ['total', 'total-money']) {
+    const sorted = rows.toSorted(comparePlayers(metric));
+    assert.deepEqual(playerRankingPlaces(sorted, metric).slice(9), [10, 11, 11, 13]);
+  }
+  assert.deepEqual(
+    playerRankingPlaces([{ points: 10 }, { points: 10 }, { points: 20 }], 'total'),
+    [1, 1, 3],
+  );
+  assert.deepEqual(playerRankingPlaces([{ rounds: 10 }, { rounds: 10 }], 'rounds'), [1, 1]);
+});
+
+test('all ranking metrics share ranks for equal values while retaining display tie-break order', () => {
+  const rows = [
+    {
+      id: 'a',
+      name: 'A',
+      points: 100,
+      money: 1000n,
+      rounds: 2,
+      wins: 1,
+      losses: 1,
+      streaks: { win: 2, loss: 1 },
+      gameStreaks: { win: 2, loss: 1 },
+      sessionRecords: { win: { points: 100 }, loss: { points: -100 } },
+      gameRecords: { win: { points: 100, rounds: 2 }, loss: { points: -100, rounds: 2 } },
+    },
+    {
+      id: 'b',
+      name: 'B',
+      points: 200,
+      money: 2000n,
+      rounds: 4,
+      wins: 2,
+      losses: 2,
+      streaks: { win: 2, loss: 1 },
+      gameStreaks: { win: 2, loss: 1 },
+      sessionRecords: { win: { points: 100 }, loss: { points: -100 } },
+      gameRecords: { win: { points: 200, rounds: 4 }, loss: { points: -200, rounds: 4 } },
+    },
+  ];
+  for (const metric of [
+    'average',
+    'average-money',
+    'win-rate',
+    'win-streak',
+    'loss-streak',
+    'game-win-streak',
+    'game-loss-streak',
+    'max-win',
+    'max-loss',
+    'game-max-win',
+    'game-max-loss',
+  ]) {
+    for (const direction of ['ascending', 'descending']) {
+      const sorted = rows.toSorted(comparePlayers(metric, direction));
+      assert.deepEqual(playerRankingPlaces(sorted, metric), [1, 1], metric);
+      assert.equal(sorted[0].id, metric.includes('loss') ? 'a' : 'b', metric);
+    }
+  }
+  assert.deepEqual(
+    playerRankingPlaces(
+      [{ streaks: { win: 0 } }, { streaks: { win: 0 } }, { streaks: { win: 1 } }],
+      'win-streak',
+    ),
+    [1, 1, 3],
+  );
+  assert.deepEqual(
+    playerRankingPlaces(
+      [
+        { wins: 0, losses: 0 },
+        { wins: 0, losses: 0 },
+      ],
+      'win-rate',
+    ),
+    [1, 1],
+  );
 });

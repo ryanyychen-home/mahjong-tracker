@@ -7,6 +7,12 @@ const hasResult = (result) =>
   Number.isSafeInteger(result?.points) && Number.isSafeInteger(result?.rounds) && result.rounds > 0;
 const sessionOrderKey = (session) =>
   `${session.date || ''}\0${session.created_at || ''}\0${session.id}`;
+const chronologicalSessions = (state, direction = 1) =>
+  settledSessions(state).toSorted((a, b) => {
+    const first = sessionOrderKey(a),
+      second = sessionOrderKey(b);
+    return (first < second ? -1 : first > second ? 1 : 0) * direction;
+  });
 const playerReports = (result) =>
   result.entries?.length
     ? result.entries
@@ -22,9 +28,7 @@ const playerReports = (result) =>
 export function playerGameStreaks(state, playerId) {
   const longest = { win: 0, loss: 0 };
   const current = { win: 0, loss: 0 };
-  const sessions = settledSessions(state).toSorted((a, b) =>
-    sessionOrderKey(a) < sessionOrderKey(b) ? -1 : sessionOrderKey(a) > sessionOrderKey(b) ? 1 : 0,
-  );
+  const sessions = chronologicalSessions(state);
   for (const session of sessions) {
     const result = session.participants.find((player) => player.id === playerId);
     if (!hasResult(result)) continue;
@@ -74,9 +78,7 @@ export function playerGameRecords(state, playerId) {
 export function playerSessionStreaks(state, playerId) {
   const longest = { win: 0, loss: 0 };
   const current = { win: 0, loss: 0 };
-  const sessions = settledSessions(state).toSorted((a, b) =>
-    sessionOrderKey(a) < sessionOrderKey(b) ? -1 : sessionOrderKey(a) > sessionOrderKey(b) ? 1 : 0,
-  );
+  const sessions = chronologicalSessions(state);
   for (const session of sessions) {
     const result = session.participants.find((p) => p.id === playerId);
     if (!hasResult(result)) continue;
@@ -90,9 +92,7 @@ export function playerSessionStreaks(state, playerId) {
 
 export function playerCurrentStreak(state, playerId, unit = 'session') {
   let streak = 0;
-  const sessions = settledSessions(state).toSorted((a, b) =>
-    sessionOrderKey(a) < sessionOrderKey(b) ? 1 : sessionOrderKey(a) > sessionOrderKey(b) ? -1 : 0,
-  );
+  const sessions = chronologicalSessions(state, -1);
   for (const session of sessions) {
     const result = session.participants.find((player) => player.id === playerId);
     if (!hasResult(result)) continue;
@@ -136,7 +136,7 @@ function sharedGameResults(own, peer) {
   return { games, points };
 }
 
-export function playerTableCompanions(state, playerId) {
+export function playerTableCompanionRankings(state, playerId) {
   const peers = new Map();
   const players = new Map(state.players.map((player) => [player.id, player]));
   for (const session of settledSessions(state)) {
@@ -160,10 +160,40 @@ export function playerTableCompanions(state, playerId) {
   const totalOrder = (direction) => (a, b) => (a.points - b.points) * direction || tieBreak(a, b);
   const eligible = records.filter((record) => record.games >= 1);
   return {
-    frequent: records.toSorted(tieBreak)[0] || null,
-    blessing: eligible.filter((record) => record.points > 0).toSorted(totalOrder(-1))[0] || null,
-    nemesis: eligible.filter((record) => record.points < 0).toSorted(totalOrder(1))[0] || null,
+    frequent: records.toSorted(tieBreak),
+    blessing: eligible.filter((record) => record.points > 0).toSorted(totalOrder(-1)),
+    nemesis: eligible.filter((record) => record.points < 0).toSorted(totalOrder(1)),
   };
+}
+
+export function playerTableCompanions(state, playerId) {
+  return Object.fromEntries(
+    Object.entries(playerTableCompanionRankings(state, playerId)).map(([key, records]) => [
+      key,
+      records[0] || null,
+    ]),
+  );
+}
+
+export function playerCompanionRoles(state, playerId) {
+  const roles = { frequent: [], blessing: [], nemesis: [] };
+  for (const player of state.players) {
+    if (player.id === playerId) continue;
+    const companions = playerTableCompanions(state, player.id);
+    for (const key of Object.keys(roles)) {
+      const record = companions[key];
+      if (record?.player.id === playerId)
+        roles[key].push({ player, games: record.games, points: record.points });
+    }
+  }
+  for (const records of Object.values(roles))
+    records.sort(
+      (a, b) =>
+        b.games - a.games ||
+        a.player.name.localeCompare(b.player.name, 'zh-Hant') ||
+        a.player.id.localeCompare(b.player.id),
+    );
+  return roles;
 }
 
 export function sortPlayerHistory(sessions, playerId, order = 'newest') {
@@ -184,22 +214,16 @@ export function sortPlayerHistory(sessions, playerId, order = 'newest') {
 
 export function playerSessionRecords(state, playerId) {
   const records = { win: null, loss: null };
-  const order = (session) => `${session.date || ''}\0${session.created_at || ''}\0${session.id}`;
   for (const session of settledSessions(state)) {
     const result = session.participants.find((p) => p.id === playerId);
-    if (
-      !Number.isSafeInteger(result?.points) ||
-      !Number.isSafeInteger(result?.rounds) ||
-      result.rounds <= 0 ||
-      result.points === 0
-    )
-      continue;
+    if (!hasResult(result) || result.points === 0) continue;
     const key = result.points > 0 ? 'win' : 'loss';
     const previous = records[key];
     if (
       !previous ||
       (key === 'win' ? result.points > previous.points : result.points < previous.points) ||
-      (result.points === previous.points && order(session) > order(previous.session))
+      (result.points === previous.points &&
+        sessionOrderKey(session) > sessionOrderKey(previous.session))
     )
       records[key] = {
         session,
@@ -221,9 +245,7 @@ export const rankingSessions = (state) =>
     .filter((s) => ['active', 'settled'].includes(s.status) && !s.deleted_at)
     .map((s) => ({
       ...s,
-      participants: s.participants.filter(
-        (p) => Number.isSafeInteger(p.points) && Number.isSafeInteger(p.rounds) && p.rounds > 0,
-      ),
+      participants: s.participants.filter(hasResult),
     }))
     .filter((s) => s.participants.length);
 
@@ -313,6 +335,51 @@ export function playerTotals(state, player) {
     money,
   };
 }
+function rankingStatFraction(player, metric) {
+  if (metric.includes('streak')) {
+    const field = metric.startsWith('game-') ? 'gameStreaks' : 'streaks';
+    return [BigInt(player[field]?.[metric.includes('win') ? 'win' : 'loss'] || 0), 1n];
+  }
+  if (metric.includes('max-win') || metric.includes('max-loss')) {
+    const perGame = metric.startsWith('game-');
+    const record =
+      player[perGame ? 'gameRecords' : 'sessionRecords']?.[metric.includes('win') ? 'win' : 'loss'];
+    return [BigInt(record?.points || 0), BigInt(perGame ? record?.rounds || 1 : 1)];
+  }
+  switch (metric) {
+    case 'average':
+      return [BigInt(player.points), BigInt(player.rounds)];
+    case 'average-money':
+      return [player.money, BigInt(player.rounds)];
+    case 'total-money':
+      return [player.money, 1n];
+    case 'rounds':
+      return [BigInt(player.rounds || 0), 1n];
+    case 'win-rate':
+      return player.wins + player.losses
+        ? [BigInt(player.wins), BigInt(player.wins + player.losses)]
+        : null;
+    default:
+      return [BigInt(player.points || 0), 1n];
+  }
+}
+
+export function playerRankingPlaces(sortedPlayers, metric = 'total') {
+  let rank = 0;
+  let previous;
+  return sortedPlayers.map((player, index) => {
+    const value = rankingStatFraction(player, metric);
+    if (
+      !index ||
+      (value === null) !== (previous === null) ||
+      (value && previous && value[0] * previous[1] !== previous[0] * value[1])
+    )
+      rank = index + 1;
+    previous = value;
+    return rank;
+  });
+}
+
 export function comparePlayers(metric = 'total', direction = 'descending') {
   return (a, b) => {
     let difference;
@@ -328,7 +395,6 @@ export function comparePlayers(metric = 'total', direction = 'descending') {
         const field = metric.startsWith('game-') ? 'gameStreaks' : 'streaks';
         const aCount = a[field]?.[key] || 0;
         const bCount = b[field]?.[key] || 0;
-        if ((aCount === 0) !== (bCount === 0)) return aCount ? -1 : 1;
         difference = BigInt(bCount) - BigInt(aCount);
         break;
       }
@@ -371,8 +437,10 @@ export function comparePlayers(metric = 'total', direction = 'descending') {
         difference = BigInt(b.points) - BigInt(a.points);
     }
     if (direction === 'ascending') difference = -difference;
+    const tieDifference = ((b.points || 0) - (a.points || 0)) * (metric.includes('loss') ? -1 : 1);
     return (
       (difference > 0n ? 1 : difference < 0n ? -1 : 0) ||
+      tieDifference ||
       a.name.localeCompare(b.name, 'zh-Hant') ||
       a.id.localeCompare(b.id)
     );

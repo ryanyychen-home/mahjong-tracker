@@ -13,7 +13,21 @@ export const pencilIcon =
 export const currentStreakMarkup = (streak) =>
   streak
     ? `<span class="${streak > 0 ? 'positive' : 'negative'}">${streak > 0 ? '勝' : '輸'}${Math.abs(streak)}</span>`
-    : '<span class="muted">—</span>';
+    : '<span class="muted">0</span>';
+
+export function companionRolePreview(playerId, category, records) {
+  const names = records
+    .slice(0, 3)
+    .map(({ player }) => playerLink(player, { showTitle: false }))
+    .join('');
+  const remaining = records.length - 3;
+  return names
+    ? names +
+        (remaining > 0
+          ? `<button type="button" class="companion-more" data-companion-category="${escapeHtml(category)}" data-companion-player="${escapeHtml(playerId)}" data-companion-reverse="true" aria-haspopup="dialog" aria-label="查看其餘 ${remaining} 位玩家">＋${remaining} 位</button>`
+          : '')
+    : '<small>尚無紀錄</small>';
+}
 
 export function playerTitle(player) {
   return player.title

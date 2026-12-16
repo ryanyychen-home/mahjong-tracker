@@ -681,6 +681,82 @@
   .companion-label {
     @apply text-xs text-muted;
   }
+  .companion-open {
+    @apply m-0 flex min-h-11 items-center justify-start gap-0.5 border-0 bg-transparent p-0 text-left text-xs text-lavender-ink hover:bg-lavender/30;
+  }
+  .companion-open svg {
+    @apply size-3 shrink-0;
+  }
+  .companion-tabs {
+    @apply mt-0 mb-3 shrink-0 grid-cols-3;
+  }
+  #modal:has(.companion-picker) {
+    height: min(70dvh, 36rem);
+  }
+  #modal:has(.companion-picker) #modal-body {
+    @apply h-full min-h-0;
+  }
+  .ranking-stat-picker.companion-picker {
+    @apply h-full max-h-none;
+  }
+  .companion-more {
+    @apply m-0 min-h-8 border-0 bg-transparent px-1 py-0 text-xs text-lavender-ink hover:bg-lavender/30;
+  }
+  .companion-tabs [aria-pressed='true'] {
+    @apply border-lavender-ink bg-lavender-ink text-paper;
+  }
+  .companion-list-head {
+    @apply grid shrink-0 grid-cols-[minmax(0,1fr)_5rem_3rem] gap-2 border-b border-line pb-2 pl-6 text-right text-xs text-muted;
+  }
+  .companion-list-head > :first-child {
+    @apply text-left;
+  }
+  .companion-list-scroll {
+    @apply min-h-0 overflow-y-auto overscroll-contain;
+    scrollbar-width: none;
+  }
+  .companion-list-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .companion-list {
+    @apply m-0 list-none p-0;
+  }
+  .companion-list li {
+    @apply grid min-h-12 grid-cols-[1rem_minmax(0,1fr)_5rem_3rem] items-center gap-2 border-b border-line/60 py-2;
+  }
+  .companion-position {
+    @apply text-xs text-muted tabular-nums;
+  }
+  .companion-roles {
+    @apply my-2 border-b border-line pb-2;
+  }
+  .companion-roles > summary {
+    @apply flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold;
+  }
+  .companion-roles > summary::-webkit-details-marker {
+    display: none;
+  }
+  .companion-roles > summary svg {
+    @apply size-4 shrink-0 text-lavender-ink transition-transform;
+  }
+  .companion-roles[open] > summary svg {
+    @apply rotate-180;
+  }
+  .companion-role-row {
+    @apply grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 border-t border-line/50 py-2 text-xs;
+  }
+  .companion-role-row > span {
+    @apply text-muted;
+  }
+  .companion-role-row > div {
+    @apply flex min-w-0 flex-wrap gap-x-3 gap-y-2;
+  }
+  .companion-role-row .player-link {
+    @apply max-w-full;
+  }
+  .companion-list .player-link {
+    @apply max-w-full;
+  }
   .companion-player {
     @apply min-w-0 text-sm;
   }
@@ -724,31 +800,8 @@
   .payment-balances a {
     @apply text-lavender-ink hover:underline;
   }
-  .ranking-summary {
-    @apply my-5 rounded-2xl border border-ranking-strip-line bg-ranking-strip px-4 py-3;
-  }
-  .ranking-summary dl {
-    @apply m-0 grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-6;
-  }
-  .ranking-summary dl > div {
-    @apply min-w-0;
-  }
-  .ranking-summary dt {
-    @apply text-ranking-label leading-6 text-muted;
-  }
-  .ranking-summary dd {
-    @apply m-0 mt-1 text-ranking-value leading-7 wrap-anywhere;
-  }
   .streak-label {
     @apply whitespace-nowrap;
-  }
-  @media (max-width: 639px) {
-    .ranking-summary dt.streak-label {
-      font-size: clamp(9px, 2.5vw, 12px);
-    }
-  }
-  .ranking-summary a {
-    @apply text-lavender-ink hover:underline;
   }
   .ranking-tabs button {
     @apply border-transparent bg-transparent px-2 text-ranking-control text-muted;
@@ -1205,12 +1258,6 @@
   .profile-navigation .profile-nav-back {
     @apply size-9 justify-center rounded-lg hover:bg-lavender/40;
   }
-  .player-page-heading {
-    @apply mt-2 mb-1 flex items-center gap-3;
-  }
-  .player-page-heading h2 {
-    @apply m-0 min-w-0 wrap-anywhere;
-  }
   .player-photo-trigger {
     @apply cursor-zoom-in border-0 p-0 hover:ring-2 hover:ring-focus;
   }
@@ -1457,9 +1504,6 @@
   }
   .profile-zelle {
     @apply mt-0 mb-2 wrap-anywhere;
-  }
-  .profile-zelle + .ranking-summary {
-    @apply mt-2;
   }
   footer {
     @apply border-t border-line text-xs text-muted;
@@ -2480,15 +2524,6 @@
     }
     .stat strong {
       @apply text-lg;
-    }
-    .ranking-summary {
-      @apply px-3 py-2.5;
-    }
-    .ranking-summary dt {
-      @apply text-xs leading-5;
-    }
-    .ranking-summary dd {
-      @apply text-base leading-6;
     }
     .ranking-tabs button,
     #ranking-panel th,
