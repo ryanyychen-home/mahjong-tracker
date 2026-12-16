@@ -707,7 +707,7 @@ test('full companion rankings include every shared player in deterministic categ
   const lists = playerTableCompanionRankings(state, 'a');
   assert.deepEqual(
     lists.frequent.map((r) => r.player.id),
-    ['c', 'e', 'b', 'd', 'f'],
+    ['e', 'c', 'd', 'f', 'b'],
   );
   assert.deepEqual(
     lists.blessing.map((r) => r.player.id),
@@ -940,4 +940,46 @@ test('all ranking metrics share ranks for equal values while retaining display t
     ),
     [1, 1],
   );
+});
+
+test('companion ties prioritize shared games, then the tied players lifetime net results', () => {
+  const players = ['a', 'b', 'c', 'd', 'e', 'z'].map((id) => ({ id, name: id }));
+  const session = (id, first, second, points, rounds = 1) => ({
+    id,
+    status: 'settled',
+    participants: [
+      { id: first, points, rounds },
+      { id: second, points: -points, rounds },
+    ],
+  });
+  const state = {
+    players,
+    sessions: [
+      session('b', 'a', 'b', 100),
+      session('c', 'a', 'c', 100),
+      session('d', 'a', 'd', -100),
+      session('e', 'a', 'e', -100),
+      session('extra-c', 'c', 'z', 500),
+      session('extra-e', 'e', 'z', 500),
+    ],
+  };
+  let rankings = playerTableCompanionRankings(state, 'a');
+  assert.deepEqual(
+    rankings.blessing.map((r) => r.player.id),
+    ['b', 'c'],
+  );
+  assert.deepEqual(
+    rankings.nemesis.map((r) => r.player.id),
+    ['e', 'd'],
+  );
+  assert.deepEqual(
+    rankings.frequent.map((r) => r.player.id),
+    ['e', 'c', 'd', 'b'],
+  );
+  state.sessions[1].participants.forEach((p) => {
+    p.rounds = 2;
+  });
+  rankings = playerTableCompanionRankings(state, 'a');
+  assert.equal(rankings.blessing[0].player.id, 'c');
+  assert.equal(rankings.frequent[0].player.id, 'c');
 });

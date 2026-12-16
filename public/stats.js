@@ -154,10 +154,18 @@ export function playerTableCompanionRankings(state, playerId) {
     }
   }
   const records = [...peers.values()];
+  const lifetimePoints = new Map();
+  for (const session of rankingSessions(state))
+    for (const player of session.participants)
+      lifetimePoints.set(player.id, (lifetimePoints.get(player.id) || 0) + player.points);
   const nameOrder = (a, b) =>
     a.player.name.localeCompare(b.player.name, 'zh-Hant') || a.player.id.localeCompare(b.player.id);
-  const tieBreak = (a, b) => b.games - a.games || nameOrder(a, b);
-  const totalOrder = (direction) => (a, b) => (a.points - b.points) * direction || tieBreak(a, b);
+  const tieBreak = (a, b, direction = -1) =>
+    b.games - a.games ||
+    ((lifetimePoints.get(a.player.id) || 0) - (lifetimePoints.get(b.player.id) || 0)) * direction ||
+    nameOrder(a, b);
+  const totalOrder = (direction) => (a, b) =>
+    (a.points - b.points) * direction || tieBreak(a, b, -direction);
   const eligible = records.filter((record) => record.games >= 1);
   return {
     frequent: records.toSorted(tieBreak),
