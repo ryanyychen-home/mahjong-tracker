@@ -1471,14 +1471,6 @@
     font-size: var(--text-xs);
     line-height: var(--tw-leading, var(--text-xs--line-height));
   }
-  .profile-tag > summary {
-    min-width: 0px;
-    cursor: pointer;
-    list-style-type: none;
-  }
-  .profile-tag > summary::-webkit-details-marker {
-    display: none;
-  }
   .profile-tag .player-title {
     margin: 0px;
     display: block;
@@ -1492,13 +1484,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: inherit !important;
-  }
-  .profile-tag > div {
-    margin-top: var(--spacing);
-    font-size: var(--text-xs);
-    line-height: var(--tw-leading, var(--text-xs--line-height));
-    overflow-wrap: anywhere;
-    color: var(--muted);
   }
   .compact-profile-total {
     margin-left: auto;
@@ -1655,6 +1640,7 @@
   }
   .profile-record strong {
     min-width: 0px;
+    flex-shrink: 0;
     font-size: var(--text-base);
     line-height: var(--tw-leading, var(--text-base--line-height));
     --tw-font-weight: var(--font-weight-bold);
@@ -1662,6 +1648,76 @@
     overflow-wrap: anywhere;
     --tw-numeric-spacing: tabular-nums;
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+  .profile-record-session {
+    display: none;
+    min-width: 0px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @media (width >= 850px) {
+      display: block;
+    }
+  }
+  @media (min-width: 850px) {
+    .profile-records h2 {
+      margin-bottom: calc(var(--spacing) * 2);
+    }
+    .profile-record-row {
+      margin-top: calc(var(--spacing) * 2);
+      gap: calc(var(--spacing) * 3);
+    }
+    .profile-record-row > span {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
+      --tw-font-weight: var(--font-weight-bold);
+      font-weight: var(--font-weight-bold);
+      color: var(--ink);
+    }
+    .profile-record {
+      min-height: calc(var(--spacing) * 14);
+      border-left-style: var(--tw-border-style);
+      border-left-width: 2px;
+      padding-inline: calc(var(--spacing) * 3);
+      padding-block: calc(var(--spacing) * 2);
+      transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+      transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+      transition-duration: var(--tw-duration, var(--default-transition-duration));
+    }
+    .profile-record[data-record-kind='win'] {
+      border-color: var(--win);
+      @supports (color: color-mix(in lab, red, red)) {
+        border-color: color-mix(in oklab, var(--win) 40%, transparent);
+      }
+      background-color: var(--win);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--win) 5%, transparent);
+      }
+    }
+    .profile-record[data-record-kind='loss'] {
+      border-color: var(--loss);
+      @supports (color: color-mix(in lab, red, red)) {
+        border-color: color-mix(in oklab, var(--loss) 40%, transparent);
+      }
+      background-color: var(--loss);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--loss) 5%, transparent);
+      }
+    }
+    a.profile-record:hover {
+      background-color: var(--lavender);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--lavender) 40%, transparent);
+      }
+    }
+    .profile-record strong {
+      font-size: var(--text-xl);
+      line-height: var(--tw-leading, var(--text-xl--line-height));
+    }
+    .profile-record-note {
+      font-size: var(--text-xs);
+      line-height: var(--tw-leading, var(--text-xs--line-height));
+    }
   }
   .profile-companions {
     margin-block: calc(var(--spacing) * 4);
@@ -1690,6 +1746,47 @@
       border-color: color-mix(in oklab, var(--line) 50%, transparent);
     }
     padding-block: calc(var(--spacing) * 2);
+  }
+  @media (min-width: 850px) {
+    .profile-companion-layout {
+      margin-block: calc(var(--spacing) * 4);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(var(--spacing) * 6);
+      border-bottom-style: var(--tw-border-style);
+      border-bottom-width: 1px;
+      border-color: var(--line);
+      padding-bottom: calc(var(--spacing) * 2);
+    }
+    .profile-companion-layout > .profile-companions, .profile-companion-layout > .companion-roles {
+      margin-block: 0px;
+      min-width: 0px;
+      border-bottom-style: var(--tw-border-style);
+      border-bottom-width: 0px;
+      padding-bottom: 0px;
+    }
+    .profile-companion-layout > .companion-roles {
+      border-left-style: var(--tw-border-style);
+      border-left-width: 1px;
+      border-color: var(--line);
+      padding-left: calc(var(--spacing) * 6);
+    }
+    .profile-companion-layout .profile-companions h2 {
+      margin: 0px;
+      display: flex;
+      min-height: calc(var(--spacing) * 11);
+      align-items: center;
+    }
+    .profile-companion-layout .companion-role-row {
+      min-height: 60px;
+      align-items: center;
+    }
+    .profile-companion-layout .companion-roles > summary {
+      cursor: default;
+    }
+    .profile-companion-layout .companion-roles > summary svg {
+      display: none;
+    }
   }
   .companion-label {
     font-size: var(--text-xs);
@@ -1921,7 +2018,9 @@
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
     border-color: var(--line);
-    padding-block: calc(var(--spacing) * 3);
+    padding-block: calc(var(--spacing) * 2);
+    --tw-leading: calc(var(--spacing) * 6);
+    line-height: calc(var(--spacing) * 6);
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
@@ -1934,6 +2033,10 @@
       }
     }
   }
+  .sessions-grid.profile-history-list {
+    column-gap: calc(var(--spacing) * 5);
+    row-gap: 0px;
+  }
   .profile-history-card .card-top > :first-child {
     min-width: 0px;
     flex: 1;
@@ -1944,9 +2047,15 @@
     white-space: nowrap;
   }
   .profile-history-card h3 {
+    margin-block: calc(var(--spacing) * 0.5);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .profile-history-card .card-top p {
+    margin-block: calc(var(--spacing) * 0.5);
+    --tw-leading: calc(var(--spacing) * 6);
+    line-height: calc(var(--spacing) * 6);
   }
   .session-admin-controls {
     margin-block: calc(var(--spacing) * 4);
@@ -5815,17 +5924,21 @@
       height: 26px;
     }
     .profile-history-card {
-      padding-block: calc(var(--spacing) * 2);
+      padding-block: calc(var(--spacing) * 1.5);
+      --tw-leading: calc(var(--spacing) * 5);
+      line-height: calc(var(--spacing) * 5);
     }
     .profile-history-card h3 {
-      margin-block: var(--spacing);
+      margin-block: calc(var(--spacing) * 0.5);
       font-size: var(--text-base);
       line-height: var(--tw-leading, var(--text-base--line-height));
       --tw-leading: calc(var(--spacing) * 5);
       line-height: calc(var(--spacing) * 5);
     }
     .profile-history-card .card-top p {
-      margin-block: var(--spacing);
+      margin-block: calc(var(--spacing) * 0.5);
+      --tw-leading: calc(var(--spacing) * 5);
+      line-height: calc(var(--spacing) * 5);
     }
     .section-head {
       margin-top: calc(var(--spacing) * 5);

@@ -92,11 +92,6 @@ let pageLoading = false;
 let pageReady = false;
 let lobbyHistoryExpanded = false;
 let refreshingApp = false;
-let lastRankingHash = '#total';
-try {
-  lastRankingHash = sessionStorage.getItem('mahjong-ranking-sort') || '#total';
-} catch {}
-
 const loadedAssetVersion = new URL(import.meta.url).searchParams.get('v');
 let disposeQuoteCanvas = () => {};
 const recordOrder = new Map();
@@ -758,7 +753,7 @@ function nav(active) {
         牌局大廳
       </a>
       <a
-        href="${rankingListPath()}"
+        href="/rankings#total"
         class="${active === 'rankings' ? 'selected' : ''}"
         ${active === 'rankings' ? 'aria-current="page"' : ''}
       >
@@ -936,22 +931,6 @@ function rankingSortFromHash(hash) {
   };
 }
 
-function rankingListPath() {
-  const { metric, direction } = rankingSortFromHash(lastRankingHash);
-  return `/rankings#${metric}${direction === 'ascending' ? ':asc' : ''}`;
-}
-function rememberRankingSelection() {
-  const key = location.hash.slice(1).split(':')[0];
-  if (
-    location.pathname !== '/rankings' ||
-    (key && !rankingMetrics.some(([metric]) => metric === key))
-  )
-    return;
-  lastRankingHash = location.hash || '#total';
-  try {
-    sessionStorage.setItem('mahjong-ranking-sort', lastRankingHash);
-  } catch {}
-}
 function openRankingPicker() {
   const { metric } = rankingSortFromHash(location.hash);
   const dialog = $('#modal');
@@ -1134,7 +1113,7 @@ function rankings(profileId = null) {
   `;
 }
 function playerHistoryCards(sessions, playerId) {
-  return `<div class="sessions-grid">${sessions
+  return `<div class="sessions-grid profile-history-list">${sessions
     .map((s) => {
       const r = s.participants.find((r) => r.id === playerId);
       return /* HTML */ `
@@ -1237,7 +1216,7 @@ function playerStats(id, rows) {
               <span class="profile-rank">${rank ? `#${rank}` : '—'}</span>
             </div>
             ${p.title
-              ? `<details class="profile-tag"><summary aria-label="稱號：${esc(p.title)}，點選展開">${playerTitle(p)}</summary><div>${esc(p.title)}</div></details>`
+              ? `<div class="profile-tag" title="${esc(p.title)}">${playerTitle(p)}</div>`
               : ''}
           </div>
         </div>
@@ -1283,47 +1262,49 @@ function playerStats(id, rows) {
             ]
               .map(([label, record]) => {
                 const note = (record?.note || '').trim().replace(/\s*[\r\n]+\s*/g, ' · ');
-                const content = `<span class="profile-record-result"><span>${label}</span><strong>${record ? amount(perGame ? record.points / record.rounds : record.points, false) : '0'}</strong>${record ? '<svg class="profile-record-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</span>${note ? `<small class="profile-record-note" title="${esc(note)}">${esc(note)}</small>` : ''}`;
+                const content = `<span class="profile-record-result"><span>${label}</span><strong>${record ? amount(perGame ? record.points / record.rounds : record.points, false) : '0'}</strong>${record ? '<svg class="profile-record-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}${record ? `<span class="profile-record-session">${esc(record.session.title || '日常牌局')}</span>` : ''}</span>${note ? `<small class="profile-record-note" title="${esc(note)}">${esc(note)}</small>` : ''}`;
                 return record
-                  ? `<a class="profile-record" href="/sessions/${encodeURIComponent(record.session.id)}" title="${esc(record.session.date)} · ${esc(record.session.title || '日常牌局')}" aria-label="單${unit}${label}，${esc(record.session.date)}，${esc(record.session.title || '日常牌局')}">${content}</a>`
-                  : `<div class="profile-record">${content}</div>`;
+                  ? `<a class="profile-record" data-record-kind="${label === '贏' ? 'win' : 'loss'}" href="/sessions/${encodeURIComponent(record.session.id)}" title="${esc(record.session.date)} · ${esc(record.session.title || '日常牌局')}" aria-label="單${unit}${label}，${esc(record.session.date)}，${esc(record.session.title || '日常牌局')}">${content}</a>`
+                  : `<div class="profile-record" data-record-kind="${label === '贏' ? 'win' : 'loss'}">${content}</div>`;
               })
               .join('')}</div>`,
         )
         .join('')}
     </section>
-    <section class="profile-companions" aria-label="同桌紀錄">
-      <h2>同桌紀錄</h2>
-      ${companionCategories
-        .map(([key, label]) => {
-          const record = companions[key];
-          return `<div class="companion-row">
+    <div class="profile-companion-layout">
+      <section class="profile-companions" aria-label="同桌紀錄">
+        <h2>${state.playerId === id ? '我的同桌紀錄' : '同桌紀錄'}</h2>
+        ${companionCategories
+          .map(([key, label]) => {
+            const record = companions[key];
+            return `<div class="companion-row">
           <button type="button" class="companion-label companion-open" data-companion-category="${key}" data-companion-player="${esc(id)}" aria-haspopup="dialog" aria-label="查看${label}完整排行">${label}<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           ${record ? `<div class="companion-player">${playerLink(record.player, { avatar: true, showTitle: false })}</div><div class="companion-total">${key !== 'frequent' ? amount(record.points, false) : ''}</div><div class="companion-detail">${record.games} 將</div>` : '<span class="companion-empty">尚無紀錄</span>'}
         </div>`;
-        })
-        .join('')}
-    </section>
-    <details class="companion-roles">
-      <summary>
-        ${state.playerId === id ? '我是' : esc(p.name) + '是'}誰的…
-        <svg
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          aria-hidden="true"
-        >
-          <path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </summary>
-      ${companionCategories
-        .map(
-          ([key, label]) =>
-            `<div class="companion-role-row"><span>${label}</span><div>${companionRolePreview(id, key, companionRoles[key])}</div></div>`,
-        )
-        .join('')}
-    </details>
+          })
+          .join('')}
+      </section>
+      <details class="companion-roles" ${twoColumnSessions.matches ? 'open data-desktop-open' : ''}>
+        <summary>
+          ${state.playerId === id ? '我是' : esc(p.name) + '是'}誰的…
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </summary>
+        ${companionCategories
+          .map(
+            ([key, label]) =>
+              `<div class="companion-role-row"><span>${label}</span><div>${companionRolePreview(id, key, companionRoles[key])}</div></div>`,
+          )
+          .join('')}
+      </details>
+    </div>
     ${playerNoteCloud(state.sessions, id, { amount })}
     <div class="section-head">
       <h2>牌局歷史</h2>
@@ -1624,10 +1605,9 @@ function trend() {
 }
 function render() {
   if (!pageReady) return;
-  rememberRankingSelection();
   const route = resolveRoute(location.pathname);
   const expandedProfileSections = ['.companion-roles', '.player-note-section'].filter(
-    (selector) => $(selector)?.open,
+    (selector) => $(selector)?.open && !$(selector).hasAttribute('data-desktop-open'),
   );
   const lobbyHistory = $('.session-history');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
@@ -1657,7 +1637,7 @@ function render() {
 async function visitPage({ focusHeading = false } = {}) {
   const visit = ++pageVisit;
   if (location.pathname === '/rankings' && !location.hash)
-    history.replaceState(history.state, '', rankingListPath());
+    history.replaceState(history.state, '', '/rankings#total');
   const route = resolveRoute(location.pathname);
   const lobbyHistory = $('.session-history');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
@@ -1687,7 +1667,7 @@ async function visitPage({ focusHeading = false } = {}) {
   }
 }
 function navigate(destination, replace = false) {
-  if (destination === '/rankings') destination = rankingListPath();
+  if (destination === '/rankings') destination = '/rankings#total';
   const source = location.pathname + location.search + location.hash;
   if (destination === source) return visitPage();
   const navigationState = profileNavigationState(source, destination, history.state);
@@ -1808,6 +1788,10 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  if (twoColumnSessions.matches && e.target.closest('.companion-roles > summary')) {
+    e.preventDefault();
+    return;
+  }
   const companionCategory = e.target.closest('[data-companion-category]');
   if (companionCategory) {
     openCompanionRankings(
@@ -2105,7 +2089,7 @@ document.addEventListener('click', async (e) => {
   if (rankingTab) {
     const view = rankingTab.dataset.rankingView;
     if (view === 'profile' || rankingTab.getAttribute('aria-selected') !== 'true') {
-      const destination = view === 'total' ? rankingListPath() : `/rankings#${view}`;
+      const destination = `/rankings#${view}`;
       history.pushState({}, '', destination);
       render();
       $(`#ranking-tab-${view}`).focus({ preventScroll: true });
@@ -2653,7 +2637,13 @@ window.addEventListener('pageshow', (event) => {
 });
 
 twoColumnSessions.addEventListener('change', () => {
-  if (!state || !['sessions', 'player'].includes(resolveRoute(location.pathname).page)) return;
+  if (!state) return;
+  const page = resolveRoute(location.pathname).page;
+  if (
+    !['sessions', 'player'].includes(page) &&
+    !(page === 'rankings' && location.hash === '#profile')
+  )
+    return;
   render();
 });
 window.addEventListener('popstate', () => {

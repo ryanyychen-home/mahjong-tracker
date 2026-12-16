@@ -86,7 +86,7 @@ export function constrainQuoteView(view, viewport, board) {
 }
 
 export function initialQuoteView(viewport, board) {
-  const scale = 0.8;
+  const scale = viewport.width >= 640 ? 0.9 : 0.65;
   return constrainQuoteView(
     {
       scale,

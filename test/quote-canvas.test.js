@@ -33,11 +33,11 @@ test('circular packing keeps all quotes inside a balanced cluster with only slig
   assert.deepEqual(circularQuoteLayout(boxes), layout);
 });
 
-test('quote canvas starts centered at 80 percent, anchors zoom and constrains panning', () => {
+test('quote canvas starts centered at 65 percent, anchors zoom and constrains panning', () => {
   const viewport = { width: 400, height: 320 },
     board = { width: 1200, height: 800 };
   const view = initialQuoteView(viewport, board);
-  assert.equal(view.scale, 0.8);
+  assert.equal(view.scale, 0.65);
   assert.ok(view.scale > Math.min(viewport.width / board.width, viewport.height / board.height));
   assert.ok(Math.abs(view.x + (board.width * view.scale) / 2 - viewport.width / 2) < 1e-8);
   assert.ok(Math.abs(view.y + (board.height * view.scale) / 2 - viewport.height / 2) < 1e-8);
@@ -54,6 +54,20 @@ test('quote canvas starts centered at 80 percent, anchors zoom and constrains pa
   assert.equal(bounded.x, 24);
   assert.equal(bounded.y, viewport.height - board.height * bounded.scale - 24);
   assert.equal(zoomQuoteView(view, 0, anchor).scale, 0.15);
+});
+
+test('wide quote canvases start centered at 90 percent while phones retain 65 percent', () => {
+  const board = { width: 1800, height: 1000 };
+  for (const [width, scale] of [
+    [390, 0.65],
+    [1000, 0.9],
+  ]) {
+    const viewport = { width, height: 420 };
+    const view = initialQuoteView(viewport, board);
+    assert.equal(view.scale, scale);
+    assert.ok(Math.abs(view.x + (board.width * scale) / 2 - width / 2) < 1e-8);
+    assert.ok(Math.abs(view.y + (board.height * scale) / 2 - viewport.height / 2) < 1e-8);
+  }
 });
 
 test('one-finger swipes remain native; two-finger touch pans and pinches, and controls reset the view', (t) => {

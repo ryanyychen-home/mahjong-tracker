@@ -585,21 +585,12 @@
   .profile-tag {
     @apply mt-1 min-w-0 max-w-full text-xs;
   }
-  .profile-tag > summary {
-    @apply min-w-0 cursor-pointer list-none;
-  }
-  .profile-tag > summary::-webkit-details-marker {
-    display: none;
-  }
   .profile-tag .player-title {
     @apply m-0 block w-fit max-w-full overflow-hidden;
   }
   .profile-tag .player-title-text {
     @apply block truncate;
     font-size: inherit !important;
-  }
-  .profile-tag > div {
-    @apply mt-1 text-xs text-muted wrap-anywhere;
   }
   .compact-profile-total {
     @apply ml-auto max-w-full text-right;
@@ -667,7 +658,39 @@
     @apply text-xs text-muted;
   }
   .profile-record strong {
-    @apply min-w-0 text-base font-bold tabular-nums wrap-anywhere;
+    @apply min-w-0 shrink-0 text-base font-bold tabular-nums wrap-anywhere;
+  }
+  .profile-record-session {
+    @apply hidden min-w-0 truncate min-[850px]:block;
+  }
+  @media (min-width: 850px) {
+    .profile-records h2 {
+      @apply mb-2;
+    }
+    .profile-record-row {
+      @apply mt-2 gap-3;
+    }
+    .profile-record-row > span {
+      @apply text-sm font-bold text-ink;
+    }
+    .profile-record {
+      @apply min-h-14 border-l-2 px-3 py-2 transition-colors;
+    }
+    .profile-record[data-record-kind='win'] {
+      @apply border-win/40 bg-win/5;
+    }
+    .profile-record[data-record-kind='loss'] {
+      @apply border-loss/40 bg-loss/5;
+    }
+    a.profile-record:hover {
+      @apply bg-lavender/40;
+    }
+    .profile-record strong {
+      @apply text-xl;
+    }
+    .profile-record-note {
+      @apply text-xs;
+    }
   }
   .profile-companions {
     @apply my-4 border-b border-line pb-2;
@@ -677,6 +700,30 @@
   }
   .companion-row {
     @apply grid min-h-11 grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] items-center gap-x-2 border-t border-line/50 py-2;
+  }
+  @media (min-width: 850px) {
+    .profile-companion-layout {
+      @apply my-4 grid grid-cols-2 gap-6 border-b border-line pb-2;
+    }
+    .profile-companion-layout > .profile-companions,
+    .profile-companion-layout > .companion-roles {
+      @apply my-0 min-w-0 border-b-0 pb-0;
+    }
+    .profile-companion-layout > .companion-roles {
+      @apply border-l border-line pl-6;
+    }
+    .profile-companion-layout .profile-companions h2 {
+      @apply m-0 flex min-h-11 items-center;
+    }
+    .profile-companion-layout .companion-role-row {
+      @apply min-h-[60px] items-center;
+    }
+    .profile-companion-layout .companion-roles > summary {
+      @apply cursor-default;
+    }
+    .profile-companion-layout .companion-roles > summary svg {
+      @apply hidden;
+    }
   }
   .companion-label {
     @apply text-xs text-muted;
@@ -773,7 +820,10 @@
     @apply col-span-3 text-xs text-muted;
   }
   .profile-history-card {
-    @apply min-w-0 border-b border-line py-3 transition-colors hover:bg-lavender/20;
+    @apply min-w-0 border-b border-line py-2 leading-6 transition-colors hover:bg-lavender/20;
+  }
+  .sessions-grid.profile-history-list {
+    @apply gap-x-5 gap-y-0;
   }
   .profile-history-card .card-top > :first-child {
     @apply min-w-0 flex-1;
@@ -782,7 +832,10 @@
     @apply shrink-0 text-right whitespace-nowrap;
   }
   .profile-history-card h3 {
-    @apply truncate;
+    @apply my-0.5 truncate;
+  }
+  .profile-history-card .card-top p {
+    @apply my-0.5 leading-6;
   }
   .session-admin-controls {
     @apply my-4 border-t border-line pt-3;
@@ -2511,13 +2564,13 @@
       @apply size-[26px];
     }
     .profile-history-card {
-      @apply py-2;
+      @apply py-1.5 leading-5;
     }
     .profile-history-card h3 {
-      @apply my-1 text-base leading-5;
+      @apply my-0.5 text-base leading-5;
     }
     .profile-history-card .card-top p {
-      @apply my-1;
+      @apply my-0.5 leading-5;
     }
     .section-head {
       @apply mt-5 mb-3;
