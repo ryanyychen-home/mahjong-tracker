@@ -11,6 +11,7 @@ import {
   fieldValidationMessage,
 } from './ui.js';
 import { prepareProfilePhoto } from './avatar-photo.js';
+import { pageLoadingPlaceholder } from './loading-state.js';
 import { titleColors, titleColor } from './title-colors.js';
 import { enablePlayerTitleSizing } from './title-sizing.js';
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
@@ -1605,6 +1606,9 @@ function trend() {
 }
 function render() {
   if (!pageReady) return;
+  const placeholder = $('#app .page-loading');
+  const revealContent =
+    placeholder && performance.now() - Number(placeholder.dataset.loadingStart) >= 200;
   const route = resolveRoute(location.pathname);
   const expandedProfileSections = ['.companion-roles', '.player-note-section'].filter(
     (selector) => $(selector)?.open && !$(selector).hasAttribute('data-desktop-open'),
@@ -1627,7 +1631,9 @@ function render() {
               ? rankings(route.id)
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
   disposeQuoteCanvas();
-  $('#app').innerHTML = nav(standaloneProfileView(route) ? null : route.section) + content;
+  $('#app').innerHTML =
+    nav(standaloneProfileView(route) ? null : route.section) +
+    `<div class="page-content${revealContent ? ' is-revealing' : ''}">${content}</div>`;
   for (const selector of expandedProfileSections) if ($(selector)) $(selector).open = true;
   if (route.page === 'sessions' && lobbyHistoryExpanded && $('.session-history'))
     $('.session-history').open = true;
@@ -1647,7 +1653,12 @@ async function visitPage({ focusHeading = false } = {}) {
   disposeQuoteCanvas = () => {};
   $('#app').innerHTML =
     nav(standaloneProfileView(route) ? null : route.section) +
-    '<p class="empty" role="status">正在載入資料…</p>';
+    (pageLoadingPlaceholder(
+      route,
+      location.hash,
+      standaloneProfileView(route),
+      performance.now(),
+    ) || '<p class="empty" role="status">正在載入資料…</p>');
   scrollToPage();
   try {
     if (!(await refresh()) || visit !== pageVisit) return;

@@ -307,6 +307,115 @@
   .eyebrow {
     @apply text-[11px] font-bold tracking-[3px] text-lavender-ink;
   }
+  .page-loading {
+    visibility: hidden;
+    animation: skeleton-reveal 0s 200ms forwards;
+  }
+  .skeleton-bar {
+    @apply relative block h-4 w-full overflow-hidden rounded-md bg-line/50;
+  }
+  .skeleton-short {
+    width: 4rem;
+    max-width: 100%;
+  }
+  .skeleton-medium {
+    width: 7rem;
+    max-width: 100%;
+  }
+  .skeleton-long {
+    width: 11rem;
+    max-width: 100%;
+  }
+  .skeleton-avatar {
+    @apply size-9 shrink-0 rounded-full;
+  }
+  .skeleton-score {
+    @apply ml-auto h-6 w-16 shrink-0;
+  }
+  .skeleton-tabs {
+    @apply my-5 grid grid-cols-3 gap-3 rounded-2xl border border-line p-3;
+  }
+  .skeleton-tabs .skeleton-bar {
+    @apply mx-auto h-9;
+  }
+  .skeleton-filter {
+    @apply my-4;
+  }
+  .skeleton-filter .skeleton-bar {
+    @apply h-11;
+  }
+  .skeleton-list-row {
+    @apply flex min-h-20 items-center gap-3 border-b border-line py-3;
+  }
+  .skeleton-list-row > div,
+  .skeleton-identity > div {
+    @apply flex min-w-0 flex-1 flex-col gap-2;
+  }
+  .skeleton-identity {
+    @apply flex items-center gap-2;
+  }
+  .skeleton-identity .skeleton-avatar {
+    @apply size-11;
+  }
+  .skeleton-contact {
+    @apply my-3;
+  }
+  .skeleton-stats {
+    @apply my-2 grid grid-cols-3 gap-3 border-y border-line py-3;
+  }
+  .skeleton-stats > div {
+    @apply flex min-w-0 flex-col gap-2;
+  }
+  .skeleton-records {
+    @apply my-4;
+  }
+  .skeleton-records > div {
+    @apply mt-3 grid grid-cols-2 gap-3;
+  }
+  .skeleton-records > div .skeleton-bar {
+    @apply h-12;
+  }
+  .skeleton-chart {
+    @apply h-72;
+  }
+  .skeleton-lobby-heading {
+    @apply my-6 flex flex-col gap-3;
+  }
+  .skeleton-heading {
+    @apply my-3 h-9;
+  }
+  .skeleton-session-cards {
+    @apply my-4 grid gap-4 min-[850px]:grid-cols-2;
+  }
+  .skeleton-session-cards .card {
+    @apply m-0;
+  }
+  .skeleton-card-title {
+    @apply my-3 h-6;
+  }
+  .skeleton-card-meta {
+    @apply mt-4 h-8;
+  }
+  .skeleton-payment-summary {
+    @apply my-4 flex min-h-20 items-center justify-between gap-3 border-b border-line;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .skeleton-bar::after {
+      content: '';
+      @apply absolute inset-0;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--paper) 70%, transparent),
+        transparent
+      );
+      transform: translateX(-100%);
+      animation: skeleton-shimmer 1.7s ease-in-out infinite;
+    }
+    .page-content.is-revealing {
+      animation: content-reveal 180ms ease-out both;
+    }
+  }
   .back-button {
     @apply mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-lavender-hover bg-lavender px-4 py-2.5 text-sm font-normal text-lavender-ink shadow-xs transition-colors hover:bg-lavender-hover;
   }
@@ -3289,5 +3398,24 @@
   .php-toss .php-card-back::after {
     font-size: 14px;
     line-height: 1.2;
+  }
+}
+
+@keyframes skeleton-reveal {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes content-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
