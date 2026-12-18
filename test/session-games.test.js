@@ -55,7 +55,7 @@ test('matrix uses players as rows, games as columns, and retains tags and whole-
   const html = sessionGamesOverview(session, { playerId: 'b' }, { amount });
   assert.equal((html.match(/scope="row"/g) || []).length, 2);
   assert.match(html, /sm:inline">第 <\/span>4/);
-  assert.ok(html.indexOf('/players/b') < html.indexOf('/players/a'));
+  assert.ok(html.indexOf('/players/a') < html.indexOf('/players/b'));
   assert.match(html, /data-title-color="sky"/);
   assert.equal((html.match(/class="avatar player-link-avatar"/g) || []).length, 2);
   assert.match(html, /class="session-game-mobile-total"><span>合計<\/span>score:300/);

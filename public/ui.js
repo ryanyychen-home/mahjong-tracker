@@ -49,7 +49,7 @@ export function playerAvatarContent({ id, name, avatarVersion }) {
 
 export function playerAvatars(participants, currentPlayerId) {
   const visible = participants.slice(0, 6);
-  const current = participants.find((p) => p.id === currentPlayerId);
+  const current = participants.find((player) => player.id === currentPlayerId);
   if (current && !visible.includes(current)) visible[visible.length - 1] = current;
   return `<div class="avatars" role="group" aria-label="參與玩家">${
     visible

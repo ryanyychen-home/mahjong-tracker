@@ -661,9 +661,12 @@ function profileModal({ onDismiss = null, query = '' } = {}) {
     players
       .map(
         (p) => /* HTML */ `
-          <button type="button" class="choice" data-select="${esc(p.id)}">
-            ${esc(p.name)}${playerTitle(p)}
-            <small>${esc(formatZelle(p.zelle) || '尚未填寫 Zelle')}</small>
+          <button type="button" class="choice profile-choice" data-select="${esc(p.id)}">
+            <span class="avatar" aria-hidden="true">${playerAvatarContent(p)}</span>
+            <span class="profile-choice-details">
+              <span class="profile-choice-name">${esc(p.name)}${playerTitle(p)}</span>
+              <small>${esc(formatZelle(p.zelle) || '尚未填寫 Zelle')}</small>
+            </span>
           </button>
         `,
       )

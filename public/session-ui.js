@@ -463,8 +463,6 @@ export function renderSession(s, state, { amount, view, back }) {
         : ''}
       <div class="${future ? 'participant-grid future-player-grid' : 'participant-results'}">
         ${s.participants
-          .slice()
-          .sort((a, b) => Number(b.id === state.playerId) - Number(a.id === state.playerId))
           .map((p) => {
             const own = p.id === state.playerId;
             const removePlayer =

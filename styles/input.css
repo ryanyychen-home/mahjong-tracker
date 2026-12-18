@@ -1235,6 +1235,18 @@
   .choice small {
     @apply mt-1 block font-normal;
   }
+  .profile-choice {
+    @apply flex items-center gap-3;
+  }
+  .profile-choice > .avatar {
+    @apply size-9 shrink-0;
+  }
+  .profile-choice-details {
+    @apply min-w-0 flex-1 wrap-anywhere;
+  }
+  .profile-choice-name {
+    @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1;
+  }
   .profile-back {
     @apply mx-auto mt-3 block w-2/3 max-w-52 border-transparent bg-transparent px-3 py-2 text-center text-xs text-muted;
   }

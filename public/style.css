@@ -2827,6 +2827,29 @@
     --tw-font-weight: var(--font-weight-normal);
     font-weight: var(--font-weight-normal);
   }
+  .profile-choice {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 3);
+  }
+  .profile-choice > .avatar {
+    width: calc(var(--spacing) * 9);
+    height: calc(var(--spacing) * 9);
+    flex-shrink: 0;
+  }
+  .profile-choice-details {
+    min-width: 0px;
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .profile-choice-name {
+    display: flex;
+    min-width: 0px;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: calc(var(--spacing) * 2);
+    row-gap: var(--spacing);
+  }
   .profile-back {
     margin-inline: auto;
     margin-top: calc(var(--spacing) * 3);

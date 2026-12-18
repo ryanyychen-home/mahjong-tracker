@@ -79,9 +79,7 @@ export function sessionGamesOverview(session, state, { amount, page = 0 }) {
   const ranges = session.recording_mode === 'ranges';
   const window = sessionGameWindow(session, page);
   const games = ranges ? gameColumns(window) : [];
-  const players = session.participants
-    .slice()
-    .sort((a, b) => Number(b.id === state.playerId) - Number(a.id === state.playerId));
+  const players = session.participants;
   return `<section class="session-game-overview" aria-label="逐將成績總覽">
     <div class="session-game-overview-heading"><h2>逐將成績</h2><span>${players.length} 位玩家 · 單位：點</span></div>
     ${ranges ? sessionGameNavigation(session, 'games', page) : ''}
