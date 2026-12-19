@@ -1,32 +1,57 @@
-export async function mountPushSettings(container, { api, playerId }) {
+import { notificationPreferencesMarkup } from './notification-options.js';
+
+export async function mountPushSettings(container, { api, playerId, toast }) {
   const note = container.querySelector('[data-push-status]');
   const toggle = container.querySelector('[data-push-toggle]');
   const test = container.querySelector('[data-push-test]');
-  if (
-    !('serviceWorker' in navigator) ||
-    !('PushManager' in window) ||
-    !('Notification' in window)
-  ) {
-    note.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent)
-      ? '請先加入主畫面，再從主畫面開啟以啟用通知。'
-      : '此瀏覽器不支援推播通知。';
-    return;
-  }
+  const supported =
+    'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   try {
     const settings = await api('notifications');
     if (!container.isConnected) return;
+    const preferences = container.querySelector('[data-push-preferences]');
+    let enabled = Boolean(supported && settings.available && settings.deviceEnabled);
+    if (preferences) {
+      preferences.innerHTML = notificationPreferencesMarkup(settings.categories, {
+        disabled: !enabled,
+      });
+      preferences.onchange = async (event) => {
+        const input = event.target;
+        if (!enabled || !input.dataset.notificationCategory) return;
+        const categoryEnabled = input.checked;
+        input.disabled = true;
+        try {
+          await api('notifications/preferences', {
+            playerId,
+            category: input.dataset.notificationCategory,
+            enabled: categoryEnabled,
+          });
+          note.textContent = '通知設定已儲存。';
+        } catch (error) {
+          input.checked = !categoryEnabled;
+          note.textContent = error.message;
+        } finally {
+          input.disabled = false;
+        }
+      };
+    }
+    if (!supported) {
+      note.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent)
+        ? '請先加入主畫面，再從主畫面開啟以啟用通知。'
+        : '此瀏覽器不支援推播通知。';
+      return;
+    }
     if (!settings.available) {
       note.textContent = '推播尚未設定。';
       return;
     }
-    let enabled = settings.deviceEnabled;
     function render() {
-      note.textContent = enabled
-        ? '在這支裝置接收牌局、成績與付款通知。'
-        : '啟用後可在這支裝置接收通知。';
-      toggle.textContent = enabled ? '關閉' : '啟用';
+      note.textContent = enabled ? '在這支裝置接收已開啟的通知。' : '啟用後可在這支裝置接收通知。';
+      toggle.setAttribute('aria-checked', String(enabled));
       toggle.hidden = false;
       test.hidden = !enabled;
+      for (const group of preferences?.querySelectorAll('fieldset') || [])
+        group.disabled = !enabled;
     }
     render();
     toggle.onclick = async () => {
@@ -72,9 +97,9 @@ export async function mountPushSettings(container, { api, playerId }) {
       test.disabled = true;
       try {
         await api('notifications/test', { playerId });
-        note.textContent = '測試通知已排入傳送。';
+        toast('測試通知已排入傳送。');
       } catch (error) {
-        note.textContent = error.message;
+        toast(error.message);
       } finally {
         test.disabled = false;
       }

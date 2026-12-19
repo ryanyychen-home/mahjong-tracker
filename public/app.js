@@ -445,14 +445,39 @@ function currentProfileModal() {
       <div class="push-settings-heading">
         <strong>推播通知</strong>
         <div>
-          <button type="button" data-push-test hidden>測試</button>
-          <button type="button" data-push-toggle hidden>啟用</button>
+          <button
+            type="button"
+            class="push-test-button"
+            data-push-test
+            aria-label="測試通知"
+            title="測試通知"
+            hidden
+          >
+            測試
+          </button>
+          <button
+            type="button"
+            class="notification-switch"
+            role="switch"
+            aria-label="此裝置推播通知"
+            aria-checked="false"
+            data-push-toggle
+            hidden
+          ></button>
         </div>
       </div>
       <p class="muted" data-push-status role="status">讀取通知設定…</p>
+      <div data-push-preferences></div>
+      <details class="push-help">
+        <summary>為什麼我收不到通知？</summary>
+        <p class="subtle">
+          請確認此裝置、通知項目及瀏覽器權限均已開啟。iPhone／iPad
+          請先將本站加入主畫面，再從主畫面開啟。切換玩家後需重新啟用此裝置的通知。
+        </p>
+      </details>
     </section>
   `);
-  mountPushSettings($('#push-settings'), { api, playerId: player.id });
+  mountPushSettings($('#push-settings'), { api, playerId: player.id, toast });
   const card = $('.profile-settings-card');
   const nameDisplay = $('#profile-name-display');
   const nameText = $('#profile-current-name');
@@ -1937,6 +1962,7 @@ document.addEventListener('click', async (e) => {
       'refresh-payments',
       'payment-profile',
       'mark-payment',
+      'remind-payment',
       'void-payment',
       'record-payment',
     ].includes(paymentAction.dataset.action)
@@ -1953,6 +1979,22 @@ document.addEventListener('click', async (e) => {
     if (!paymentView) return;
     const revision = paymentView.revision;
     const players = new Map(paymentView.players.map((p) => [p.id, p]));
+    if (action === 'remind-payment') {
+      const transfer = paymentView.transfers.find(
+        (p) => p.payerId === paymentAction.dataset.payer && p.payeeId === state.playerId,
+      );
+      if (!transfer) return;
+      const playerId = state.playerId;
+      modal(
+        `<h2>提醒 ${esc(players.get(transfer.payerId)?.name)} 結清款項？</h2><p class="subtle">每位付款人每 24 小時可提醒一次。通知不含金額或 Zelle 資訊。</p><form id="payment-reminder-confirm"><button type="submit" class="primary">確認提醒</button></form>`,
+      );
+      bindForm(
+        '#payment-reminder-confirm',
+        () => api('payments/remind', { ...transfer, revision, playerId }),
+        '付款提醒已排入傳送。',
+      );
+      return;
+    }
     if (action === 'record-payment') {
       if (!state.admin) return;
       const options = paymentView.players
@@ -2409,7 +2451,15 @@ document.addEventListener('click', async (e) => {
       const balance = s.participants.reduce((sum, p) => sum + (p.points ?? 0), 0);
       const rounds = s.participants.reduce((sum, p) => sum + (p.rounds ?? 0), 0);
       const unbalanced = action === 'settle' && balance !== 0;
-      const warning = rounds !== s.total_rounds * 4;
+      const lastReported =
+        s.recording_mode === 'ranges'
+          ? s.participants
+              .flatMap((p) => p.entries || [])
+              .reduce((last, entry) => Math.max(last, entry.end_game), 0)
+          : s.total_rounds;
+      const totalRounds = lastReported || s.total_rounds;
+      const trimming = action === 'settle' && totalRounds < s.total_rounds;
+      const warning = rounds !== totalRounds * 4;
       modal(/* HTML */ `
         <h2>${action === 'settle' ? '結算牌局' : '重新開放牌局'}？</h2>
         <p class="muted">
@@ -2420,9 +2470,12 @@ document.addEventListener('click', async (e) => {
         ${unbalanced
           ? `<p class="warning" role="alert">淨輸贏合計為 ${number(balance / 100)} 點，必須剛好為 0 才能結算。請先更正玩家成績。</p>`
           : ''}
+        ${trimming
+          ? `<p class="warning">最後 ${s.total_rounds - totalRounds} 將尚無任何成績。確認後將移除，並以 ${totalRounds} 將結算。</p>`
+          : ''}
         <form id="confirm-form">
           ${action === 'settle' && warning
-            ? `<p class="warning">參與將數合計 ${rounds}，與總將數 × 4（${s.total_rounds * 4}）不同。</p><label class="checkbox-label"><input name="ack" type="checkbox" required>我已確認這是三人牌局或其他輪替情況，參與將數正確，同意結算。</label>`
+            ? `<p class="warning">參與將數合計 ${rounds}，與總將數 × 4（${totalRounds * 4}）不同。</p><label class="checkbox-label"><input name="ack" type="checkbox" required>我已確認這是三人牌局或其他輪替情況，參與將數正確，同意結算。</label>`
             : ''}
           <button class="primary" ${unbalanced ? 'disabled' : ''}>
             確認${action === 'settle' ? '結算' : '重新開放'}
@@ -2430,7 +2483,12 @@ document.addEventListener('click', async (e) => {
         </form>
       `);
       bindForm('#confirm-form', (f) =>
-        api(`sessions/${id}/${action}`, { version: s.version, acknowledgeWarning: f.has('ack') }),
+        api(`sessions/${id}/${action}`, {
+          version: s.version,
+          revision: s.revision,
+          acknowledgeWarning: f.has('ack'),
+          ...(trimming ? { trimToRounds: totalRounds } : {}),
+        }),
       );
     }
   } catch (err) {

@@ -56,3 +56,92 @@ test('new sessions default to one game and require a positive integer game count
   await call(path + '/settle', { version: 2 });
   assert.equal((await session()).status, 'settled');
 });
+
+test('settlement confirms and atomically trims only trailing unreported games, preserving explicit zeros', async (t) => {
+  const { server, db } = createApp({
+    dbPath: ':memory:',
+    password: 'trim-session-password',
+    secure: false,
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => {
+    server.close();
+    db.close();
+  });
+  let cookie = '';
+  const call = async (path, body, status = 200) => {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    cookie = response.headers.get('set-cookie')?.split(';')[0] || cookie;
+    const data = await response.json();
+    assert.equal(response.status, status, JSON.stringify(data));
+    return data;
+  };
+  await call('admin/login', { password: 'trim-session-password' });
+  await call('sessions', { date: '2000-01-01', title: 'Unused extra games', totalRounds: 3 });
+  const session = async () => (await call('state')).sessions[0];
+  const path = `sessions/${(await session()).id}`;
+  for (const [i, points] of ['10', '-10', '0', '0'].entries()) {
+    await call('players', { name: `Trim${i}` });
+    await call(path + '/join', {});
+    await call(path + '/result', { startGame: 1, endGame: 1, points, version: 0 });
+  }
+  let s = await session();
+  await call(path + '/settle', { version: s.version }, 409);
+  await call(
+    path + '/settle',
+    { version: s.version, revision: s.revision - 1, trimToRounds: 1 },
+    409,
+  );
+  assert.equal((await session()).total_rounds, 3);
+  const first = s.participants[0];
+  await call(path + '/result', {
+    playerId: first.id,
+    entryId: first.entries[0].id,
+    startGame: 1,
+    endGame: 1,
+    points: '11',
+    version: first.result_version,
+  });
+  await call(path + '/settle', { version: s.version, revision: s.revision, trimToRounds: 1 }, 409);
+  s = await session();
+  await call(path + '/settle', { version: s.version, revision: s.revision, trimToRounds: 1 }, 400);
+  assert.equal((await session()).total_rounds, 3); // Validation failure must not trim.
+  await call(path + '/result', {
+    playerId: first.id,
+    entryId: first.entries[0].id,
+    startGame: 1,
+    endGame: 1,
+    points: '10',
+    version: s.participants[0].result_version,
+  });
+  s = await session();
+  await call(path + '/settle', { version: s.version, revision: s.revision, trimToRounds: 1 });
+  s = await session();
+  assert.equal(s.status, 'settled');
+  assert.equal(s.total_rounds, 1);
+  assert.equal(s.participants.flatMap((p) => p.entries).length, 4);
+  await call(path + '/reopen', { version: s.version });
+  s = await session();
+  await call(path + '/settings', { version: s.version, totalRounds: 3 });
+  s = await session();
+  // A second game reported as all zeros is still a real reported game.
+  for (const p of s.participants)
+    await call(path + '/result', {
+      playerId: p.id,
+      startGame: 2,
+      endGame: 2,
+      points: '0',
+      version: p.result_version,
+    });
+  s = await session();
+  await call(path + '/settle', { version: s.version, revision: s.revision, trimToRounds: 1 }, 409);
+  await call(path + '/settle', { version: s.version, revision: s.revision, trimToRounds: 2 });
+  s = await session();
+  assert.equal(s.total_rounds, 2);
+  assert.equal(s.status, 'settled');
+  assert.equal(s.participants.flatMap((p) => p.entries).length, 8);
+});

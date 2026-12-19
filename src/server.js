@@ -28,6 +28,7 @@ const exactApiRoutes = new Set([
   '/api/state',
   '/api/payments',
   '/api/payments/mark',
+  '/api/payments/remind',
   '/api/payments/record',
   '/api/payments/void',
   '/api/players',
@@ -147,7 +148,12 @@ export function createApp({
       throw e;
     }
   };
-  const payments = paymentService(db, metrics?.recordSqliteError, notifications.paymentChanged);
+  const payments = paymentService(
+    db,
+    metrics?.recordSqliteError,
+    notifications.paymentChanged,
+    notifications.remind,
+  );
   const avatars = avatarStorage(dbPath === ':memory:' ? null : resolve(dirname(dbPath), 'avatars'));
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -349,7 +355,7 @@ export function createApp({
             else if (url.pathname === '/api/notifications/unsubscribe')
               notifications.unbind(device.notification_id);
             else if (url.pathname === '/api/notifications/preferences')
-              notifications.preference(device, body.enabled);
+              notifications.preference(device, body.category, body.enabled);
             else if (url.pathname === '/api/notifications/test')
               notifications.publish([player()], null, '推播測試', '通知已成功送達。', '/sessions');
             else fail(404, '找不到操作。');
@@ -389,6 +395,9 @@ export function createApp({
         };
       } else if (req.method === 'GET' && url.pathname === '/api/payments') {
         result = await payments.view();
+      } else if (req.method === 'POST' && url.pathname === '/api/payments/remind') {
+        if (body.playerId !== player()) fail(409, '目前玩家已切換，請重新確認提醒。');
+        result = await payments.remind(body, device.player_id);
       } else if (req.method === 'POST' && url.pathname === '/api/payments/mark') {
         result = await payments.mark(body, device.player_id, device.admin_until > now);
       } else if (req.method === 'POST' && url.pathname === '/api/payments/record') {
@@ -756,23 +765,43 @@ export function createApp({
               id,
             );
           } else if (action === 'settle') {
+            const lastReported =
+              s.recording_mode === 'ranges'
+                ? get(
+                    'SELECT MAX(end_game) AS last FROM game_results WHERE session_id=? AND deleted=0',
+                    id,
+                  ).last
+                : s.total_rounds;
+            const totalRounds = lastReported || s.total_rounds;
+            const trimming = totalRounds < s.total_rounds;
+            if (trimming && (body.trimToRounds !== totalRounds || body.revision !== s.revision))
+              fail(409, '牌局仍有未填成績的多餘將數，請重新確認移除後結算。');
+            if (body.trimToRounds !== undefined && body.trimToRounds !== totalRounds)
+              fail(409, '牌局成績已更新，請重新確認結算將數。');
+            if (body.revision !== undefined && body.revision !== s.revision)
+              fail(409, '牌局資料已更新，請重新確認結算。');
             const rows = all(
               'SELECT r.points,r.rounds FROM participation p LEFT JOIN results r ON r.session_id=p.session_id AND r.player_id=p.player_id AND r.deleted=0 WHERE p.session_id=? AND p.left_at IS NULL',
               id,
             );
-            if (!rows.length || rows.some((r) => r.points === null || r.rounds > s.total_rounds))
+            if (!rows.length || rows.some((r) => r.points === null || r.rounds > totalRounds))
               fail(400, '每位參與玩家都必須填寫完整成績，且參與將數不得超過總將數。');
             if (rows.reduce((sum, r) => sum + BigInt(r.points), 0n) !== 0n)
               fail(400, '點數合計必須剛好為 0。');
             if (
-              rows.reduce((sum, r) => sum + r.rounds, 0) !== s.total_rounds * 4 &&
+              rows.reduce((sum, r) => sum + r.rounds, 0) !== totalRounds * 4 &&
               !body.acknowledgeWarning
             )
               fail(
                 400,
                 '參與將數合計與四人牌局預期不同；三人牌局或其他輪替情況可由管理員確認後結算。',
               );
-            run("UPDATE sessions SET status='settled',version=version+1 WHERE id=?", id);
+            run(
+              "UPDATE sessions SET status='settled',total_rounds=?,version=version+1,revision=revision+? WHERE id=?",
+              totalRounds,
+              Number(trimming),
+              id,
+            );
           }
         });
       }

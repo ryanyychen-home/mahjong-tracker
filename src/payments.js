@@ -5,7 +5,7 @@ import { sqliteQueries } from './sqlite-queries.js';
 const reject = (status, message) => {
   throw Object.assign(new Error(message), { status });
 };
-export function paymentService(db, onSqliteError, notify) {
+export function paymentService(db, onSqliteError, notify, sendReminder) {
   const { get, all, run, exec } = sqliteQueries(db, onSqliteError);
   let cached;
   const snapshot = () => {
@@ -69,8 +69,53 @@ export function paymentService(db, onSqliteError, notify) {
         earnedMicros: p.earned.toString(),
         remainingMicros: p.remaining.toString(),
       })),
-      transfers,
+      transfers: transfers.map((transfer) => ({
+        ...transfer,
+        reminderAfter:
+          (get(
+            'SELECT sent_at FROM payment_reminders WHERE payer_id=? AND payee_id=?',
+            transfer.payerId,
+            transfer.payeeId,
+          )?.sent_at || 0) + 86400000,
+      })),
     };
+  };
+  const remind = async (body, actor) => {
+    if (!actor || actor !== body.payeeId) reject(403, '只有收款人可以發送付款提醒。');
+    const data = snapshot();
+    const transfers = await planFor(data);
+    exec('BEGIN IMMEDIATE');
+    try {
+      if (snapshot().revision !== data.revision || body.revision !== data.revision)
+        reject(409, '付款方案已更新，請重新確認後再提醒。');
+      const transfer = transfers.find(
+        (p) =>
+          p.payerId === body.payerId &&
+          p.payeeId === body.payeeId &&
+          p.amountMicros === body.amountMicros,
+      );
+      if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
+      const now = Date.now();
+      const previous = get(
+        'SELECT sent_at FROM payment_reminders WHERE payer_id=? AND payee_id=?',
+        body.payerId,
+        actor,
+      );
+      if (previous && previous.sent_at + 86400000 > now)
+        reject(429, '24 小時內已提醒過這位付款人。');
+      sendReminder(body.payerId, actor);
+      run(
+        'INSERT INTO payment_reminders VALUES (?,?,?) ON CONFLICT(payer_id,payee_id) DO UPDATE SET sent_at=excluded.sent_at',
+        body.payerId,
+        actor,
+        now,
+      );
+      exec('COMMIT');
+      return { ok: true, reminderAfter: now + 86400000 };
+    } catch (error) {
+      exec('ROLLBACK');
+      throw error;
+    }
   };
   const mark = async (body, actor, isAdmin, manual = false) => {
     if (manual && !isAdmin) reject(403, '需要管理員權限。');
@@ -163,5 +208,5 @@ export function paymentService(db, onSqliteError, notify) {
       throw error;
     }
   };
-  return { view, mark, voidPayment };
+  return { view, mark, voidPayment, remind };
 }

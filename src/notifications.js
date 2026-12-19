@@ -1,3 +1,4 @@
+import { notificationDefaults } from '../public/notification-options.js';
 import { randomUUID } from 'node:crypto';
 import { createPushSender, validateSubscription, webPushTransport } from './push/sender.js';
 
@@ -64,24 +65,74 @@ export function createNotifications(db, config) {
     run('UPDATE devices SET notification_enabled=0 WHERE notification_id=?', device);
     enqueue({ type: 'unbind', device });
   }
-  function publish(recipients, actor, title, body, url) {
+  function categories(playerId) {
+    const enabled =
+      get('SELECT enabled FROM notification_preferences WHERE player_id=?', playerId)?.enabled !==
+      0;
+    return Object.fromEntries(
+      Object.entries(notificationDefaults).map(([key, fallback]) => [
+        key,
+        enabled &&
+          (get(
+            'SELECT enabled FROM notification_categories WHERE player_id=? AND category=?',
+            playerId,
+            key,
+          )?.enabled ?? Number(fallback)) !== 0,
+      ]),
+    );
+  }
+  function currentRanks() {
+    return all(`SELECT r.player_id, RANK() OVER (ORDER BY SUM(r.points) DESC) AS place
+      FROM results r JOIN sessions s ON s.id=r.session_id
+      JOIN participation p ON p.session_id=r.session_id AND p.player_id=r.player_id
+      WHERE r.deleted=0 AND r.rounds>0 AND p.left_at IS NULL AND s.deleted_at IS NULL
+        AND s.status IN ('active','settled') GROUP BY r.player_id`);
+  }
+  for (const row of currentRanks())
+    run('INSERT OR IGNORE INTO notification_ranks VALUES (?,?)', row.player_id, row.place);
+  function rankingChanged() {
+    const ranks = currentRanks();
+    for (const row of ranks) {
+      const previous = get(
+        'SELECT place FROM notification_ranks WHERE player_id=?',
+        row.player_id,
+      )?.place;
+      if (previous && previous !== row.place) {
+        const body = `排名${row.place < previous ? '上升' : '下降'} ${Math.abs(previous - row.place)} 名，到第 ${row.place} 名`;
+        publish([row.player_id], null, '累積輸贏排名變動', body, '/rankings#total', 'ranking');
+      }
+    }
+    run('DELETE FROM notification_ranks');
+    for (const row of ranks)
+      run('INSERT INTO notification_ranks VALUES (?,?)', row.player_id, row.place);
+  }
+  function publish(recipients, actor, title, body, url, category) {
     if (!config) return;
     recipients = [...new Set(recipients)].filter(
       (p) =>
         p &&
         p !== actor &&
-        get('SELECT enabled FROM notification_preferences WHERE player_id=?', p)?.enabled !== 0,
+        get('SELECT enabled FROM notification_preferences WHERE player_id=?', p)?.enabled !== 0 &&
+        (!category || categories(p)[category]),
     );
     if (recipients.length) enqueue({ type: 'publish', recipients, payload: { title, body, url } });
   }
   function sessionChanged(id, action, body, actor) {
+    if (action === 'settle') rankingChanged();
     if (!config) return;
     const s = get('SELECT title,date FROM sessions WHERE id=?', id);
     if (!s) return;
     const url = `/sessions/${id}`;
     const label = s.title || s.date;
     if (['add-player', 'join'].includes(action)) {
-      publish([action === 'join' ? actor : body.playerId], actor, '已加入牌局', label, url);
+      publish(
+        [action === 'join' ? actor : body.playerId],
+        actor,
+        '已加入牌局',
+        label,
+        url,
+        'added',
+      );
     } else if (['result', 'delete-result', 'delete-range-result'].includes(action)) {
       publish(
         [body.playerId || actor],
@@ -89,12 +140,24 @@ export function createNotifications(db, config) {
         action === 'result' ? '你的成績已更新' : '你的成績已刪除',
         label,
         url,
+        'results',
       );
     } else if (['settle', 'reopen'].includes(action)) {
       publish(
-        all('SELECT player_id FROM participation WHERE session_id=? AND left_at IS NULL', id).map(
-          (p) => p.player_id,
-        ),
+        all('SELECT id FROM players')
+          .filter((p) => {
+            const prefs = categories(p.id);
+            return (
+              prefs.allSessions ||
+              (prefs.sessions &&
+                get(
+                  'SELECT 1 FROM participation WHERE session_id=? AND player_id=? AND left_at IS NULL',
+                  id,
+                  p.id,
+                ))
+            );
+          })
+          .map((p) => p.id),
         actor,
         action === 'settle' ? '牌局已結算' : '牌局已重開',
         label,
@@ -109,10 +172,12 @@ export function createNotifications(db, config) {
       voided ? '付款紀錄已撤銷' : '付款紀錄已更新',
       '請至付款與收款查看。',
       '/payments',
+      'payments',
     );
   }
   function settings(device) {
     return {
+      categories: categories(device.player_id),
       available: !!config,
       deviceEnabled: !!device.notification_enabled,
       publicKey: config?.publicKey || null,
@@ -139,21 +204,55 @@ export function createNotifications(db, config) {
       subscription,
     });
   }
-  function preference(device, enabled) {
-    if (typeof enabled !== 'boolean')
+  function preference(device, category, enabled) {
+    if (!Object.hasOwn(notificationDefaults, category) || typeof enabled !== 'boolean')
       throw Object.assign(new Error('通知設定無效。'), { status: 400 });
+    // Retain legacy account-wide opt-outs when enabling one specific category.
+    if (
+      get('SELECT enabled FROM notification_preferences WHERE player_id=?', device.player_id)
+        ?.enabled === 0
+    ) {
+      for (const key of Object.keys(notificationDefaults))
+        run(
+          'INSERT INTO notification_categories VALUES (?,?,0) ON CONFLICT(player_id,category) DO UPDATE SET enabled=0',
+          device.player_id,
+          key,
+        );
+      run('UPDATE notification_preferences SET enabled=1 WHERE player_id=?', device.player_id);
+    }
     run(
-      'INSERT INTO notification_preferences VALUES (?,?) ON CONFLICT(player_id) DO UPDATE SET enabled=excluded.enabled',
+      'INSERT INTO notification_categories VALUES (?,?,?) ON CONFLICT(player_id,category) DO UPDATE SET enabled=excluded.enabled',
       device.player_id,
+      category,
       Number(enabled),
     );
-    if (!enabled) {
-      for (const d of all(
-        'SELECT notification_id FROM devices WHERE player_id=? AND notification_id IS NOT NULL',
-        device.player_id,
-      ))
-        unbind(d.notification_id);
+    if (category === 'ranking') {
+      const rank = currentRanks().find((p) => p.player_id === device.player_id);
+      run('DELETE FROM notification_ranks WHERE player_id=?', device.player_id);
+      if (rank) run('INSERT INTO notification_ranks VALUES (?,?)', device.player_id, rank.place);
     }
+  }
+  function remind(payerId, payeeId) {
+    if (!config) throw Object.assign(new Error('推播尚未設定。'), { status: 503 });
+    if (!categories(payerId).reminders)
+      throw Object.assign(new Error('對方已關閉催款通知。'), { status: 409 });
+    if (
+      !get(
+        'SELECT 1 FROM devices WHERE player_id=? AND notification_enabled=1 AND expires_at>?',
+        payerId,
+        Date.now(),
+      )
+    )
+      throw Object.assign(new Error('對方尚未開啟通知，無法傳送提醒。'), { status: 409 });
+    const payee = get('SELECT name FROM players WHERE id=?', payeeId);
+    publish(
+      [payerId],
+      payeeId,
+      '付款提醒',
+      `${payee.name} 提醒你結清款項`,
+      '/payments#plan',
+      'reminders',
+    );
   }
   let timer,
     busy = false,
@@ -206,6 +305,7 @@ export function createNotifications(db, config) {
     settings,
     subscribe,
     preference,
+    remind,
     unbind,
     publish,
     sessionChanged,

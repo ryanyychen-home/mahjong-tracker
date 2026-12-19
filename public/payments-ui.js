@@ -94,6 +94,7 @@ export function renderPayments(
       <div class="payment-row-details">
         <span class="payment-row-status">${p.payerId === me ? '你需要付款' : p.payeeId === me ? '你將收到' : '待付款'}</span>
         <span class="profile-zelle">Zelle：${zelleMarkup(payee?.zelle, '尚未填寫，請與收款人確認')}</span>
+        ${p.payeeId === me ? `<button type="button" class="payment-reminder" data-action="remind-payment" data-payer="${esc(p.payerId)}" aria-label="提醒 ${esc(payer?.name || '付款人')} 結清款項" title="${p.reminderAfter > Date.now() ? '24 小時內已提醒' : '提醒付款'}" ${p.reminderAfter > Date.now() ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}
         ${canMark ? `<button class="primary payment-row-action" data-action="mark-payment" data-payer="${esc(p.payerId)}" data-payee="${esc(p.payeeId)}">${p.payerId === me ? '標記已付款' : '管理員標記已付款'}</button>` : ''}
       </div>
     </article>`;

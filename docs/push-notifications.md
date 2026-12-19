@@ -16,11 +16,45 @@ asynchronous. An unconfigured app continues to work with push disabled.
   notifications. The service worker does not cache the application or intercept
   navigation requests.
 
-Mahjong currently sends notifications when an admin adds you to a session,
-changes/deletes your results, settles/reopens a session you joined, or records/
-voids a payment involving you. Your own actions are excluded. No results, amounts,
-Zelle details, or notes are included on the lock screen. New session broadcasts
-and notifications for every other player's result are intentionally not enabled.
+Personal settings contain device opt-in and player-wide category switches:
+
+| Category     | Default |
+| ------------ | ------- |
+| 被加入牌局   | On      |
+| 我的成績異動 | On      |
+| 我的牌局結算 | On      |
+| 所有牌局結算 | Off     |
+| 我的付款紀錄 | On      |
+| 有人催款     | On      |
+| 我的排名變動 | Off     |
+
+Category switches are disabled and grayed out when this device is off or cannot receive push. Saved category preferences are preserved when the device is turned back on. There is no
+new-session broadcast category. Overlapping personal/all-session preferences
+produce one notification. Self-initiated session/result/payment changes are
+excluded. Automatic ranking alerts are personal and may include the admin who
+settled the session. Lock-screen content excludes amounts, Zelle details, and notes.
+
+Ranking alerts use the overall lifetime **points** ranking, including live reports,
+matching the default rankings page. They are evaluated only on settlement against
+the previous settlement snapshot. Enabling the setting establishes a fresh
+personal baseline; initial/unranked entries do not generate historical alerts.
+Ties share competition ranks. Messages use `排名上升 3 名，到第 5 名` or the equivalent
+下降 wording; unchanged ranks, dollar rankings, and other statistics do not notify.
+
+Incoming payment rows have a bell for the selected payee only. A confirmation
+queues a reminder to the payer (`UU 提醒你結清款項`) linking to `/payments#plan`.
+The backend revalidates the current plan and selected payee and requires the
+payer's reminder preference and an enabled device. Reminder delivery is queued,
+not guaranteed. Failed validation consumes no cooldown. A persistent, atomic
+24-hour cooldown applies per payer/payee pair, including concurrent requests and
+server restarts. Payments already recorded or removed from the plan cannot be
+reminded. Admin status does not bypass payee ownership.
+
+`POST /api/notifications/preferences` accepts `{playerId, category, enabled}`;
+`GET /api/notifications` returns the category map and device state. The manual
+`POST /api/payments/remind` uses `{playerId, payerId, payeeId, amountMicros, revision}`
+from the current payment plan. Settings, baselines, reminder timestamps and the
+outbox remain in Mahjong's database when the generic sender is extracted.
 
 ## Enable embedded mode
 
@@ -37,7 +71,7 @@ The deployment accepts optional Secret `mahjong-push` keys `public-key`,
 are not generated or deployed by a source change. Preserve this key pair when
 moving the sender, or browsers must resubscribe.
 
-Open personal settings, choose **啟用**, accept the browser permission, then use
+Open personal settings, turn on the **推播通知** switch, accept the browser permission, then use
 **測試**. On iPhone/iPad this must be done from the installed Home Screen app;
 normal Safari tabs cannot subscribe. HTTPS is required except localhost. Real
 notification delivery must be checked on the target devices.
@@ -46,8 +80,8 @@ Enable/disable applies to the current device. A device has one selected player.
 Switching players clears its server binding and queued deliveries; the new player
 must explicitly enable notifications. Admin login rotates the session token while
 preserving the notification device identity. Browser permission itself remains
-until revoked in browser settings. The backend also provides an account preference
-endpoint; turning it off unbinds that player's devices.
+until revoked in browser settings. Category preferences follow the selected player
+across all enabled devices; turning off a device does not reset those preferences.
 
 The app uses its existing shared-player identity model, not private user accounts.
 Do not add sensitive push content without introducing stronger authentication.
