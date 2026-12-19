@@ -40,6 +40,25 @@ spec:
                   key: password
             - name: PUBLIC_ORIGIN
               value: https://mahjong.uuchen.dev
+            # Optional until the push credentials Secret is provisioned.
+            - name: VAPID_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mahjong-push
+                  key: public-key
+                  optional: true
+            - name: VAPID_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mahjong-push
+                  key: private-key
+                  optional: true
+            - name: VAPID_SUBJECT
+              valueFrom:
+                secretKeyRef:
+                  name: mahjong-push
+                  key: subject
+                  optional: true
             - name: METRICS_HOST
               value: '0.0.0.0'
             - name: BACKUP_PATH

@@ -55,6 +55,10 @@ npm run build:css # Rebuild styles after UI changes
 
 Built with Node.js, SQLite, and Tailwind CSS. The rounded Chinese font is [Huninn](public/Huninn-OFL.txt).
 
+## Push notifications
+
+Personal settings can enable browser push notifications on the current device. The sender runs inside the app by default and can move to a shared internal service without changing Mahjong event rules. See [setup and service extraction](docs/push-notifications.md) for credentials, the internal API, and deployment details.
+
 ## Deployment and backups
 
 Pushing to `main` runs tests, checks styles and manifests, and builds a Docker image. CI starts that exact image as a non-root container with a read-only filesystem, verifies all pages, APIs and public assets, and runs a database backup before publishing it to the public [GitHub Container Registry package](https://github.com/ryanyychen-home/mahjong-tracker/pkgs/container/mahjong-tracker).
@@ -63,7 +67,7 @@ Each image is tagged `sha-<full-source-commit>`. After publishing succeeds, the 
 
 The workflow uses GitHub's short-lived `GITHUB_TOKEN` to publish and update the deployment file; no personal token is needed. The package must remain public so the cluster can pull anonymously. Pull requests only verify; manually running the workflow on another branch publishes a preview image without changing the live deployment. Deployment commits include `[skip ci]` to prevent a release loop, and a release cannot overwrite a newer commit on `main`.
 
-Run checks and rebuild styles before pushing. Deployment files are in [k8s/](k8s/) and [kustomization.yaml](kustomization.yaml). The admin password is supplied through the cluster's `mahjong-admin` secret, never committed to Git. Database files, backups and secrets are excluded from the image.
+Run checks and rebuild styles before pushing. Deployment files are in [k8s/](k8s/). Argo CD targets `k8s` directly; render the same configuration locally with `kubectl kustomize k8s`. The admin password is supplied through the cluster's `mahjong-admin` secret, never committed to Git. Database files, backups and secrets are excluded from the image.
 
 To roll back, restore a previously verified image digest in `k8s/kustomization.yaml` and commit it with `[skip ci]`. Argo CD will reconcile that pinned image without building another release. Registry images must be retained for any releases you may need to restore.
 

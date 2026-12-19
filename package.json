@@ -8,6 +8,8 @@
   },
   "scripts": {
     "start": "node src/server.js",
+    "start:sender": "node src/push/service.js",
+    "push:keys": "web-push generate-vapid-keys --json",
     "test": "node --test test/*.test.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -21,6 +23,7 @@
   },
   "dependencies": {
     "@prometheus-io/client": "0.16.1",
-    "sharp": "0.35.6"
+    "sharp": "0.35.6",
+    "web-push": "4.0.0"
   }
 }

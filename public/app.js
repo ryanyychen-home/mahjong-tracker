@@ -10,6 +10,7 @@ import {
   setFieldWarning,
   fieldValidationMessage,
 } from './ui.js';
+import { mountPushSettings } from './push-settings.js';
 import { prepareProfilePhoto } from './avatar-photo.js';
 import { pageLoadingPlaceholder } from './loading-state.js';
 import { titleColors, titleColor } from './title-colors.js';
@@ -442,7 +443,18 @@ function currentProfileModal() {
         <p id="edit-zelle-feedback" class="field-warning" role="alert" hidden></p>
       </form>
     </section>
+    <section class="profile-settings-card" id="push-settings">
+      <div class="push-settings-heading">
+        <strong>推播通知</strong>
+        <div>
+          <button type="button" data-push-test hidden>測試</button>
+          <button type="button" data-push-toggle hidden>啟用</button>
+        </div>
+      </div>
+      <p class="muted" data-push-status role="status">讀取通知設定…</p>
+    </section>
   `);
+  mountPushSettings($('#push-settings'), { api, playerId: player.id });
   const card = $('.profile-settings-card');
   const nameDisplay = $('#profile-name-display');
   const nameText = $('#profile-current-name');

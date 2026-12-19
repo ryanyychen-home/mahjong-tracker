@@ -6821,6 +6821,20 @@
     opacity: 1;
   }
 }
+.push-settings-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.push-settings-heading > div {
+  display: flex;
+  gap: 0.4rem;
+}
+#push-settings p {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
 @property --tw-rotate-x {
   syntax: "*";
   inherits: false;

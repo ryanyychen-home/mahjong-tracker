@@ -13,10 +13,16 @@ import { gameResultService } from './game-results.js';
 import { avatarBodyLimit, avatarStorage, encodeAvatar } from './avatars.js';
 import { createMetrics } from './metrics.js';
 import { sqliteQueries } from './sqlite-queries.js';
+import { createNotifications, notificationConfig } from './notifications.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exactApiRoutes = new Set([
   '/api/health',
+  '/api/notifications',
+  '/api/notifications/subscribe',
+  '/api/notifications/unsubscribe',
+  '/api/notifications/preferences',
+  '/api/notifications/test',
   '/api/state',
   '/api/payments',
   '/api/payments/mark',
@@ -80,6 +86,7 @@ export function createApp({
   password = process.env.ADMIN_PASSWORD,
   secure = process.env.NODE_ENV === 'production',
   metrics,
+  push = notificationConfig(),
 } = {}) {
   if (!password || password.length < 12)
     throw new Error('ADMIN_PASSWORD must contain at least 12 characters');
@@ -124,10 +131,13 @@ export function createApp({
   }
   const { get, all, run, exec } = sqliteQueries(db, metrics?.recordSqliteError);
   const gameResults = gameResultService(db, parsePoints, metrics?.recordSqliteError);
-  const transaction = (fn) => {
+  const notifications = createNotifications(db, push);
+  const transaction = (fn, after) => {
     exec('BEGIN IMMEDIATE');
     try {
+      const before = after ? get('SELECT total_changes() AS n').n : 0;
       const value = fn();
+      if (after && get('SELECT total_changes() AS n').n !== before) after();
       exec('COMMIT');
       return value;
     } catch (e) {
@@ -135,7 +145,7 @@ export function createApp({
       throw e;
     }
   };
-  const payments = paymentService(db, metrics?.recordSqliteError);
+  const payments = paymentService(db, metrics?.recordSqliteError, notifications.paymentChanged);
   const avatars = avatarStorage(dbPath === ':memory:' ? null : resolve(dirname(dbPath), 'avatars'));
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -266,9 +276,21 @@ export function createApp({
         );
       if (!device) {
         token = randomBytes(32).toString('hex');
-        run('INSERT INTO devices VALUES (?,NULL,0,?)', hash(token), now + 31536000000);
+        run(
+          'INSERT INTO devices(token_hash,player_id,admin_until,expires_at) VALUES (?,NULL,0,?)',
+          hash(token),
+          now + 31536000000,
+        );
         device = get('SELECT * FROM devices WHERE token_hash=?', hash(token));
         setCookie(token);
+      }
+      if (!device.notification_id) {
+        device.notification_id = randomUUID();
+        run(
+          'UPDATE devices SET notification_id=? WHERE token_hash=?',
+          device.notification_id,
+          hash(token),
+        );
       }
       const admin = () => {
         if (device.admin_until <= now) fail(403, '需要管理員權限。');
@@ -306,7 +328,25 @@ export function createApp({
           fail(409, '資料已更新，請重新整理後再試。');
       };
       let result = { ok: true };
-      if (req.method === 'GET' && url.pathname === '/api/state') {
+      if (url.pathname.startsWith('/api/notifications')) {
+        player();
+        if (req.method === 'GET' && url.pathname === '/api/notifications')
+          result = notifications.settings(device);
+        else if (req.method === 'POST') {
+          if (body.playerId !== device.player_id) fail(409, '目前玩家已切換，請重新開啟設定。');
+          transaction(() => {
+            if (url.pathname === '/api/notifications/subscribe')
+              notifications.subscribe(device, body.subscription);
+            else if (url.pathname === '/api/notifications/unsubscribe')
+              notifications.unbind(device.notification_id);
+            else if (url.pathname === '/api/notifications/preferences')
+              notifications.preference(device, body.enabled);
+            else if (url.pathname === '/api/notifications/test')
+              notifications.publish([player()], null, '推播測試', '通知已成功送達。', '/sessions');
+            else fail(404, '找不到操作。');
+          });
+        } else fail(404, '找不到操作。');
+      } else if (req.method === 'GET' && url.pathname === '/api/state') {
         const players = all(
           'SELECT id,name,title,title_color,zelle,created_at,version FROM players ORDER BY created_at,id',
         );
@@ -365,11 +405,15 @@ export function createApp({
             zelle,
             key,
           );
+          if (device.player_id) notifications.unbind(device.notification_id);
           run('UPDATE devices SET player_id=? WHERE token_hash=?', id, hash(token));
         });
       } else if (req.method === 'POST' && url.pathname === '/api/profile') {
         if (!get('SELECT 1 FROM players WHERE id=?', body.playerId)) fail(400, '請選擇現有玩家。');
-        run('UPDATE devices SET player_id=? WHERE token_hash=?', body.playerId, hash(token));
+        transaction(() => {
+          if (device.player_id !== body.playerId) notifications.unbind(device.notification_id);
+          run('UPDATE devices SET player_id=? WHERE token_hash=?', body.playerId, hash(token));
+        });
       } else if (req.method === 'POST' && url.pathname === '/api/profile/avatar') {
         const id = player();
         if (body.playerId !== id) fail(409, '目前玩家已切換，請重新開啟個人資料。');
@@ -485,7 +529,9 @@ export function createApp({
       } else {
         if (req.method !== 'POST' || !sessionAction) fail(404, '找不到操作。');
         const [, id, action] = sessionAction;
-        transaction(() => {
+        const updateSession = (fn) =>
+          transaction(fn, () => notifications.sessionChanged(id, action, body, device.player_id));
+        updateSession(() => {
           const s = session(id);
           if (action === 'date') {
             admin();
@@ -731,7 +777,9 @@ export function createApp({
       if (!e.status) console.error(e);
     }
   });
-  return { server, db };
+  server.once('listening', notifications.start);
+  server.once('close', notifications.stop);
+  return { server, db, notifications };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const storagePaths = {

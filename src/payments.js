@@ -5,7 +5,7 @@ import { sqliteQueries } from './sqlite-queries.js';
 const reject = (status, message) => {
   throw Object.assign(new Error(message), { status });
 };
-export function paymentService(db, onSqliteError) {
+export function paymentService(db, onSqliteError, notify) {
   const { get, all, run, exec } = sqliteQueries(db, onSqliteError);
   let cached;
   const snapshot = () => {
@@ -131,6 +131,7 @@ export function paymentService(db, onSqliteError) {
         transfer.amountMicros,
         actor || null,
       );
+      notify?.(transfer, actor);
       exec('COMMIT');
       return { ok: true };
     } catch (error) {
@@ -153,6 +154,7 @@ export function paymentService(db, onSqliteError) {
           actor || null,
           record.id,
         );
+        notify?.({ payerId: record.payer_id, payeeId: record.payee_id }, actor, true);
       }
       exec('COMMIT');
       return { ok: true };
