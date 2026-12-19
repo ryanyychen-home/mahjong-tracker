@@ -115,7 +115,11 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     assert.match(response.headers.get('content-type'), /text\/html/);
     const html = await response.text();
     assert.match(html, /Pei了U來 麻將館/);
-    assert.match(html, /<main id="app"><div class="page-loading"/);
+    const main = html.split('<main id="app">')[1].split('</main>')[0];
+    assert.match(main, /<nav class="tabs" aria-label="主要導覽" inert>/);
+    assert.equal((main.match(/<a\s/g) || []).length, 3);
+    assert.ok(main.indexOf('</nav>') < main.indexOf('class="page-loading"'));
+    for (const label of ['牌局大廳', '排行與走勢', '付款與收款']) assert.ok(main.includes(label));
     assert.match(html, /class="skeleton-bar/);
     assert.match(html, /role="status" aria-busy="true"/);
     assert.doesNotMatch(html, /<!--initial-loading-->|<p>正在載入/);

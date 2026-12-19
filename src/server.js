@@ -8,6 +8,7 @@ import { playerNameKey } from '../public/player-name.js';
 import { isTitleColor } from '../public/title-colors.js';
 import { isAppPath, resolveRoute } from '../public/router.js';
 import { pageLoadingPlaceholder } from '../public/loading-state.js';
+import { mainNavigation } from '../public/navigation-ui.js';
 import { sessionPhase, sessionStartTime } from '../public/session-time.js';
 import { paymentService } from './payments.js';
 import { gameResultService } from './game-results.js';
@@ -205,11 +206,12 @@ export function createApp({
           content = content.toString('utf8');
         }
         if (extname(path) === '.html') {
-          // Paint the same themed skeleton before the browser downloads JS.
+          // Share navigation and skeletons with the client to avoid layout shifts.
+          const route = resolveRoute(url.pathname);
           content = content.replace(
             '<!--initial-loading-->',
-            pageLoadingPlaceholder(resolveRoute(url.pathname)) ||
-              pageLoadingPlaceholder({ page: 'sessions' }),
+            mainNavigation(route.page === 'player' ? null : route.section, { inert: true }) +
+              (pageLoadingPlaceholder(route) || pageLoadingPlaceholder({ page: 'sessions' })),
           );
           content = content.replace(
             /(src|href)="(\/[^"?]+\.(?:js|css))"/g,
