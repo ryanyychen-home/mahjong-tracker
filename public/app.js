@@ -826,23 +826,15 @@ function home() {
       </div>
       ${state.admin ? '<button class="primary" data-action="create">＋ 建立牌局</button>' : ''}
     </div>
-    <div class="section-head">
-      <h2>進行中的牌局</h2>
-      <span class="subtle">${active.length} 場牌局</span>
-    </div>
-    <div class="sessions-grid">${active.map(sessionCard).join('')}</div>
-    ${!active.length
-      ? '<div class="empty">還沒有進行中的牌局。<br>由管理員建立下一場相聚。</div>'
-      : ''}
+    ${active.length ? `<div class="sessions-grid">${active.map(sessionCard).join('')}</div>` : ''}
     ${future.length
       ? `<div class="section-head"><h2>未來牌局</h2><span class="subtle">${future.length} 場牌局</span></div>
         <div class="sessions-grid">${future.map(sessionCard).join('')}</div>`
       : ''}
-    <div class="section-head">
-      <h2>已結算紀錄</h2>
-      <span class="subtle">${history.length} 場牌局</span>
-    </div>
-    ${sessionHistory(history.slice(0, historyLimit), state, { amount })}
+    ${active.length && history.length
+      ? '<hr class="session-separator" aria-label="已結算牌局">'
+      : ''}
+    ${history.length ? sessionHistory(history.slice(0, historyLimit), state, { amount }) : ''}
     ${history.length > historyLimit
       ? /* HTML */ `
           <details class="session-history">
@@ -863,7 +855,9 @@ function home() {
           </details>
         `
       : ''}
-    ${!history.length ? '<div class="empty">第一場牌局結算後，紀錄會出現在這裡。</div>' : ''}
+    ${!active.length && !future.length && !history.length
+      ? '<div class="empty">還沒有牌局，由管理員建立下一場相聚。</div>'
+      : ''}
   `;
 }
 function sessionPage(id) {
@@ -2642,7 +2636,10 @@ function revalidateSessionPage() {
 document.addEventListener('visibilitychange', resumeSessionPage);
 window.addEventListener('focus', resumeSessionPage);
 setInterval(() => {
-  if (!document.hidden && ['rankings', 'player'].includes(resolveRoute(location.pathname).page))
+  if (
+    !document.hidden &&
+    ['sessions', 'session', 'rankings', 'player'].includes(resolveRoute(location.pathname).page)
+  )
     revalidateSessionPage();
 }, 5000);
 window.addEventListener('pageshow', (event) => {

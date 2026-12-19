@@ -1775,6 +1775,9 @@
   .sessions-grid {
     @apply grid min-w-0 grid-cols-1 gap-5 min-[850px]:grid-cols-2;
   }
+  .session-separator {
+    @apply my-5 border-0 border-t border-line;
+  }
   .sessions-grid > * {
     @apply min-w-0;
   }

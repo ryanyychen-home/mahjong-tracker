@@ -8,7 +8,7 @@ const hasResult = (result) =>
 const sessionOrderKey = (session) =>
   `${session.date || ''}\0${session.created_at || ''}\0${session.id}`;
 const chronologicalSessions = (state, direction = 1) =>
-  settledSessions(state).toSorted((a, b) => {
+  rankingSessions(state).toSorted((a, b) => {
     const first = sessionOrderKey(a),
       second = sessionOrderKey(b);
     return (first < second ? -1 : first > second ? 1 : 0) * direction;
@@ -45,7 +45,7 @@ export function playerGameStreaks(state, playerId) {
 
 export function playerGameRecords(state, playerId) {
   const records = { win: null, loss: null };
-  for (const session of settledSessions(state)) {
+  for (const session of rankingSessions(state)) {
     const result = session.participants.find((player) => player.id === playerId);
     if (!hasResult(result)) continue;
     for (const report of playerReports(result)) {
@@ -139,7 +139,7 @@ function sharedGameResults(own, peer) {
 export function playerTableCompanionRankings(state, playerId) {
   const peers = new Map();
   const players = new Map(state.players.map((player) => [player.id, player]));
-  for (const session of settledSessions(state)) {
+  for (const session of rankingSessions(state)) {
     const own = session.participants.find((player) => player.id === playerId);
     if (!hasResult(own)) continue;
     for (const peer of session.participants) {
@@ -222,7 +222,7 @@ export function sortPlayerHistory(sessions, playerId, order = 'newest') {
 
 export function playerSessionRecords(state, playerId) {
   const records = { win: null, loss: null };
-  for (const session of settledSessions(state)) {
+  for (const session of rankingSessions(state)) {
     const result = session.participants.find((p) => p.id === playerId);
     if (!hasResult(result) || result.points === 0) continue;
     const key = result.points > 0 ? 'win' : 'loss';

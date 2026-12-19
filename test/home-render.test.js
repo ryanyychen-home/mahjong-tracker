@@ -29,8 +29,35 @@ test('home renders settled history at phone and desktop widths without missing v
         return '<div>history</div>';
       },
     });
-    assert.match(html, /已結算紀錄/);
+    assert.doesNotMatch(html, /<h2>進行中的牌局|<h2>已結算紀錄|session-separator/);
     assert.match(html, new RegExp(`查看較早的 ${8 - limit} 場牌局`));
     assert.deepEqual(batches, [limit, 8 - limit]);
+  }
+});
+
+test('lobby divider appears only between nonempty active and settled sections', () => {
+  for (const [activeCount, settledCount] of [
+    [1, 1],
+    [0, 1],
+    [1, 0],
+    [0, 0],
+  ]) {
+    const sessions = [
+      ...Array.from({ length: activeCount }, (_, id) => ({ id: `live-${id}`, status: 'active' })),
+      ...Array.from({ length: settledCount }, (_, id) => ({ id: `past-${id}`, status: 'settled' })),
+    ];
+    const html = runInNewContext(`${home}; home()`, {
+      Date,
+      twoColumnSessions: { matches: false },
+      state: { sessions, players: [], admin: false },
+      settled: () => sessions.filter((s) => s.status === 'settled'),
+      sessionPhase: (s) => s.status,
+      sessionCard: () => '<article>live</article>',
+      sessionHistory: () => '<article>past</article>',
+      amount: String,
+    });
+    assert.equal(html.includes('session-separator'), !!(activeCount && settledCount));
+    assert.doesNotMatch(html, /<h2>進行中的牌局|<h2>已結算紀錄/);
+    assert.equal(html.includes('還沒有牌局'), !activeCount && !settledCount);
   }
 });
