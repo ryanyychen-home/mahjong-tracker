@@ -6,7 +6,8 @@ import { dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playerNameKey } from '../public/player-name.js';
 import { isTitleColor } from '../public/title-colors.js';
-import { isAppPath } from '../public/router.js';
+import { isAppPath, resolveRoute } from '../public/router.js';
+import { pageLoadingPlaceholder } from '../public/loading-state.js';
 import { sessionPhase, sessionStartTime } from '../public/session-time.js';
 import { paymentService } from './payments.js';
 import { gameResultService } from './game-results.js';
@@ -204,6 +205,12 @@ export function createApp({
           content = content.toString('utf8');
         }
         if (extname(path) === '.html') {
+          // Paint the same themed skeleton before the browser downloads JS.
+          content = content.replace(
+            '<!--initial-loading-->',
+            pageLoadingPlaceholder(resolveRoute(url.pathname)) ||
+              pageLoadingPlaceholder({ page: 'sessions' }),
+          );
           content = content.replace(
             /(src|href)="(\/[^"?]+\.(?:js|css))"/g,
             `$1="$2?v=${assetVersion}"`,

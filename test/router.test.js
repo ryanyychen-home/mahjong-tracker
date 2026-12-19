@@ -113,7 +113,14 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     const response = await fetch(origin + path);
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get('content-type'), /text\/html/);
-    assert.match(await response.text(), /Pei了U來 麻將館/);
+    const html = await response.text();
+    assert.match(html, /Pei了U來 麻將館/);
+    assert.match(html, /<main id="app"><div class="page-loading"/);
+    assert.match(html, /class="skeleton-bar/);
+    assert.match(html, /role="status" aria-busy="true"/);
+    assert.doesNotMatch(html, /<!--initial-loading-->|<p>正在載入/);
+    if (path === '/payments') assert.match(html, /skeleton-payment-summary/);
+    if (path === '/players/player-1') assert.match(html, /skeleton-profile/);
   }
   for (const path of ['/missing.js', '/api/missing', '/unknown-page']) {
     const response = await fetch(origin + path);
