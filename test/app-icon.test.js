@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const script = readFileSync(new URL('../public/app-icon.js', import.meta.url), 'utf8');
-function boot(saved) {
+function boot(saved, season = 'christmas') {
   const events = {};
   const link = (href) => ({
     dataset: {},
@@ -26,7 +26,7 @@ function boot(saved) {
   }));
   const storage = new Map(saved ? [['mahjong-app-icon:a', saved]] : []);
   const document = {
-    documentElement: { dataset: {} },
+    documentElement: { dataset: { season } },
     querySelectorAll(selector) {
       return selector === '[data-app-icon]' ? buttons : icons;
     },
@@ -90,4 +90,12 @@ test('every other profile starts with the original icon and keeps an independent
   env.storage.set('mahjong-app-icon', 'christmas');
   env.events['app-icon-profile']({ detail: { playerId: 'c' } });
   assert.equal(env.document.documentElement.dataset.appIcon, 'default');
+});
+
+test('default season uses original artwork without deleting the saved Christmas preference', () => {
+  const env = boot('christmas', 'default');
+  assert.equal(env.document.documentElement.dataset.appIcon, 'default');
+  assert.equal(env.manifest.attrs.href, '/manifest.webmanifest');
+  assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2.png');
+  assert.equal(env.storage.get('mahjong-app-icon:a'), 'christmas');
 });

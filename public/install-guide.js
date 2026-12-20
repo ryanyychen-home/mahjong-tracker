@@ -1,6 +1,6 @@
 import { escapeHtml as esc } from './ui.js';
 
-export function installGuide({ back = '/sessions', installed = false } = {}) {
+export function installGuide({ back = '/sessions', installed = false, season = 'default' } = {}) {
   const screenshot = (name, alt, width, height, targets = []) =>
     `<figure class="install-screenshot"><div><img src="/install/${name}.webp" alt="${alt}" width="${width}" height="${height}" loading="lazy" decoding="async" />${targets.map((target) => `<span class="install-screenshot-target install-target-${target}" aria-hidden="true"></span>`).join('')}</div></figure>`;
   const share =
@@ -56,7 +56,13 @@ export function installGuide({ back = '/sessions', installed = false } = {}) {
     <p class="subtle">iPhone Safari 教學 · 一點就上桌，關閉網頁也能收到通知。</p>
     ${installed ? '<p class="install-status">✓ 你已從安裝的 App 開啟。</p>' : ''}
     <section class="install-platform card" aria-label="iPhone Safari 安裝步驟">
-      <ol class="install-steps">${steps.map(([title, text, image = '']) => `<li><div><strong>${title}</strong><p>${text}</p>${image}</div></li>`).join('')}</ol>
+      <ol class="install-steps">${steps
+        .filter((_, index) => season === 'christmas' || index !== 1)
+        .map(
+          ([title, text, image = '']) =>
+            `<li><div><strong>${title}</strong><p>${text}</p>${image}</div></li>`,
+        )
+        .join('')}</ol>
       <p class="install-tip">iPhone 推播需要 iOS 16.4 以上，並從主畫面開啟 App 後啟用。</p>
     </section>
     <section class="install-finish">

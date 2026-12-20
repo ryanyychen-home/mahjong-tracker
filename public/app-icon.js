@@ -14,8 +14,10 @@
     apply();
   });
   function apply() {
-    document.documentElement.dataset.appIcon = selected;
-    const christmas = selected === 'christmas';
+    const christmas =
+      selected === 'christmas' && document.documentElement.dataset.season === 'christmas';
+    const effective = christmas ? 'christmas' : 'default';
+    document.documentElement.dataset.appIcon = effective;
     for (const link of document.querySelectorAll(
       'link[rel="icon"], link[rel="apple-touch-icon"]',
     )) {
@@ -35,7 +37,7 @@
     document
       .querySelectorAll('[data-app-icon]')
       .forEach((button) =>
-        button.setAttribute('aria-pressed', String(button.dataset.appIcon === selected)),
+        button.setAttribute('aria-pressed', String(button.dataset.appIcon === effective)),
       );
   }
   apply();

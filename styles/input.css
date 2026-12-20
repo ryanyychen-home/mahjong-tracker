@@ -3,6 +3,7 @@
 @source '../public/*.js';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+@custom-variant christmas (&:where([data-season='christmas'], [data-season='christmas'] *));
 
 @font-face {
   font-family: 'Huninn';
@@ -135,9 +136,6 @@
     background: url('/christmas-santa-hat.svg') center / contain no-repeat;
     transform: rotate(-28deg);
     pointer-events: none;
-  }
-  :root[data-season='christmas'] .brand-logo {
-    border-radius: 16%;
   }
   :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card) {
     position: relative;
@@ -412,7 +410,7 @@
     @apply mt-1 block text-sm font-normal tracking-[2px];
   }
   .brand-logo {
-    @apply size-16 shrink-0 object-contain;
+    @apply size-16 shrink-0 object-contain christmas:rounded-[16%];
   }
   main {
     @apply mx-auto mt-0 mb-6 min-h-[70vh] px-4 sm:px-7;

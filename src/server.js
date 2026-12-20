@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { seasonConfig, seasonalHtml, seasonalWorker } from './season.js';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync, readdirSync, mkdirSync, existsSync, statSync } from 'node:fs';
@@ -93,15 +94,18 @@ export function createApp({
   secure = process.env.NODE_ENV === 'production',
   metrics,
   push = notificationConfig(),
+  season: seasonMode,
 } = {}) {
   if (!password || password.length < 12)
     throw new Error('ADMIN_PASSWORD must contain at least 12 characters');
+  const season = seasonConfig(seasonMode);
   const assetVersion = hash(
-    readdirSync(resolve(root, 'public'))
-      .filter((file) => /\.(html|js|css|svg)$/.test(file))
-      .sort()
-      .map((file) => readFileSync(resolve(root, 'public', file), 'utf8'))
-      .join('\n'),
+    JSON.stringify(season) +
+      readdirSync(resolve(root, 'public'))
+        .filter((file) => /\.(html|js|css|svg)$/.test(file))
+        .sort()
+        .map((file) => readFileSync(resolve(root, 'public', file), 'utf8'))
+        .join('\n'),
   ).slice(0, 16);
   if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
@@ -220,6 +224,7 @@ export function createApp({
           content = content.toString('utf8');
         }
         if (extname(path) === '.html') {
+          content = seasonalHtml(content, season);
           // Share navigation and skeletons with the client to avoid layout shifts.
           const route = resolveRoute(url.pathname);
           content = content.replace(
@@ -232,6 +237,7 @@ export function createApp({
             `$1="$2?v=${assetVersion}"`,
           );
         } else if (extname(path) === '.js') {
+          if (url.pathname === '/sw.js') content = seasonalWorker(content, season);
           content = content.replace(
             /from\s*(['"])(\.\/[^'"?]+\.js)\1/g,
             `from $1$2?v=${assetVersion}$1`,

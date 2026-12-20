@@ -370,9 +370,6 @@
     transform: rotate(-28deg);
     pointer-events: none;
   }
-  :root[data-season='christmas'] .brand-logo {
-    border-radius: 16%;
-  }
   :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card) {
     position: relative;
   }
@@ -828,6 +825,9 @@
     height: calc(var(--spacing) * 16);
     flex-shrink: 0;
     object-fit: contain;
+    &:where([data-season='christmas'], [data-season='christmas'] *) {
+      border-radius: 16%;
+    }
   }
   main {
     margin-inline: auto;

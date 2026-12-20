@@ -21,6 +21,10 @@ Players select a profile without verification. Profile information is public. Ad
 
 To add or replace a photo, open **個人設定** and tap the pencil on your profile icon. Photos are stored alongside SQLite in `avatars/<player-id>.webp` and stay attached when players rename themselves.
 
+## Seasonal appearance
+
+Set `APP_SEASON=default` or `APP_SEASON=christmas`, then restart the server. Christmas is active when unset. This one setting controls decorations, the welcome greeting, header logo, seasonal installation choices, and push-notification artwork. It is independent of users' Light/Dark/System appearance preference. Both versions share the same app functionality and database; no files need to be restored or copied. See [seasonal documentation](assets/seasonal/christmas-2026/README.md).
+
 ## Results and payments
 
 Sessions default to **3/1** scoring and a **0.25×** USD multiplier; both are editable. Money equals net points × the session multiplier.

@@ -375,7 +375,8 @@ function currentProfileModal() {
   modal(/* HTML */ `
     <h2>個人設定</h2>
     ${appearanceSettings()}
-    <section class="app-icon-settings" aria-label="App 桌面圖示">
+    ${document.documentElement.dataset.season === 'christmas'
+      ? `<section class="app-icon-settings" aria-label="App 桌面圖示">
       <strong>App 桌面圖示</strong>
       <div class="app-icon-options" role="group" aria-label="選擇 App 圖示">
         ${[
@@ -392,7 +393,8 @@ function currentProfileModal() {
         變更後，請刪除主畫面圖示並重新加入。
         <a href="/install" data-install-help>教學 →</a>
       </p>
-    </section>
+    </section>`
+      : ''}
     <section class="profile-settings-card">
       <div class="profile-settings-summary">
         <div class="profile-photo">
@@ -1712,6 +1714,7 @@ function trend() {
 function installationPage() {
   return installGuide({
     back: history.state?.installSource || '/sessions',
+    season: document.documentElement.dataset.season,
     installed: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
   });
 }

@@ -8,22 +8,21 @@ The original public icon files remain at their original paths. `originals/` also
 
 The Christmas decorations sit above the background tint at low opacity so the card snow remains the main seasonal accent. The Christmas background is a static SVG overlay on the existing mahjong pattern. It has separate light/dark palettes, and intercepts no input. A separate fixed layer above the background but behind all cards, text and controls adds small white snow dots drifting down in a seamless, continuous 15-second CSS loop across large, irregularly scattered tiles. It does not reset on SPA navigation, requires no JavaScript timer, intercepts no input, and remains still when reduced motion is requested. The introduction heading wears a small Santa hat; the former “THE MAHJONG JOURNAL” eyebrow has been removed. Session cards also have soft accumulated snowdrifts gathered along their bottom edge, and the seasonal in-app logo has rounded corners. These are cosmetic overlays with no layout height or pointer interaction. All seasonal background, snowfall, card snow and corner styling is enabled only by `data-season="christmas"` on the HTML element.
 
-## Restore after Christmas
+## Switch seasonal mode
 
-Keep any unrelated changes made since these backups. Restore only the following branding references, using `originals/` as the reference:
+`APP_SEASON` is the single deployment setting: `default` or `christmas`. Christmas remains the default when the variable is unset. Set `APP_SEASON=default` and restart/redeploy to turn the seasonal presentation off. Set `APP_SEASON=christmas` to restore it. Invalid values fail at startup rather than silently selecting a theme.
 
-1. In `public/index.html`, remove `data-season="christmas"`, restore the original favicon and Apple-touch-icon links, and change the header logo back to `/logo.png`.
-2. In `public/manifest.webmanifest`, restore the original `icons` array. Keep the manifest URL, app ID, start URL and other app metadata unchanged.
-3. In `public/sw.js`, restore the notification icon to `/apple-touch-icon-v2.png`.
-4. Run `npm run format:check` and `npm test`, then deploy normally.
+`src/season.js` defines the setting and branding assets. The server renders the season attribute and header logo before first paint and serves the matching push-notification icon in the service worker. The mode is included in the frontend asset version so open clients pick up a changed mode through the existing update flow. No production data is changed.
 
-The unused seasonal assets can stay; removing the HTML season attribute disables the Christmas background without altering normal appearance settings. Existing iOS Home Screen entries may require removal and re-adding to change their cached icon; Android PWA icon updates are browser-managed.
+The Tailwind `christmas:` variant and existing seasonal selectors use the same `data-season` attribute. Default mode disables the holiday background, snowfall, snowbanks, garland, hat, snowman, and welcome greeting. Light/dark appearance remains independent, giving four supported combinations.
 
-To revert only the background while keeping the Christmas icons, remove `data-season="christmas"` from `public/index.html`. Both the standard and Christmas backgrounds share the same mahjong tile SVGs. Their tile opacity has been increased modestly (light: 0.34 → 0.42; dark: 0.30 → 0.38), while the palette, page tint and card surfaces stay unchanged. Removing the seasonal flag keeps this updated standard background. To restore the earlier tile visibility too, copy the two mahjong SVGs from `originals/` back into `public/`; `originals/background-original.css` documents the earlier baseline rules.
+All original and Christmas assets remain available. Do not restore old HTML, JavaScript, manifests, or service workers to switch seasons: those backups predate later functional improvements. The files under `originals/` are historical references only.
+
+Existing installed Home Screen icons remain managed by the operating system; changing the seasonal mode cannot rewrite an already installed icon. Push artwork updates when the browser updates the service worker.
 
 ## Per-device icon choice
 
-Personal settings now offers original (default) and Christmas installation artwork. `app-icon.js` stores an independent choice for each player on this device (every player defaults to original artwork) and updates the Apple touch icon, favicons and manifest link. `/manifest.webmanifest` uses original artwork; `/manifest_christmas.webmanifest` uses seasonal artwork with the same app identity and start URL. Existing installations need to be removed and re-added to reliably pick up the chosen icon. The seasonal in-page header and decorations remain independent of this choice. `/install` provides the installation tutorial.
+Personal settings now offers original (default) and Christmas installation artwork. `app-icon.js` stores an independent choice for each player on this device (every player defaults to original artwork) and updates the Apple touch icon, favicons and manifest link. `/manifest.webmanifest` uses original artwork; `/manifest_christmas.webmanifest` uses seasonal artwork with the same app identity and start URL. Existing installations need to be removed and re-added to reliably pick up the chosen icon. The seasonal in-page header and decorations remain independent of this choice. The picker is available in Christmas mode; Default mode uses original installation artwork and hides the seasonal choice without deleting saved Christmas preferences. `/install` provides the installation tutorial.
 
 The top edge also has a static, sparse holly garland with red berries and small warm lights (`public/christmas-lights.svg`), with a soft glow and a fine green wire. It scrolls with the page, intercepts no input, and is disabled with the same seasonal attribute. Seasonal header padding leaves room for the bulbs above the main controls.
 
