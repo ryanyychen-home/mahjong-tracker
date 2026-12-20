@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="168" viewBox="0 0 120 168">
+  <title>Snowman in a blue scarf</title>
+  <path
+    d="M7 158Q12 150 24 153Q35 145 46 151Q65 147 81 152Q96 146 111 155Q118 158 115 164Q59 169 7 164Z"
+    fill="#e5eef1"
+  />
+  <g fill="none" stroke="#8b7059" stroke-width="3" stroke-linecap="round">
+    <path d="M34 104 9 87m9 6-1-12m1 12L5 95M91 103l22-22m-9 9 10 1m-10-1-1-12" />
+  </g>
+  <ellipse cx="62" cy="120" rx="36" ry="39" fill="#f6f5ef" stroke="#dce5e8" stroke-width="1.5" />
+  <path
+    d="M38 132c6 18 24 24 42 14"
+    fill="none"
+    stroke="#e4eaeb"
+    stroke-width="3"
+    stroke-linecap="round"
+  />
+  <circle cx="60" cy="65" r="27" fill="#fffdf7" stroke="#dce5e8" stroke-width="1.5" />
+  <path d="M36 83q25 12 49-1l3 11q-27 13-54 0Z" fill="#80b7d7" />
+  <path d="m78 91 13 6-4 27-12-3 3-30Z" fill="#a3cde5" />
+  <path d="m78 117 8 3m-9 0 8 3" fill="none" stroke="#5f95b8" stroke-width="1.5" />
+  <g fill="#444952">
+    <circle cx="51" cy="62" r="2.4" />
+    <circle cx="70" cy="60" r="2.4" />
+    <circle cx="51" cy="75" r="1.3" />
+    <circle cx="57" cy="78" r="1.3" />
+    <circle cx="63" cy="78" r="1.3" />
+    <circle cx="69" cy="75" r="1.3" />
+    <circle cx="62" cy="108" r="2.8" />
+    <circle cx="63" cy="124" r="2.8" />
+    <circle cx="62" cy="140" r="2.8" />
+  </g>
+  <path d="m60 65 20 4-19 4Z" fill="#e99b53" />
+  <ellipse cx="42" cy="70" rx="4" ry="2.4" fill="#eebeb1" opacity=".65" />
+  <path d="m42 17 32-3 4 26-33 3Z" fill="#404753" />
+  <path d="m45 33 32-3 1 10-33 3Z" fill="#d9b75e" />
+  <rect x="32" y="39" width="57" height="7" rx="3.5" transform="rotate(-6 60 42)" fill="#404753" />
+  <path d="m44 17 27-3" fill="none" stroke="#fffdf7" stroke-width="4" stroke-linecap="round" />
+  <path
+    d="M9 160Q17 154 29 157Q42 152 53 157Q65 153 77 157Q92 152 108 158Q117 159 113 165Q60 169 10 165Z"
+    fill="#fffdf7"
+  />
+</svg>

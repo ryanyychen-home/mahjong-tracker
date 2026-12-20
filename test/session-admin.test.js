@@ -1,3 +1,4 @@
+import { JSDOM } from 'jsdom';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -5,7 +6,13 @@ import {
   sessionAdminPlayerPicker,
   sessionScoreTools,
 } from '../public/session-admin.js';
-import { renderSession, sessionSettingsPanel, sessionStatus } from '../public/session-ui.js';
+import {
+  renderSession,
+  sessionSettingsPanel,
+  sessionStatus,
+  sessionHeading,
+  sessionHistory,
+} from '../public/session-ui.js';
 
 const session = {
   id: 's',
@@ -170,4 +177,26 @@ test('status badges are actionable only for admins on an active or settled sessi
   assert.match(status, /type="button"/);
   assert.match(status, /aria-haspopup="dialog"/);
   assert.match(status, /aria-label="進行中，結算牌局"/);
+});
+
+test('homepage badges expose the same admin actions without nesting controls in session links', () => {
+  const active = sessionHeading(session, { admin: true });
+  assert.match(active, /data-action="settle"/);
+  assert.doesNotMatch(sessionHeading(session), /data-action="settle"/);
+  assert.doesNotMatch(
+    sessionHeading({ ...session, date: '2099-01-01' }, { admin: true }),
+    /data-action="settle"/,
+  );
+  const settled = { ...session, status: 'settled', title: '<Weekend>' };
+  for (const admin of [true, false]) {
+    const html = sessionHistory([settled], { ...state, admin }, { amount: String });
+    const doc = new JSDOM(html).window.document;
+    const link = doc.querySelector('a.history-card-link');
+    assert.equal(link.getAttribute('href'), '/sessions/s');
+    assert.equal(link.textContent.trim(), '<Weekend>');
+    assert.equal(doc.querySelector('a button'), null);
+    assert.equal(doc.querySelector('a a'), null);
+    assert.equal(doc.querySelectorAll('button[data-action="reopen"]').length, admin ? 1 : 0);
+    assert.equal(doc.querySelector('.history-card').tagName, 'ARTICLE');
+  }
 });

@@ -126,8 +126,8 @@
   :root[data-season='christmas'] .welcome-heading::before {
     content: '';
     position: absolute;
-    top: -0.66em;
-    left: -0.24em;
+    top: -0.86em;
+    left: calc(-0.24em - 3px);
     width: 1.89em;
     height: 1.43em;
     background: url('/christmas-santa-hat.svg') center / contain no-repeat;
@@ -332,19 +332,40 @@
   header {
     @apply flex-wrap;
   }
+  .welcome-tagline > .welcome-snowman {
+    display: none;
+  }
+  :root[data-season='christmas'] .welcome-tagline {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+  }
+  :root[data-season='christmas'] .welcome-tagline > .welcome-snowman {
+    display: block;
+    position: absolute;
+    left: calc(100% + 0.5rem);
+    bottom: 0;
+    width: clamp(36px, 4vw, 48px);
+    aspect-ratio: 5 / 7;
+    background: url('/christmas-snowman.svg') center bottom / contain no-repeat;
+    pointer-events: none;
+  }
   :root[data-season='christmas'] .site-shell::before {
     content: '';
     position: absolute;
     inset: 0 0 auto;
     z-index: -1;
     height: 46px;
-    background: url('/christmas-lights.svg') center top / 420px 46px repeat-x;
+    background: url('/christmas-lights.svg') center top / 480px 38px repeat-x;
     pointer-events: none;
   }
   :root[data-season='christmas'] header {
     padding-top: 2.5rem;
   }
   @media (max-width: 640px) {
+    :root[data-season='christmas'] .site-shell::before {
+      background: url('/christmas-lights-mobile.svg') center top / 100% 38px no-repeat;
+    }
     :root[data-season='christmas'] header {
       padding-top: 2rem;
     }
@@ -1120,14 +1141,15 @@
   }
   .session-status-action {
     @apply m-0 min-h-0 border-0 shadow-none;
+    -webkit-tap-highlight-color: transparent;
   }
-  .session-status-action:hover {
-    background-color: var(--mint);
-    outline: 1px solid currentColor;
-    outline-offset: 2px;
-  }
-  .session-status-action.settled:hover {
-    background-color: var(--lavender);
+  @media (hover: hover) and (pointer: fine) {
+    .session-status-action:hover {
+      background-color: var(--mint);
+    }
+    .session-status-action.settled:hover {
+      background-color: var(--lavender);
+    }
   }
   .session-status svg {
     @apply size-3.5 shrink-0;
@@ -1931,7 +1953,20 @@
     @apply mb-3 text-sm font-normal text-muted;
   }
   .history-card {
-    @apply flex min-w-0 items-center gap-3 p-4 transition-colors hover:border-lavender-ink/50 hover:bg-paper sm:p-5;
+    @apply relative flex min-w-0 items-center gap-3 p-4 transition-colors hover:border-lavender-ink/50 hover:bg-paper sm:p-5;
+  }
+  .history-card-link::after {
+    content: '';
+    @apply absolute inset-0 rounded-[inherit];
+  }
+  .history-card:has(.history-card-link:focus-visible) {
+    @apply outline-2 outline-offset-[-2px] outline-focus;
+  }
+  .history-card-link:focus-visible {
+    outline: none;
+  }
+  :is(.history-card, .session-card) .session-status-action {
+    @apply relative z-10;
   }
   .history-card-content {
     @apply min-w-0 flex-1 self-start;
@@ -1953,9 +1988,6 @@
   }
   .history-card-note {
     @apply mt-1 mb-0 text-sm whitespace-pre-wrap text-muted wrap-anywhere;
-  }
-  .history-card-chevron {
-    @apply size-5 shrink-0 text-muted;
   }
   .session-card {
     @apply relative transition-[transform,border-color] duration-200 ease-out hover:border-lavender-ink/50;

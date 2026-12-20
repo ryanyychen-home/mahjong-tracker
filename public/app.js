@@ -867,7 +867,7 @@ function nav(active) {
 function sessionCard(s) {
   return /* HTML */ `
     <article class="card session-card">
-      ${sessionHeading(s)}
+      ${sessionHeading(s, { admin: state.admin })}
       <div class="session-meta">
         <span>
           底／台
@@ -911,7 +911,10 @@ function home() {
             ? `<a class="welcome-profile-link" href="/rankings#profile" aria-label="查看${esc(me.name)}的戰績">${esc(me.name)}</a>，上桌了。`
             : '好牌局，慢慢記。'}
         </h1>
-        <p class="welcome-tagline">${tagline}</p>
+        <p class="welcome-tagline">
+          ${tagline}
+          <span class="welcome-snowman" aria-hidden="true"></span>
+        </p>
       </div>
       ${state.admin ? '<button class="primary" data-action="create">＋ 建立牌局</button>' : ''}
     </div>
@@ -2919,7 +2922,7 @@ function refreshSessionTime() {
           sessionTimeKey = key;
           return;
         }
-        badge.outerHTML = sessionStatus(session);
+        badge.outerHTML = sessionStatus(session, { admin: state.admin });
         const join = $('.session-detail-card [data-action="join"]');
         if (join)
           join.textContent = sessionPhase(session, now) === 'future' ? '預先加入' : '加入牌局';

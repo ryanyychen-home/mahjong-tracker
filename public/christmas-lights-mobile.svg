@@ -1,0 +1,52 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="390"
+  height="38"
+  viewBox="0 0 390 38"
+  preserveAspectRatio="none"
+>
+  <title>Phone holly garland: holly, light, holly, light, holly</title>
+  <defs xmlns="http://www.w3.org/2000/svg">
+    <filter id="soft" x="-150%" y="-100%" width="400%" height="300%">
+      <feGaussianBlur stdDeviation="2" />
+    </filter>
+  </defs>
+  <path
+    d="M0 4Q54 4 107 10T195 4Q239 4 283 10T390 4"
+    fill="none"
+    stroke="#548264"
+    stroke-width="1"
+    opacity=".65"
+  />
+  <g xmlns="http://www.w3.org/2000/svg" transform="translate(20 7)">
+    <path d="M0 4Q-5-9-15-6L-12-1-18 1-10 4-10 9Q-3 10 0 4Z" fill="#528768" />
+    <path d="M0 4Q8-7 16-2L13 1 18 6 11 7 9 12Q3 11 0 4Z" fill="#3f7655" />
+    <g fill="#bd5958">
+      <circle cx="-1" cy="6" r="2.6" />
+      <circle cx="4" cy="8" r="2.6" />
+      <circle cx="0" cy="11" r="2.6" />
+    </g>
+  </g>
+  <g xmlns="http://www.w3.org/2000/svg" transform="translate(195 7)">
+    <path d="M0 4Q-5-9-15-6L-12-1-18 1-10 4-10 9Q-3 10 0 4Z" fill="#528768" />
+    <path d="M0 4Q8-7 16-2L13 1 18 6 11 7 9 12Q3 11 0 4Z" fill="#3f7655" />
+    <g fill="#bd5958">
+      <circle cx="-1" cy="6" r="2.6" />
+      <circle cx="4" cy="8" r="2.6" />
+      <circle cx="0" cy="11" r="2.6" />
+    </g>
+  </g>
+  <g xmlns="http://www.w3.org/2000/svg" transform="translate(370 7)">
+    <path d="M0 4Q-5-9-15-6L-12-1-18 1-10 4-10 9Q-3 10 0 4Z" fill="#528768" />
+    <path d="M0 4Q8-7 16-2L13 1 18 6 11 7 9 12Q3 11 0 4Z" fill="#3f7655" />
+    <g fill="#bd5958">
+      <circle cx="-1" cy="6" r="2.6" />
+      <circle cx="4" cy="8" r="2.6" />
+      <circle cx="0" cy="11" r="2.6" />
+    </g>
+  </g>
+  <circle cx="107" cy="14" r="6" fill="#ffe0a5" opacity=".22" filter="url(#soft)" />
+  <circle cx="107" cy="14" r="2.5" fill="#f6dda4" />
+  <circle cx="283" cy="14" r="6" fill="#ffe0a5" opacity=".22" filter="url(#soft)" />
+  <circle cx="283" cy="14" r="2.5" fill="#f6dda4" />
+</svg>

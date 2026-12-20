@@ -202,7 +202,7 @@ export function sessionHeading(
   } = {},
 ) {
   const title = esc(s.title || '日常牌局');
-  return `<div class="card-top ${detail ? 'session-detail-top' : ''}">${detail ? `<a href="${esc(back.href)}" class="back-button session-back" aria-label="${esc(back.label)}" title="${esc(back.label)}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : ''}<p class="eyebrow session-date">${esc(s.date)}${s.start_time ? `<span class="session-time">${esc(s.start_time)}</span>` : ''}</p>${sessionStatus(s, { admin: detail && admin })}</div>
+  return `<div class="card-top ${detail ? 'session-detail-top' : ''}">${detail ? `<a href="${esc(back.href)}" class="back-button session-back" aria-label="${esc(back.label)}" title="${esc(back.label)}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : ''}<p class="eyebrow session-date">${esc(s.date)}${s.start_time ? `<span class="session-time">${esc(s.start_time)}</span>` : ''}</p>${sessionStatus(s, { admin })}</div>
     <div class="session-title-row">${detail ? `<h1><span class="session-name" title="${title}">${title}</span></h1>` : `<h3><a href="/sessions/${esc(s.id)}">${title}</a></h3>`}
       ${canJoin ? `<button class="primary" data-action="join" data-id="${esc(s.id)}">${sessionPhase(s) === 'future' ? '預先加入' : '加入牌局'}</button>` : ''}
       ${canLeave ? `<button data-action="leave" data-id="${esc(s.id)}">退出牌局</button>` : ''}
@@ -302,11 +302,15 @@ export function sessionHistory(sessions, state, { amount }) {
               .map((s) => {
                 const me = s.participants.find((p) => p.id === state.playerId);
                 return /* HTML */ `
-                  <a class="card history-card" href="/sessions/${esc(s.id)}">
+                  <article class="card history-card">
                     <div class="history-card-content">
                       <div class="history-card-heading">
-                        <h4>${esc(s.title || '日常牌局')}</h4>
-                        ${sessionStatus(s)}
+                        <h4>
+                          <a class="history-card-link" href="/sessions/${esc(s.id)}">
+                            ${esc(s.title || '日常牌局')}
+                          </a>
+                        </h4>
+                        ${sessionStatus(s, { admin: state.admin })}
                       </div>
                       <p class="history-card-meta">
                         <time datetime="${esc(s.date)}">${esc(s.date)}</time>
@@ -320,17 +324,7 @@ export function sessionHistory(sessions, state, { amount }) {
                           ? '<p class="history-card-meta">你未參與</p>'
                           : ''}
                     </div>
-                    <svg
-                      class="history-card-chevron"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      aria-hidden="true"
-                    >
-                      <path d="m9 5 7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  </a>
+                  </article>
                 `;
               })
               .join('')}
