@@ -14,15 +14,20 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build:css": "tailwindcss -i styles/input.css -o public/style.css",
-    "watch:css": "tailwindcss -i styles/input.css -o public/style.css --watch"
+    "watch:css": "tailwindcss -i styles/input.css -o public/style.css --watch",
+    "vendor:markdown": "node scripts/vendor-markdown.js",
+    "vendor:check": "node scripts/vendor-markdown.js --check"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
+    "jsdom": "27.0.1",
     "prettier": "3.6.2",
     "tailwindcss": "4.3.5"
   },
   "dependencies": {
     "@prometheus-io/client": "0.16.1",
+    "dompurify": "3.5.1",
+    "marked": "18.4.2",
     "sharp": "0.35.6",
     "web-push": "4.0.0"
   }

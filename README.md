@@ -86,3 +86,9 @@ To roll back, restore a previously verified image digest in `k8s/kustomization.y
 - Scheduled backups are stored in `/backups` on the dedicated **5 GiB `mahjong-backups` volume**.
 - The daily job backs up SQLite. Include the adjacent `avatars/` directory when backing up or moving player photos.
 - Before restoring or importing data, back up the current database and stop app writes. Deployment rollback does not restore database contents.
+
+## Announcement formatting
+
+Announcements accept Markdown, including **bold**, emphasis, headings, lists, and links. Paste a full HTTPS URL or use `[安裝教學](/install)` for a labeled tutorial link. All links open in a new tab; the expanded banner, admin view and preview share sanitized rendering. The collapsed banner shows plain readable text. HTML and embedded images are not supported.
+
+Browser Markdown dependencies are committed under `public/vendor/` with their licenses. After upgrading `marked` or `dompurify`, run `npm run vendor:markdown`; `npm run vendor:check` verifies the copies match the installed versions.

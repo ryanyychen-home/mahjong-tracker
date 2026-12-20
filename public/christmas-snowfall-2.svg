@@ -5,22 +5,22 @@
   viewBox="0 0 1278 1137"
   fill="white"
 >
-  <circle cx="129.8" cy="33.9" r="3.3" opacity="0.68" />
-  <circle cx="1048.1" cy="92.1" r="2.8" opacity="0.73" />
-  <circle cx="497.8" cy="144.5" r="3.2" opacity="0.79" />
-  <circle cx="1237.9" cy="206.6" r="2.6" opacity="0.70" />
-  <circle cx="1133.8" cy="271.5" r="2.4" opacity="0.88" />
-  <circle cx="61.8" cy="344.0" r="3.1" opacity="0.89" />
-  <circle cx="1149.1" cy="388.7" r="2.7" opacity="0.69" />
-  <circle cx="88.7" cy="481.0" r="3.0" opacity="0.94" />
-  <circle cx="70.1" cy="537.9" r="2.6" opacity="0.69" />
-  <circle cx="741.7" cy="572.1" r="2.4" opacity="0.90" />
-  <circle cx="945.2" cy="663.3" r="3.3" opacity="0.77" />
-  <circle cx="98.8" cy="744.7" r="3.1" opacity="0.87" />
-  <circle cx="758.7" cy="802.8" r="2.7" opacity="0.79" />
-  <circle cx="781.8" cy="871.0" r="2.4" opacity="0.78" />
-  <circle cx="1251.8" cy="917.2" r="3.0" opacity="0.70" />
-  <circle cx="704.9" cy="954.0" r="3.0" opacity="0.71" />
-  <circle cx="159.7" cy="1034.7" r="3.2" opacity="0.92" />
-  <circle cx="494.3" cy="1107.1" r="3.0" opacity="0.74" />
+  <circle cx="129.8" cy="33.9" r="4.12" opacity="0.68" />
+  <circle cx="1048.1" cy="92.1" r="3.50" opacity="0.73" />
+  <circle cx="497.8" cy="144.5" r="4.00" opacity="0.79" />
+  <circle cx="1237.9" cy="206.6" r="3.25" opacity="0.70" />
+  <circle cx="1133.8" cy="271.5" r="3.00" opacity="0.88" />
+  <circle cx="61.8" cy="344.0" r="3.88" opacity="0.89" />
+  <circle cx="1149.1" cy="388.7" r="3.38" opacity="0.69" />
+  <circle cx="88.7" cy="481.0" r="3.75" opacity="0.94" />
+  <circle cx="70.1" cy="537.9" r="3.25" opacity="0.69" />
+  <circle cx="741.7" cy="572.1" r="3.00" opacity="0.90" />
+  <circle cx="945.2" cy="663.3" r="4.12" opacity="0.77" />
+  <circle cx="98.8" cy="744.7" r="3.88" opacity="0.87" />
+  <circle cx="758.7" cy="802.8" r="3.38" opacity="0.79" />
+  <circle cx="781.8" cy="871.0" r="3.00" opacity="0.78" />
+  <circle cx="1251.8" cy="917.2" r="3.75" opacity="0.70" />
+  <circle cx="704.9" cy="954.0" r="3.75" opacity="0.71" />
+  <circle cx="159.7" cy="1034.7" r="4.00" opacity="0.92" />
+  <circle cx="494.3" cy="1107.1" r="3.75" opacity="0.74" />
 </svg>

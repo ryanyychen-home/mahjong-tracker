@@ -1,3 +1,4 @@
+import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
 import { mountSessionScoreRail } from './session-score-rail.js';
@@ -212,11 +213,15 @@ async function refresh({ manual = false, resume = false } = {}) {
   }
   const firstLoad = !state;
   state = nextState;
+  document.dispatchEvent(
+    new CustomEvent('app-icon-profile', { detail: { playerId: state.playerId } }),
+  );
   paymentView = payments?.view ?? null;
   paymentError = payments?.error ?? '';
   pageReady = true;
   render();
-  if (firstLoad && !state.playerId && !$('#modal').open) profileModal();
+  if (firstLoad && location.pathname !== '/install' && !state.playerId && !$('#modal').open)
+    profileModal();
   if (
     !$('#modal').open &&
     location.pathname === '/sessions' &&
@@ -378,6 +383,24 @@ function currentProfileModal() {
   modal(/* HTML */ `
     <h2>個人設定</h2>
     ${appearanceSettings()}
+    <section class="app-icon-settings" aria-label="App 桌面圖示">
+      <strong>App 桌面圖示</strong>
+      <div class="app-icon-options" role="group" aria-label="選擇 App 圖示">
+        ${[
+          ['default', '預設', '/logo.png'],
+          ['christmas', '聖誕', '/logo_christmas.png?v=2'],
+        ]
+          .map(
+            ([value, label, src]) =>
+              `<button type="button" data-app-icon="${value}" aria-pressed="${value === (document.documentElement.dataset.appIcon || 'default')}"><img src="${src}" alt="" width="28" height="28" /><span>${label}</span></button>`,
+          )
+          .join('')}
+      </div>
+      <p class="subtle">
+        變更後，請刪除主畫面圖示並重新加入。
+        <a href="/install" data-install-help>教學 →</a>
+      </p>
+    </section>
     <section class="profile-settings-card">
       <div class="profile-settings-summary">
         <div class="profile-photo">
@@ -529,6 +552,7 @@ function currentProfileModal() {
         </div>
       </div>
       <p class="muted" data-push-status role="status">讀取通知設定…</p>
+      <p class="install-help-link"><a href="/install" data-install-help>加入主畫面教學 →</a></p>
       <div data-push-preferences></div>
       <details class="push-help">
         <summary>為什麼我收不到通知？</summary>
@@ -1681,6 +1705,12 @@ function trend() {
     </section>
   `;
 }
+function installationPage() {
+  return installGuide({
+    back: history.state?.installSource || '/sessions',
+    installed: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  });
+}
 function render() {
   if (!pageReady) return;
   const placeholder = $('#app .page-loading');
@@ -1693,24 +1723,26 @@ function render() {
   const lobbyHistory = $('.session-history');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
   const content =
-    route.page === 'sessions'
-      ? announcementBanner(
-          state.announcement,
-          expandedAnnouncementId === state.announcement?.id ? null : dismissedAnnouncement.get(),
-          { expanded: expandedAnnouncementId === state.announcement?.id },
-        ) + home()
-      : route.page === 'rankings'
-        ? rankings()
-        : route.page === 'payments'
-          ? renderPayments(paymentView, state, {
-              error: paymentError,
-              view: location.hash.slice(1),
-            })
-          : route.page === 'session'
-            ? sessionPage(route.id)
-            : route.page === 'player'
-              ? rankings(route.id)
-              : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
+    route.page === 'install'
+      ? installationPage()
+      : route.page === 'sessions'
+        ? announcementBanner(
+            state.announcement,
+            expandedAnnouncementId === state.announcement?.id ? null : dismissedAnnouncement.get(),
+            { expanded: expandedAnnouncementId === state.announcement?.id },
+          ) + home()
+        : route.page === 'rankings'
+          ? rankings()
+          : route.page === 'payments'
+            ? renderPayments(paymentView, state, {
+                error: paymentError,
+                view: location.hash.slice(1),
+              })
+            : route.page === 'session'
+              ? sessionPage(route.id)
+              : route.page === 'player'
+                ? rankings(route.id)
+                : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
   disposeChatFit();
   disposeQuoteCanvas();
   scoreRail.dispose();
@@ -1727,7 +1759,10 @@ function render() {
   disposeChatFit = fitSessionChat($('.chat-thread'));
   disposeAnnouncementScroll = enableAnnouncementScroll($('.announcement-banner'));
   scoreRail = mountSessionScoreRail($('.session-game-overview'));
-  document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
+  document.title =
+    route.page === 'install'
+      ? '加入主畫面 · Pei了U來 麻將館'
+      : `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
 }
 async function visitPage({ focusHeading = false } = {}) {
   const visit = ++pageVisit;
@@ -1754,6 +1789,10 @@ async function visitPage({ focusHeading = false } = {}) {
         performance.now(),
       ) || '<p class="empty" role="status">正在載入資料…</p>'),
   );
+  if (route.page === 'install') {
+    renderMainContent($('#app'), nav(null) + installationPage());
+    document.title = '加入主畫面 · Pei了U來 麻將館';
+  }
   scrollToPage();
   try {
     if (!(await refresh()) || visit !== pageVisit) return;
@@ -1763,7 +1802,7 @@ async function visitPage({ focusHeading = false } = {}) {
       heading.focus({ preventScroll: true });
     }
   } catch (error) {
-    if (visit !== pageVisit || pageReady) return;
+    if (visit !== pageVisit || pageReady || route.page === 'install') return;
     renderMainContent(
       $('#app'),
       nav(standaloneProfileView(route) ? null : route.section) +
@@ -1930,7 +1969,7 @@ function announcementEditor(draft = null) {
     previousVersion: state.announcement?.version || 0,
   };
   modal(
-    `<h2>${draft.id ? '編輯公告' : '發布公告'}</h2><form id="announcement-editor" novalidate><label for="announcement-message">訊息</label><textarea id="announcement-message" name="message" rows="4" maxlength="500" required placeholder="說點什麼吧…" aria-describedby="announcement-feedback">${esc(draft.message)}</textarea><p id="announcement-feedback" class="field-warning" role="alert" hidden></p>${draft.id ? '' : `<label class="checkbox-label"><input type="checkbox" name="sendPush" ${draft.sendPush ? 'checked' : ''} ${state.pushAvailable ? '' : 'disabled'}>同時發送推播${state.pushAvailable ? '' : '（目前無法使用）'}</label>`}<button type="submit" class="primary">預覽</button></form>`,
+    `<h2>${draft.id ? '編輯公告' : '發布公告'}</h2><form id="announcement-editor" novalidate><label for="announcement-message">訊息</label><textarea id="announcement-message" name="message" rows="4" maxlength="500" required placeholder="說點什麼吧…" aria-describedby="announcement-feedback">${esc(draft.message)}</textarea><p class="subtle announcement-format-help">支援 Markdown：**粗體**、清單、[安裝教學](/install)。連結會另開分頁。</p><p id="announcement-feedback" class="field-warning" role="alert" hidden></p>${draft.id ? '' : `<label class="checkbox-label"><input type="checkbox" name="sendPush" ${draft.sendPush ? 'checked' : ''} ${state.pushAvailable ? '' : 'disabled'}>同時發送推播${state.pushAvailable ? '' : '（目前無法使用）'}</label>`}<button type="submit" class="primary">預覽</button></form>`,
   );
   const input = $('#announcement-message'),
     feedback = $('#announcement-feedback');
@@ -2003,6 +2042,41 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-install-settings]')) {
+    try {
+      if (!state) await refresh();
+      currentProfileModal();
+    } catch (error) {
+      toast(error.message);
+    }
+    return;
+  }
+  const installHelp = e.target.closest('[data-install-help]');
+  if (installHelp && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+    e.preventDefault();
+    if (location.pathname === '/install') {
+      close();
+      return;
+    }
+    const context = {
+      installSource: location.pathname + location.search + location.hash,
+      installSettings: true,
+      installParentState: history.state,
+    };
+    close();
+    history.pushState(context, '', '/install');
+    await visitPage({ focusHeading: true });
+    return;
+  }
+  if (e.target.closest('[data-install-back]') && history.state?.installSettings) {
+    e.preventDefault();
+    const context = history.state;
+    history.replaceState(context.installParentState, '', context.installSource);
+    await visitPage();
+    currentProfileModal();
+    return;
+  }
+
   const announcementDismiss = e.target.closest('[data-announcement-dismiss]');
   if (announcementDismiss) {
     dismissedAnnouncement.dismiss(announcementDismiss.dataset.announcementDismiss);

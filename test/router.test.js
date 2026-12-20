@@ -108,6 +108,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     '/sessions/',
     '/rankings',
     '/payments',
+    '/install',
     '/sessions/legacy-2026-10-22',
     '/players/player-1',
   ]) {
@@ -167,10 +168,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 630);
-  assert.match(
-    html,
-    /rel="apple-touch-icon"\s+sizes="180x180"\s+href="\/apple-touch-icon-v2_christmas.png\?v=2"/,
-  );
+  assert.match(html, /rel="apple-touch-icon"\s+sizes="180x180"\s+href="\/apple-touch-icon-v2.png"/);
   const icon = await fetch(origin + '/apple-touch-icon-v2_christmas.png');
   assert.equal(icon.status, 200);
   assert.equal(icon.headers.get('content-type'), 'image/png');
@@ -186,12 +184,31 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   assert.equal(fallbackIcon.status, 200);
   assert.deepEqual(Buffer.from(await fallbackIcon.arrayBuffer()), originalPng);
   assert.notDeepEqual(iconPng, originalPng);
+  for (const name of [
+    'app-icon-picker',
+    'safari-page-menu',
+    'safari-share',
+    'safari-add-home',
+    'safari-confirm',
+  ]) {
+    const image = await fetch(origin + `/install/${name}.webp`);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/webp');
+    const metadata = await sharp(Buffer.from(await image.arrayBuffer())).metadata();
+    assert.ok(metadata.width > 0 && metadata.height > 0);
+  }
   const manifest = await (await fetch(origin + '/manifest.webmanifest')).json();
   assert.equal(manifest.id, '/');
   assert.equal(manifest.start_url, '/sessions');
   assert.equal(manifest.name, 'Pei了U來 麻將館');
   assert.equal(manifest.icons.length, 4);
-  for (const entry of manifest.icons) {
+  assert.ok(manifest.icons.every((entry) => !entry.src.includes('_christmas')));
+  const seasonalManifest = await (await fetch(origin + '/manifest_christmas.webmanifest')).json();
+  assert.equal(seasonalManifest.id, manifest.id);
+  assert.equal(seasonalManifest.start_url, manifest.start_url);
+  assert.equal(seasonalManifest.icons.length, 4);
+  assert.ok(seasonalManifest.icons.every((entry) => entry.src.includes('_christmas')));
+  for (const entry of [...manifest.icons, ...seasonalManifest.icons]) {
     const response = await fetch(origin + entry.src);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'image/png');
@@ -201,7 +218,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   }
   for (const size of [16, 32, 64]) {
     const path = `/favicon-${size}_christmas.png?v=2`;
-    assert.ok(html.includes(`href="${path}"`));
+    assert.ok(html.includes(`href="/favicon-${size}.png"`));
     const response = await fetch(origin + path);
     assert.equal(response.status, 200);
     const bytes = Buffer.from(await response.arrayBuffer());

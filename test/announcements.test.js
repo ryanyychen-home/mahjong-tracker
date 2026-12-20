@@ -1,3 +1,4 @@
+import { JSDOM } from 'jsdom';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -11,6 +12,8 @@ import {
   announcementDismissal,
   fitAnnouncementScroll,
 } from '../public/announcements-ui.js';
+
+globalThis.window = new JSDOM('').window;
 
 async function fixture(t, push = null) {
   const app = createApp({
@@ -224,7 +227,7 @@ test('announcement disclosure expands inline and removes the scrolling preview',
   assert.match(collapsed, /class="announcement-scroll-copy" aria-hidden="true"/);
   const expanded = announcementBanner(a, null, { expanded: true });
   assert.match(expanded, /aria-expanded="true"/);
-  assert.match(expanded, /First line\nSecond &lt;line&gt;/);
+  assert.match(expanded, /First line<br>Second &lt;line&gt;/);
   assert.doesNotMatch(
     expanded,
     /announcement-scroll-track|aria-haspopup|<dialog|class="announcement-full-message" hidden/,
