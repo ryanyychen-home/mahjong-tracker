@@ -359,10 +359,10 @@
   :root[data-season='christmas'] .welcome-heading::before {
     content: '';
     position: absolute;
-    top: -0.65em;
-    left: -0.18em;
-    width: 1.05em;
-    height: 0.79em;
+    top: -0.56em;
+    left: -0.28em;
+    width: 1.35em;
+    height: 1.02em;
     background: url('/christmas-santa-hat.svg') center / contain no-repeat;
     transform: rotate(-14deg);
     pointer-events: none;
@@ -398,7 +398,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     display: flow-root;
-    padding: var(--app-top-inset, env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    min-height: 100dvh;
   }
   @supports (-webkit-touch-callout: none) {
     @media (pointer: coarse) {
@@ -425,14 +425,15 @@
     z-index: -1;
     pointer-events: none;
     opacity: 0.65;
-    background-image: radial-gradient(circle, #fff 0 1.3px, transparent 1.9px), radial-gradient(circle, #fff 0 1.9px, transparent 2.4px), radial-gradient(circle, #fff 0 1.1px, transparent 1.7px);
-    background-size: 197px 263px, 307px 379px, 239px 347px;
+    mask-image: linear-gradient(to right, rgb(0 0 0 / 25%), #000 18%, #000 82%, rgb(0 0 0 / 25%));
+    background-image: url('/christmas-snowfall-1.svg'), url('/christmas-snowfall-2.svg'), url('/christmas-snowfall-3.svg');
+    background-size: 822px 789px, 1278px 1137px, 996px 1041px;
     background-position: 23px 17px, 111px 47px, 59px 139px;
     background-repeat: repeat;
   }
   @media (prefers-reduced-motion: no-preference) {
     :root[data-season='christmas'] body::after {
-      animation: christmas-snowfall 6s linear infinite;
+      animation: christmas-snowfall 15s linear infinite;
     }
   }
   @media (max-width: 640px) {
@@ -646,6 +647,7 @@
 @layer components {
   .site-shell {
     width: 100%;
+    padding: var(--app-top-inset, env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
   header {
     margin-inline: auto;
@@ -7468,10 +7470,10 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
     background-position: 23px 17px, 111px 47px, 59px 139px;
   }
   50% {
-    background-position: 33px 148.5px, 103px 236.5px, 65px 312.5px;
+    background-position: 53px 411.5px, 87px 615.5px, 77px 659.5px;
   }
   100% {
-    background-position: 23px 280px, 111px 426px, 59px 486px;
+    background-position: 23px 806px, 111px 1184px, 59px 1180px;
   }
 }
 @property --tw-rotate-x {
