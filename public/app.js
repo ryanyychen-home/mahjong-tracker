@@ -1999,7 +1999,6 @@ function announcementPreview(draft) {
             },
       ),
     draft.id ? '公告已更新。' : '公告已發布。',
-    returnToAnnouncementAdmin,
   );
 }
 function returnToAnnouncementAdmin() {
