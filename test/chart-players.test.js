@@ -109,3 +109,27 @@ test('selection is staged until Done, and Select All includes players outside th
   cancel.click();
   assert.equal(cancelled, true);
 });
+
+test('fuzzy chart search groups nearby names, preserves selections and keeps original legend styles', () => {
+  const roster = [
+    { id: 'ryan', name: 'Ryan' },
+    { id: 'other', name: 'Other' },
+    { id: 'literal', name: 'Ryna' },
+    { id: 'long', name: 'Ryna Chen' },
+  ];
+  const html = chartPlayerOptions(roster, new Set(['ryan', 'other']), style, 'Ryna');
+  assert.ok(
+    html.indexOf('data-picker-player="literal"') < html.indexOf('data-picker-player="long"'),
+  );
+  assert.ok(html.indexOf('data-picker-player="long"') < html.indexOf('相近姓名'));
+  assert.ok(html.indexOf('相近姓名') < html.indexOf('data-picker-player="ryan"'));
+  assert.ok(html.indexOf('data-picker-player="ryan"') < html.indexOf('已選取'));
+  assert.equal((html.match(/data-picker-player="ryan"/g) || []).length, 1);
+  assert.match(html, /data-picker-player="ryan"[^>]+checked/);
+  assert.match(html, /已選取[\s\S]*data-picker-player="other"/);
+  const fuzzyOnly = chartPlayerOptions(players, new Set(['g']), style, 'Grce');
+  assert.match(
+    fuzzyOnly,
+    /相近姓名[\s\S]*stroke="blue"[\s\S]*stroke-dasharray="1 5"[\s\S]*Grace Y/,
+  );
+});

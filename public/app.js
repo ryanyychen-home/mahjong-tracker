@@ -1,3 +1,4 @@
+import { searchPlayers } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
 import { mountSessionScoreRail } from './session-score-rail.js';
 import {
@@ -96,7 +97,7 @@ import {
   chartRangeControls,
 } from './chart-range.js';
 let chartRange = defaultChartRange();
-let chartRangePreset = '7';
+let chartRangePreset = '30';
 let paymentView = null,
   paymentError = '';
 let state,
@@ -795,22 +796,25 @@ function profileModal({ query = '' } = {}) {
   const search = $('#player-search');
   const updateChoices = () => {
     const name = search.value.trim();
-    const key = playerNameKey(name);
-    const matches = state.players.filter((player) => playerNameKey(player.name).includes(key));
+    const { exact, partial, approximate, canCreate } = searchPlayers(state.players, name);
+    const direct = [...exact, ...partial];
+    const count = direct.length + approximate.length;
     $('#player-search-status').textContent = name
-      ? matches.length
-        ? `找到 ${matches.length} 位玩家`
+      ? count
+        ? `找到 ${count} 位玩家`
         : '找不到符合的玩家。'
       : state.players.length
         ? `共 ${state.players.length} 位玩家`
         : '輸入姓名，建立第一位玩家。';
     $('#player-choices').innerHTML =
-      choices(matches) ||
-      (name
-        ? name.length <= 12
-          ? `<button type="button" class="choice primary" data-create-profile>建立「${esc(name)}」</button>`
-          : '<p class="negative">姓名最多 12 字。</p>'
-        : '');
+      choices(direct) +
+      (approximate.length
+        ? `<p class="player-search-group">相近姓名</p>${choices(approximate)}`
+        : '') +
+      (canCreate
+        ? `<button type="button" class="choice primary" data-create-profile>建立「${esc(name)}」</button>`
+        : '') +
+      (name.length > 12 && !count ? '<p class="negative">姓名最多 12 字。</p>' : '');
   };
   search.addEventListener('input', updateChoices);
   $('#player-choices').addEventListener('click', (event) => {
@@ -2620,6 +2624,12 @@ document.addEventListener('click', async (e) => {
       });
     }
     if (action === 'settle' || action === 'reopen') {
+      if (
+        !state.admin ||
+        (action === 'settle' && (s.status !== 'active' || sessionPhase(s) !== 'active')) ||
+        (action === 'reopen' && s.status !== 'settled')
+      )
+        return;
       const balance = s.participants.reduce((sum, p) => sum + (p.points ?? 0), 0);
       const rounds = s.participants.reduce((sum, p) => sum + (p.rounds ?? 0), 0);
       const unbalanced = action === 'settle' && balance !== 0;

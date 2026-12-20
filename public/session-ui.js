@@ -177,13 +177,18 @@ export function pointsFromForm(form) {
   if (!['win', 'loss'].includes(form.get('outcome'))) throw new Error('請選擇輸、贏或持平。');
   return (form.get('outcome') === 'loss' ? '-' : '') + value;
 }
-export function sessionStatus(s) {
+export function sessionStatus(s, { admin = false } = {}) {
   const settled = s.status === 'settled';
   const future = sessionPhase(s) === 'future';
   const icon = settled
     ? '<path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />'
     : '<circle cx="8" cy="8" r="3" fill="currentColor" />';
-  return `<span class="badge session-status ${settled ? 'settled' : ''} ${future ? 'future' : ''}"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg>${settled ? '已結算' : future ? '未來牌局' : '進行中'}</span>`;
+  const interactive = admin && !future;
+  const label = settled ? '已結算' : future ? '未來牌局' : '進行中';
+  const action = settled ? 'reopen' : 'settle';
+  const actionLabel = settled ? '重新開放牌局' : '結算牌局';
+  const tag = interactive ? 'button' : 'span';
+  return `<${tag} class="badge session-status ${settled ? 'settled' : ''} ${future ? 'future' : ''}${interactive ? ' session-status-action' : ''}"${interactive ? ` type="button" data-action="${action}" data-id="${esc(s.id)}" aria-label="${label}，${actionLabel}" title="${actionLabel}" aria-haspopup="dialog"` : ''}><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg>${label}</${tag}>`;
 }
 
 export function sessionHeading(
@@ -197,7 +202,7 @@ export function sessionHeading(
   } = {},
 ) {
   const title = esc(s.title || '日常牌局');
-  return `<div class="card-top ${detail ? 'session-detail-top' : ''}">${detail ? `<a href="${esc(back.href)}" class="back-button session-back" aria-label="${esc(back.label)}" title="${esc(back.label)}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : ''}<p class="eyebrow session-date">${esc(s.date)}${s.start_time ? `<span class="session-time">${esc(s.start_time)}</span>` : ''}</p>${sessionStatus(s)}</div>
+  return `<div class="card-top ${detail ? 'session-detail-top' : ''}">${detail ? `<a href="${esc(back.href)}" class="back-button session-back" aria-label="${esc(back.label)}" title="${esc(back.label)}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : ''}<p class="eyebrow session-date">${esc(s.date)}${s.start_time ? `<span class="session-time">${esc(s.start_time)}</span>` : ''}</p>${sessionStatus(s, { admin: detail && admin })}</div>
     <div class="session-title-row">${detail ? `<h1><span class="session-name" title="${title}">${title}</span></h1>` : `<h3><a href="/sessions/${esc(s.id)}">${title}</a></h3>`}
       ${canJoin ? `<button class="primary" data-action="join" data-id="${esc(s.id)}">${sessionPhase(s) === 'future' ? '預先加入' : '加入牌局'}</button>` : ''}
       ${canLeave ? `<button data-action="leave" data-id="${esc(s.id)}">退出牌局</button>` : ''}

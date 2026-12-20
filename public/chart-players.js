@@ -1,5 +1,6 @@
 import { escapeHtml as esc, playerTitle } from './ui.js';
 import { playerNameKey } from './player-name.js';
+import { searchPlayers } from './player-search.js';
 
 function lineSample(index, { colors, dash }) {
   const color = colors[index % colors.length];
@@ -11,32 +12,36 @@ function lineSample(index, { colors, dash }) {
 
 export function chartPlayerOptions(players, selected, style, query = '') {
   const key = playerNameKey(query);
-  const matches = [];
-  const selectedMatches = [];
-  const otherSelected = [];
-  for (const [index, player] of players.entries()) {
-    const checked = selected.has(player.id);
-    const matchesQuery = !key || playerNameKey(player.name).includes(key);
-    if (!matchesQuery && !checked) continue;
-    const row = `<label class="chart-picker-row">
+  const groups = searchPlayers(players, query);
+  const indices = new Map(players.map((player, index) => [player.id, index]));
+  const matchedIds = new Set(
+    [...groups.exact, ...groups.partial, ...groups.approximate].map((p) => p.id),
+  );
+  const row = (player) => `<label class="chart-picker-row">
       <span class="chart-choice">
-        <input type="checkbox" data-picker-player="${esc(player.id)}" aria-label="${esc(player.name)}" ${checked ? 'checked' : ''}/>
+        <input type="checkbox" data-picker-player="${esc(player.id)}" aria-label="${esc(player.name)}" ${selected.has(player.id) ? 'checked' : ''}/>
         <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m4 9 3 3 7-7"/></svg>
       </span>
-      ${lineSample(index, style)}
+      ${lineSample(indices.get(player.id), style)}
       <span>${esc(player.name)}${playerTitle(player)}</span>
     </label>`;
-    if (!key || !checked) matches.push(row);
-    else if (matchesQuery) selectedMatches.push(row);
-    else otherSelected.push(row);
-  }
-  const results =
-    [...matches, ...selectedMatches].join('') || '<p class="subtle">找不到符合的玩家。</p>';
+  const rows = (group) =>
+    (key
+      ? [...group.filter((p) => !selected.has(p.id)), ...group.filter((p) => selected.has(p.id))]
+      : group
+    )
+      .map(row)
+      .join('');
+  const matches =
+    rows(groups.exact) +
+    rows(groups.partial) +
+    (groups.approximate.length
+      ? `<p class="chart-picker-group">相近姓名</p>${rows(groups.approximate)}`
+      : '');
+  const others = players.filter((p) => selected.has(p.id) && !matchedIds.has(p.id));
   return (
-    results +
-    (otherSelected.length
-      ? `<p class="chart-picker-group">已選取</p>${otherSelected.join('')}`
-      : '')
+    (matches || '<p class="subtle">找不到符合的玩家。</p>') +
+    (others.length ? `<p class="chart-picker-group">已選取</p>${others.map(row).join('')}` : '')
   );
 }
 

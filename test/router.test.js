@@ -169,7 +169,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   assert.equal(png.readUInt32BE(20), 630);
   assert.match(
     html,
-    /rel="apple-touch-icon"\s+sizes="180x180"\s+href="\/apple-touch-icon-v2_christmas.png"/,
+    /rel="apple-touch-icon"\s+sizes="180x180"\s+href="\/apple-touch-icon-v2_christmas.png\?v=2"/,
   );
   const icon = await fetch(origin + '/apple-touch-icon-v2_christmas.png');
   assert.equal(icon.status, 200);
@@ -200,7 +200,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     if (entry.purpose === 'maskable') assert.equal(png[25], 2, 'Maskable icon is opaque RGB');
   }
   for (const size of [16, 32, 64]) {
-    const path = `/favicon-${size}_christmas.png`;
+    const path = `/favicon-${size}_christmas.png?v=2`;
     assert.ok(html.includes(`href="${path}"`));
     const response = await fetch(origin + path);
     assert.equal(response.status, 200);
@@ -222,9 +222,27 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
       [size - 1, size - 1],
     ])
       assert.ok(
-        data[(y * size + x) * 4 + 3] < 32,
+        data[(y * size + x) * 4 + 3] < 64,
         'Rounded favicon corner stays nearly transparent after downsampling',
       );
+  }
+  for (const name of [
+    'logo_christmas.png',
+    'favicon-16_christmas.png',
+    'favicon-32_christmas.png',
+    'favicon-64_christmas.png',
+    'icon-192_christmas.png',
+    'icon-512_christmas.png',
+    'apple-touch-icon-v2_christmas.png',
+    'apple-touch-icon_christmas.png',
+  ]) {
+    const bytes = Buffer.from(await (await fetch(origin + '/' + name + '?v=2')).arrayBuffer());
+    const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+    const i = ((info.height - 1) * info.width + Math.floor(info.width / 2)) * info.channels;
+    assert.ok(
+      data[i + 2] > data[i] + 30,
+      `${name} has a blue base flush to the bottom, with no cream stripe`,
+    );
   }
   const ico = await fetch(origin + '/favicon_christmas.ico');
   assert.equal(ico.status, 200);

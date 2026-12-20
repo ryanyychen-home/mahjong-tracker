@@ -8,11 +8,11 @@ import {
   chartRangeControls,
 } from '../public/chart-range.js';
 
-test('default range includes today plus the prior six calendar days, across month, leap and DST boundaries', () => {
-  assert.deepEqual(defaultChartRange('2026-12-05'), { from: '2026-11-29', to: '2026-12-05' });
-  assert.deepEqual(defaultChartRange('2024-03-10'), { from: '2024-03-04', to: '2024-03-10' });
-  assert.deepEqual(defaultChartRange('2024-03-03'), { from: '2024-02-26', to: '2024-03-03' });
-  assert.deepEqual(defaultChartRange('2027-01-05'), { from: '2026-12-30', to: '2027-01-05' });
+test('default range includes today plus the prior 29 calendar days, across month, leap and DST boundaries', () => {
+  assert.deepEqual(defaultChartRange('2026-12-05'), { from: '2026-11-06', to: '2026-12-05' });
+  assert.deepEqual(defaultChartRange('2024-03-10'), { from: '2024-02-10', to: '2024-03-10' });
+  assert.deepEqual(defaultChartRange('2024-03-03'), { from: '2024-02-03', to: '2024-03-03' });
+  assert.deepEqual(defaultChartRange('2027-01-05'), { from: '2026-12-07', to: '2027-01-05' });
 });
 
 test('quick choices cover 7, 14, 30 days or all recorded sessions and expose their selected state', () => {
@@ -35,7 +35,7 @@ test('quick choices cover 7, 14, 30 days or all recorded sessions and expose the
   assert.throws(() => presetChartRange('3'));
   const html = chartRangeControls(defaultChartRange('2026-12-05'));
   assert.equal((html.match(/data-chart-preset=/g) || []).length, 4);
-  assert.match(html, /data-chart-preset="7" aria-pressed="true"/);
+  assert.match(html, /data-chart-preset="30" aria-pressed="true"/);
   assert.doesNotMatch(
     chartRangeControls(defaultChartRange('2026-12-05'), null),
     /aria-pressed="true"/,
@@ -75,7 +75,7 @@ test('invalid dates and reversed ranges are rejected; controls expose two labell
     assert.throws(() => validateChartRange(range));
   const html = chartRangeControls(defaultChartRange('2026-12-05'));
   assert.match(html, /for="chart-date-from"/);
-  assert.match(html, /value="2026-11-29"/);
+  assert.match(html, /value="2026-11-06"/);
   assert.match(html, /for="chart-date-to"/);
   assert.match(html, /value="2026-12-05"/);
 });

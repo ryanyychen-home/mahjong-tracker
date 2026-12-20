@@ -55,6 +55,10 @@ npm run build:css # Rebuild styles after UI changes
 
 Built with Node.js, SQLite, and Tailwind CSS. The rounded Chinese font is [Huninn](public/Huninn-OFL.txt).
 
+## Player search
+
+Player selection and chart search share typo-tolerant name matching. Exact names appear first, then partial matches, then **相近姓名**. Search ignores case, whitespace, and full-width differences. Latin queries of 3–7 letters allow one insertion, deletion, replacement, or adjacent swap; longer names allow two errors when both names have at least eight letters. Chinese names and queries shorter than three letters use exact/partial matching only. Only approximate matches do not prevent creating a distinct player. Duplicate-name validation remains unchanged.
+
 ## Announcements
 
 Long-press **個人設定** while in admin mode and choose **管理公告**. Publish a plain-text message with a preview; only one announcement is active at a time. Everyone sees its compact homepage banner. **移除公告** removes it for everyone; **不再顯示** hides that announcement on the current device. Edits retain dismissal, while a newly published announcement appears again. No read tracking is collected.

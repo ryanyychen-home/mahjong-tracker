@@ -373,10 +373,11 @@
   :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card)::before {
     content: '';
     position: absolute;
-    inset: -8px 10px auto;
-    height: 22px;
+    inset: auto -1px -1px;
+    height: 30px;
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
     background: url('/christmas-snow-cap.svg') center / 100% 100% no-repeat;
-    filter: drop-shadow(0 1px 1px rgb(93 139 166 / 20%));
     pointer-events: none;
   }
   body {
@@ -1160,7 +1161,7 @@
   }
   .welcome-profile-link {
     border-radius: 0.25rem;
-    color: inherit;
+    color: var(--lavender-ink);
     text-decoration-color: var(--lavender-ink);
     @supports (color: color-mix(in lab, red, red)) {
       text-decoration-color: color-mix(in oklab, var(--lavender-ink) 50%, transparent);
@@ -2411,6 +2412,22 @@
     display: inline-flex;
     align-items: center;
     gap: calc(var(--spacing) * 1.5);
+  }
+  .session-status-action {
+    margin: 0px;
+    min-height: 0px;
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+    --tw-shadow: 0 0 #0000;
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .session-status-action:hover {
+    background-color: var(--mint);
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
+  }
+  .session-status-action.settled:hover {
+    background-color: var(--lavender);
   }
   .session-status svg {
     width: calc(var(--spacing) * 3.5);
@@ -4789,7 +4806,7 @@
       border-bottom-width: 0px;
     }
   }
-  .chart-picker-group {
+  .player-search-group, .chart-picker-group {
     margin: 0px;
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
@@ -7412,7 +7429,7 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   }
 }
 @media (pointer: coarse), (max-width: 639px) {
-  :is( .zelle-copy, .profile-name-edit, .close, .payment-reminder, .announcement-dismiss, .push-test-button, .session-score-action, button.notification-switch )::before {
+  :is( .zelle-copy, .profile-name-edit, .close, .payment-reminder, .announcement-dismiss, .push-test-button, .session-score-action, .session-status-action, button.notification-switch )::before {
     content: '';
     position: absolute;
     top: 50%;

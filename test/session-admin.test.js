@@ -5,7 +5,7 @@ import {
   sessionAdminPlayerPicker,
   sessionScoreTools,
 } from '../public/session-admin.js';
-import { renderSession, sessionSettingsPanel } from '../public/session-ui.js';
+import { renderSession, sessionSettingsPanel, sessionStatus } from '../public/session-ui.js';
 
 const session = {
   id: 's',
@@ -39,7 +39,7 @@ const state = {
   ],
 };
 
-test('one session edit button opens settings and lifecycle actions while score icons stay above the table', () => {
+test('one edit button opens settings and deletion while the status badge handles settlement', () => {
   const html = renderSession(session, state, { amount: String });
   const overview = html
     .split('id="session-panel-overview"')[1]
@@ -59,14 +59,15 @@ test('one session edit button opens settings and lifecycle actions while score i
   assert.match(games, /data-action="add-player"/);
   assert.match(games, /<table/);
   assert.doesNotMatch(games, /位玩家 · 單位/);
-  assert.doesNotMatch(html, /session-admin-controls|data-action="settle"|data-action="delete"/);
+  assert.doesNotMatch(html, /session-admin-controls|data-action="delete"/);
+  assert.match(header, /<button[^>]+session-status-action[^>]+data-action="settle"/);
   assert.equal((header.match(/data-action="settings"/g) || []).length, 1);
   assert.doesNotMatch(header, /data-action="rename"|data-action="date"/);
   const settings = sessionSettingsPanel(session, state);
   assert.match(settings, /name="title"/);
   assert.match(settings, /name="date"/);
   assert.match(settings, /name="startTime"/);
-  assert.match(settings, /data-action="settle"/);
+  assert.doesNotMatch(settings, /data-action="settle"|data-action="reopen"/);
   assert.doesNotMatch(settings, /管理員控制/);
   assert.match(settings, /data-action="delete"/);
   assert.equal(sessionSettingsPanel(session, { ...state, admin: false }), '');
@@ -129,13 +130,17 @@ test('future, settled, empty and unauthorized sessions only expose appropriate a
   const settled = { ...session, status: 'settled' };
   assert.equal(sessionScoreTools(settled, state), '');
   const settledSettings = sessionSettingsPanel(settled, state);
-  assert.match(settledSettings, /data-action="reopen"/);
+  assert.doesNotMatch(settledSettings, /data-action="reopen"/);
+  assert.match(
+    renderSession(settled, state, { amount: String }),
+    /session-status-action[^>]+data-action="reopen"/,
+  );
   assert.doesNotMatch(settledSettings, /name="total"|name="multiplier"/);
   assert.match(renderSession(settled, state, { amount: String }), /data-action="settings"/);
   assert.match(sessionScoreTools(future, state), /pick-remove-player/);
   assert.doesNotMatch(sessionScoreTools(future, state), /pick-edit-result|pick-delete-result/);
   assert.equal(sessionScoreTools(session, { ...state, admin: false }), '');
-  assert.match(sessionAdminControls(settled, state), /data-action="reopen"/);
+  assert.doesNotMatch(sessionAdminControls(settled, state), /data-action="reopen"/);
   assert.doesNotMatch(
     sessionAdminControls(settled, state),
     /pick-edit-result|pick-remove-player|data-action="settings"/,
@@ -150,4 +155,19 @@ test('future, settled, empty and unauthorized sessions only expose appropriate a
   const page = renderSession(future, state, { amount: String });
   assert.match(page, /累積戰績/);
   assert.match(page, /連勝|勝/);
+});
+
+test('status badges are actionable only for admins on an active or settled session', () => {
+  assert.doesNotMatch(sessionStatus(session), /<button|data-action/);
+  assert.doesNotMatch(
+    renderSession(session, { ...state, admin: false }, { amount: String }),
+    /data-action="settle"|data-action="reopen"/,
+  );
+  const future = { ...session, date: '2099-01-01' };
+  assert.doesNotMatch(sessionStatus(future, { admin: true }), /<button|data-action/);
+  assert.doesNotMatch(renderSession(future, state, { amount: String }), /data-action="settle"/);
+  const status = sessionStatus(session, { admin: true });
+  assert.match(status, /type="button"/);
+  assert.match(status, /aria-haspopup="dialog"/);
+  assert.match(status, /aria-label="進行中，結算牌局"/);
 });

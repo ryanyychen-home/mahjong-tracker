@@ -143,10 +143,11 @@
   :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card)::before {
     content: '';
     position: absolute;
-    inset: -8px 10px auto;
-    height: 22px;
+    inset: auto -1px -1px;
+    height: 30px;
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
     background: url('/christmas-snow-cap.svg') center / 100% 100% no-repeat;
-    filter: drop-shadow(0 1px 1px rgb(93 139 166 / 20%));
     pointer-events: none;
   }
 
@@ -565,7 +566,7 @@
     @apply shrink-0;
   }
   .welcome-profile-link {
-    @apply rounded text-inherit decoration-lavender-ink/50 underline-offset-4 hover:underline;
+    @apply rounded text-lavender-ink decoration-lavender-ink/50 underline-offset-4 hover:underline;
   }
   .welcome-heading {
     @apply text-welcome-heading leading-tight;
@@ -1085,6 +1086,17 @@
   }
   .session-status {
     @apply inline-flex items-center gap-1.5;
+  }
+  .session-status-action {
+    @apply m-0 min-h-0 border-0 shadow-none;
+  }
+  .session-status-action:hover {
+    background-color: var(--mint);
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
+  }
+  .session-status-action.settled:hover {
+    background-color: var(--lavender);
   }
   .session-status svg {
     @apply size-3.5 shrink-0;
@@ -2112,6 +2124,7 @@
   .chart-picker-row {
     @apply m-0 flex min-h-11 items-center gap-2 border-b border-line px-1 last:border-b-0;
   }
+  .player-search-group,
   .chart-picker-group {
     @apply m-0 border-b border-line px-1 pt-3 pb-1 text-xs text-muted;
   }
@@ -3845,6 +3858,7 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
     .announcement-dismiss,
     .push-test-button,
     .session-score-action,
+    .session-status-action,
     button.notification-switch
   )::before {
     content: '';

@@ -8,8 +8,6 @@ export function sessionAdminControls(session, state) {
   const button = (action, label, extra = '') =>
     `<button type="button" data-action="${action}" data-id="${esc(session.id)}" ${extra}>${label}</button>`;
   return `<section class="session-admin-controls" aria-label="牌局操作"><div class="session-admin-actions">
-    ${active && !future ? button('settle', '結算牌局', 'class="primary"') : ''}
-    ${!active ? button('reopen', '重新開放牌局') : ''}
     ${button('delete', future ? '刪除未來牌局' : active ? '刪除進行中的牌局' : '刪除牌局紀錄', 'class="danger-text"')}
   </div></section>`;
 }
