@@ -4309,7 +4309,8 @@
     overflow-wrap: anywhere;
   }
   .card.session-chat {
-    margin-block: calc(var(--spacing) * 5);
+    margin-top: calc(var(--spacing) * 5);
+    margin-bottom: 0px;
     overflow: hidden;
     padding: 0px;
   }
@@ -5697,8 +5698,7 @@
     text-underline-offset: 2px;
   }
   .chat-thread {
-    max-height: 28rem;
-    min-height: calc(var(--spacing) * 56);
+    min-height: 0px;
     overflow-y: auto;
     overscroll-behavior: contain;
     background-color: var(--canvas);
@@ -5711,6 +5711,7 @@
     @media (width >= 40rem) {
       padding-inline: calc(var(--spacing) * 5);
     }
+    height: max( 10rem, calc(100dvh - var(--chat-top, 25rem) - 26px - env(safe-area-inset-bottom, 0px)) );
   }
   .chat-game-group {
     margin-bottom: calc(var(--spacing) * 6);

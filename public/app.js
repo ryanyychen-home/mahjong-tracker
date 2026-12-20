@@ -1,3 +1,4 @@
+import { fitSessionChat } from './session-chat.js';
 import { mountSessionScoreRail } from './session-score-rail.js';
 import {
   announcementBanner,
@@ -111,6 +112,7 @@ let lobbyHistoryExpanded = false;
 let refreshingApp = false;
 const loadedAssetVersion = new URL(import.meta.url).searchParams.get('v');
 let disposeQuoteCanvas = () => {};
+let disposeChatFit = () => {};
 let disposeAnnouncementScroll = () => {};
 const recordOrder = new Map();
 const sessionScoreViews = new Map();
@@ -1706,6 +1708,7 @@ function render() {
             : route.page === 'player'
               ? rankings(route.id)
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
+  disposeChatFit();
   disposeQuoteCanvas();
   scoreRail.dispose();
   disposeAnnouncementScroll();
@@ -1716,6 +1719,7 @@ function render() {
   if (route.page === 'sessions' && lobbyHistoryExpanded && $('.session-history'))
     $('.session-history').open = true;
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
+  disposeChatFit = fitSessionChat($('.chat-thread'));
   disposeAnnouncementScroll = enableAnnouncementScroll($('.announcement-banner'));
   scoreRail = mountSessionScoreRail($('.session-game-overview'));
   document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
@@ -1729,6 +1733,7 @@ async function visitPage({ focusHeading = false } = {}) {
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
   pageLoading = true;
   pageReady = false;
+  disposeChatFit();
   disposeQuoteCanvas();
   disposeQuoteCanvas = () => {};
   scoreRail.dispose();

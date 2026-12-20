@@ -46,3 +46,25 @@ export function sessionChatShell(session, state) {
     </section>
   `;
 }
+
+// Keep the thread inside the viewport without moving the session header or tabs.
+export function fitSessionChat(thread) {
+  if (!thread) return () => {};
+  const update = () => {
+    if (!thread.getClientRects().length) return;
+    const top = Math.round(thread.getBoundingClientRect().top + window.scrollY);
+    thread.style.setProperty('--chat-top', `${top}px`);
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(thread);
+  for (const element of document.querySelectorAll(
+    'header, .tabs, .session-detail-card, .session-views',
+  ))
+    observer.observe(element);
+  window.addEventListener('resize', update);
+  update();
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('resize', update);
+  };
+}

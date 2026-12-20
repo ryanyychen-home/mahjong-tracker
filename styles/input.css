@@ -1892,7 +1892,7 @@
     @apply mt-1 mb-0 wrap-anywhere;
   }
   .card.session-chat {
-    @apply my-5 overflow-hidden p-0;
+    @apply mt-5 mb-0 overflow-hidden p-0;
   }
   .game-selector {
     @apply m-0 min-w-0 border-0 p-0;
@@ -2511,7 +2511,11 @@
     @apply text-lavender-ink underline underline-offset-2;
   }
   .chat-thread {
-    @apply max-h-[28rem] min-h-56 overflow-y-auto overscroll-contain bg-canvas/35 px-3 py-3 outline-offset-[-3px] sm:px-5;
+    @apply min-h-0 overflow-y-auto overscroll-contain bg-canvas/35 px-3 py-3 outline-offset-[-3px] sm:px-5;
+    height: max(
+      10rem,
+      calc(100dvh - var(--chat-top, 25rem) - 26px - env(safe-area-inset-bottom, 0px))
+    );
   }
   .chat-game-group {
     @apply mb-6 last:mb-0;
