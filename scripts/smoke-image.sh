@@ -20,14 +20,27 @@ done
 docker exec -i "$container" node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import sharp from 'sharp';
 assert.equal(process.getuid(), 1000);
 const origin = 'http://127.0.0.1:3000';
-for (const path of ['/api/health', '/api/state', '/api/payments', '/sessions', '/rankings', '/payments',
-  ...readdirSync('/app/public').map(file => '/' + file)]) {
+const publicRoot = '/app/public';
+function publicFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return publicFiles(path);
+    return entry.isFile() ? ['/' + relative(publicRoot, path).split(sep).join('/')] : [];
+  });
+}
+for (const path of ['/api/health', '/api/state', '/api/payments', '/sessions', '/rankings', '/payments', '/install',
+  ...publicFiles(publicRoot)]) {
   const response = await fetch(origin + path);
   assert.equal(response.status, 200, path);
   assert.ok((await response.arrayBuffer()).byteLength, path);
+}
+for (const path of ['/vendor', '/vendor/']) {
+  const response = await fetch(origin + path);
+  assert.equal(response.status, 404, path);
 }
 const manifest = await (await fetch(origin + '/manifest.webmanifest')).json();
 assert.equal(manifest.scope, '/');

@@ -128,11 +128,16 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     if (path === '/payments') assert.match(html, /skeleton-payment-summary/);
     if (path === '/players/player-1') assert.match(html, /skeleton-profile/);
   }
-  for (const path of ['/missing.js', '/api/missing', '/unknown-page']) {
+  for (const path of ['/missing.js', '/api/missing', '/unknown-page', '/vendor', '/vendor/']) {
     const response = await fetch(origin + path);
     assert.equal(response.status, 404, path);
     assert.doesNotMatch(response.headers.get('content-type') || '', /text\/html/);
     assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
+  for (const path of ['/vendor/marked.js', '/vendor/dompurify.js']) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type'), /javascript/);
   }
   const module = await fetch(origin + '/router.js');
   assert.equal(module.status, 200);

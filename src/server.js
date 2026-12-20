@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
-import { readFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playerNameKey } from '../public/player-name.js';
@@ -194,7 +194,7 @@ export function createApp({
           !path.startsWith(resolve(root, 'public') + '/')
         )
           fail(404, '找不到頁面。');
-        if (!existsSync(path)) fail(404, '找不到頁面。');
+        if (!existsSync(path) || !statSync(path).isFile()) fail(404, '找不到頁面。');
         res.setHeader(
           'Content-Type',
           {
