@@ -343,6 +343,42 @@
     --chart-9: #c79f85;
     --chart-10: #ccd2e0;
   }
+  :root[data-season='christmas'] {
+    --season-pattern: url('/christmas-light.svg');
+  }
+  :root[data-season='christmas'][data-theme='dark'] {
+    --season-pattern: url('/christmas-dark.svg');
+  }
+  :root[data-season='christmas'] .welcome-heading {
+    position: relative;
+    margin-top: 0.65em;
+  }
+  :root[data-season='christmas'] .welcome-heading::before {
+    content: '';
+    position: absolute;
+    top: -0.65em;
+    left: -0.18em;
+    width: 1.05em;
+    height: 0.79em;
+    background: url('/christmas-santa-hat.svg') center / contain no-repeat;
+    transform: rotate(-14deg);
+    pointer-events: none;
+  }
+  :root[data-season='christmas'] .brand-logo {
+    border-radius: 16%;
+  }
+  :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card) {
+    position: relative;
+  }
+  :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card)::before {
+    content: '';
+    position: absolute;
+    inset: -8px 10px auto;
+    height: 22px;
+    background: url('/christmas-snow-cap.svg') center / 100% 100% no-repeat;
+    filter: drop-shadow(0 1px 1px rgb(93 139 166 / 20%));
+    pointer-events: none;
+  }
   body {
     isolation: isolate;
     margin: 0px;
@@ -371,12 +407,29 @@
     content: '';
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: -2;
     pointer-events: none;
-    background-image: linear-gradient(var(--page-tint), var(--page-tint)), var(--tile-pattern);
+    background-image: var(--season-pattern, none), linear-gradient(var(--page-tint), var(--page-tint)), var(--tile-pattern);
     background-size: 800px 867px;
     background-repeat: repeat;
     background-position: center top;
+  }
+  :root[data-season='christmas'] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.65;
+    background-image: radial-gradient(circle, #fff 0 1px, transparent 1.6px), radial-gradient(circle, #fff 0 1.5px, transparent 2px), radial-gradient(circle, #fff 0 0.8px, transparent 1.4px);
+    background-size: 197px 263px, 307px 379px, 239px 347px;
+    background-position: 23px 17px, 111px 47px, 59px 139px;
+    background-repeat: repeat;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-season='christmas'] body::after {
+      animation: christmas-snowfall 6s linear infinite;
+    }
   }
   @media (max-width: 640px) {
     body::before {
@@ -597,12 +650,16 @@
     justify-content: space-between;
     gap: calc(var(--spacing) * 4);
     padding-inline: calc(var(--spacing) * 4);
-    padding-block: calc(var(--spacing) * 5);
+    padding-top: calc(var(--spacing) * 5);
+    padding-bottom: calc(var(--spacing) * 3);
     @media (width >= 40rem) {
       padding-inline: calc(var(--spacing) * 7);
     }
     @media (width >= 40rem) {
-      padding-block: calc(var(--spacing) * 6);
+      padding-top: calc(var(--spacing) * 6);
+    }
+    @media (width >= 40rem) {
+      padding-bottom: calc(var(--spacing) * 4);
     }
     flex-wrap: wrap;
   }
@@ -727,13 +784,10 @@
   }
   main {
     margin-inline: auto;
-    margin-top: calc(var(--spacing) * 4);
+    margin-top: 0px;
     margin-bottom: calc(var(--spacing) * 6);
     min-height: 70vh;
     padding-inline: calc(var(--spacing) * 4);
-    @media (width >= 40rem) {
-      margin-top: calc(var(--spacing) * 6);
-    }
     @media (width >= 40rem) {
       padding-inline: calc(var(--spacing) * 7);
     }
@@ -1278,7 +1332,8 @@
     line-height: calc(var(--spacing) * 5);
   }
   .tabs {
-    margin-block: calc(var(--spacing) * 7);
+    margin-top: calc(var(--spacing) * 4);
+    margin-bottom: calc(var(--spacing) * 7);
     display: flex;
     gap: calc(var(--spacing) * 3);
     border-bottom-style: var(--tw-border-style);
@@ -6111,11 +6166,6 @@
       line-height: var(--tw-leading, var(--text-xs--line-height));
       white-space: nowrap;
     }
-    .welcome-intro .eyebrow {
-      font-size: 9px;
-      --tw-tracking: 1.5px;
-      letter-spacing: 1.5px;
-    }
     .welcome-intro .welcome-heading {
       font-size: var(--text-2xl);
       line-height: var(--tw-leading, var(--text-2xl--line-height));
@@ -6133,11 +6183,11 @@
       line-height: var(--tw-leading, var(--text-xl--line-height));
     }
     header {
-      padding-block: calc(var(--spacing) * 4);
       display: grid;
       grid-template-columns: minmax(0,1fr) auto;
       gap: calc(var(--spacing) * 2);
-      padding-block: calc(var(--spacing) * 3);
+      padding-top: calc(var(--spacing) * 3);
+      padding-bottom: calc(var(--spacing) * 2);
     }
     .brand {
       grid-column-start: 1;
@@ -6179,11 +6229,8 @@
       padding-inline: calc(var(--spacing) * 2);
       font-size: 11px;
     }
-    main {
-      margin-top: calc(var(--spacing) * 2);
-    }
     .tabs {
-      margin-block: calc(var(--spacing) * 5);
+      margin-bottom: calc(var(--spacing) * 5);
     }
     .intro {
       margin-bottom: calc(var(--spacing) * 5);
@@ -7382,6 +7429,17 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   *, *::before, *::after {
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+@keyframes christmas-snowfall {
+  0% {
+    background-position: 23px 17px, 111px 47px, 59px 139px;
+  }
+  50% {
+    background-position: 33px 148.5px, 103px 236.5px, 65px 312.5px;
+  }
+  100% {
+    background-position: 23px 280px, 111px 426px, 59px 486px;
   }
 }
 @property --tw-rotate-x {

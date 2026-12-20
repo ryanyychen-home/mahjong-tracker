@@ -888,7 +888,6 @@ function home() {
   return /* HTML */ `
     <div class="intro welcome-intro">
       <div>
-        <div class="eyebrow">THE MAHJONG JOURNAL</div>
         <h1 class="welcome-heading">
           ${me
             ? `<a class="welcome-profile-link" href="/rankings#profile" aria-label="查看${esc(me.name)}的戰績">${esc(me.name)}</a>，上桌了。`

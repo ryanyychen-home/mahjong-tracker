@@ -1,0 +1,18 @@
+/* Original background rules, before Christmas theming. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: linear-gradient(var(--page-tint), var(--page-tint)), var(--tile-pattern);
+  background-size: 800px 867px;
+  background-repeat: repeat;
+  background-position: center top;
+}
+
+@media (max-width: 640px) {
+  body::before {
+    background-size: 360px 390px;
+  }
+}

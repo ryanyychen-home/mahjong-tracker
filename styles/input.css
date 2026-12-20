@@ -112,6 +112,44 @@
     --chart-10: #ccd2e0;
   }
 
+  :root[data-season='christmas'] {
+    --season-pattern: url('/christmas-light.svg');
+  }
+  :root[data-season='christmas'][data-theme='dark'] {
+    --season-pattern: url('/christmas-dark.svg');
+  }
+
+  :root[data-season='christmas'] .welcome-heading {
+    position: relative;
+    margin-top: 0.65em;
+  }
+  :root[data-season='christmas'] .welcome-heading::before {
+    content: '';
+    position: absolute;
+    top: -0.65em;
+    left: -0.18em;
+    width: 1.05em;
+    height: 0.79em;
+    background: url('/christmas-santa-hat.svg') center / contain no-repeat;
+    transform: rotate(-14deg);
+    pointer-events: none;
+  }
+  :root[data-season='christmas'] .brand-logo {
+    border-radius: 16%;
+  }
+  :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card) {
+    position: relative;
+  }
+  :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card)::before {
+    content: '';
+    position: absolute;
+    inset: -8px 10px auto;
+    height: 22px;
+    background: url('/christmas-snow-cap.svg') center / 100% 100% no-repeat;
+    filter: drop-shadow(0 1px 1px rgb(93 139 166 / 20%));
+    pointer-events: none;
+  }
+
   body {
     @apply isolate m-0 bg-canvas font-sans leading-relaxed font-normal tracking-[0.02em] text-ink antialiased;
     display: flow-root;
@@ -133,12 +171,41 @@
     content: '';
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: -2;
     pointer-events: none;
-    background-image: linear-gradient(var(--page-tint), var(--page-tint)), var(--tile-pattern);
+    background-image:
+      var(--season-pattern, none), linear-gradient(var(--page-tint), var(--page-tint)),
+      var(--tile-pattern);
     background-size: 800px 867px;
     background-repeat: repeat;
     background-position: center top;
+  }
+
+  :root[data-season='christmas'] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.65;
+    background-image:
+      radial-gradient(circle, #fff 0 1px, transparent 1.6px),
+      radial-gradient(circle, #fff 0 1.5px, transparent 2px),
+      radial-gradient(circle, #fff 0 0.8px, transparent 1.4px);
+    background-size:
+      197px 263px,
+      307px 379px,
+      239px 347px;
+    background-position:
+      23px 17px,
+      111px 47px,
+      59px 139px;
+    background-repeat: repeat;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-season='christmas'] body::after {
+      animation: christmas-snowfall 6s linear infinite;
+    }
   }
 
   @media (max-width: 640px) {
@@ -256,7 +323,7 @@
     @apply w-full;
   }
   header {
-    @apply mx-auto flex items-center justify-between gap-4 px-4 py-5 sm:px-7 sm:py-6;
+    @apply mx-auto flex items-center justify-between gap-4 px-4 pt-5 pb-3 sm:px-7 sm:pt-6 sm:pb-4;
   }
   header {
     @apply flex-wrap;
@@ -304,7 +371,7 @@
     @apply size-16 shrink-0 object-contain;
   }
   main {
-    @apply mx-auto mt-4 mb-6 min-h-[70vh] px-4 sm:mt-6 sm:px-7;
+    @apply mx-auto mt-0 mb-6 min-h-[70vh] px-4 sm:px-7;
   }
   .eyebrow {
     @apply text-[11px] font-bold tracking-[3px] text-lavender-ink;
@@ -556,7 +623,7 @@
     @apply mt-1 mb-0 leading-5;
   }
   .tabs {
-    @apply my-7 flex gap-3 border-b border-line text-[13px] sm:gap-6 sm:text-sm;
+    @apply mt-4 mb-7 flex gap-3 border-b border-line text-[13px] sm:gap-6 sm:text-sm;
   }
   .tabs a {
     @apply border-b-2 border-transparent px-0.5 pb-3.5 text-muted;
@@ -2712,9 +2779,6 @@
     .welcome-intro > button {
       @apply mt-7 px-2.5 text-xs whitespace-nowrap;
     }
-    .welcome-intro .eyebrow {
-      @apply text-[9px] tracking-[1.5px];
-    }
     .welcome-intro .welcome-heading {
       @apply text-2xl;
     }
@@ -2729,10 +2793,7 @@
       @apply text-xl;
     }
     header {
-      @apply py-4;
-    }
-    header {
-      @apply grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-3;
+      @apply grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-3 pb-2;
     }
     .brand {
       @apply col-start-1 row-start-1 min-w-0 gap-2 overflow-hidden text-lg tracking-normal;
@@ -2752,11 +2813,8 @@
     #identity {
       @apply col-start-2 row-start-1 min-h-10 max-w-[72px] px-2 text-[11px];
     }
-    main {
-      @apply mt-2;
-    }
     .tabs {
-      @apply my-5;
+      @apply mb-5;
     }
     .intro {
       @apply mb-5;
@@ -3807,5 +3865,27 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   *::after {
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Each layer moves one complete tile height so the snow loops without a jump. */
+@keyframes christmas-snowfall {
+  0% {
+    background-position:
+      23px 17px,
+      111px 47px,
+      59px 139px;
+  }
+  50% {
+    background-position:
+      33px 148.5px,
+      103px 236.5px,
+      65px 312.5px;
+  }
+  100% {
+    background-position:
+      23px 280px,
+      111px 426px,
+      59px 486px;
   }
 }

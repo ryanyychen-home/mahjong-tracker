@@ -126,7 +126,7 @@
     </g>
   </defs>
   <!-- A sparse, staggered repeat keeps the background calm behind the UI. -->
-  <g opacity="0.34">
+  <g opacity="0.42">
     <use href="#green-dragon" transform="translate(95 110) rotate(-16) scale(.9)" />
     <use href="#white-dragon" transform="translate(430 80) rotate(12) scale(.82)" />
     <use href="#red-dragon" transform="translate(790 170) rotate(-11) scale(.95)" />

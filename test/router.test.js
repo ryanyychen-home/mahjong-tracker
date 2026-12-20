@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import {
   resolveRoute,
   isAppPath,
@@ -166,8 +167,11 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 630);
-  assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\/apple-touch-icon-v2.png"/);
-  const icon = await fetch(origin + '/apple-touch-icon-v2.png');
+  assert.match(
+    html,
+    /rel="apple-touch-icon"\s+sizes="180x180"\s+href="\/apple-touch-icon-v2_christmas.png"/,
+  );
+  const icon = await fetch(origin + '/apple-touch-icon-v2_christmas.png');
   assert.equal(icon.status, 200);
   assert.equal(icon.headers.get('content-type'), 'image/png');
   const iconPng = Buffer.from(await icon.arrayBuffer());
@@ -175,8 +179,75 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   assert.equal(iconPng.readUInt32BE(16), 180);
   assert.equal(iconPng.readUInt32BE(20), 180);
   assert.equal(iconPng[25], 2, 'Apple icon uses RGB without transparency');
-  assert.equal(icon.headers.get('cache-control'), 'public, max-age=86400');
+  const originalIcon = await fetch(origin + '/apple-touch-icon-v2.png');
+  assert.equal(originalIcon.headers.get('cache-control'), 'public, max-age=86400');
+  const originalPng = Buffer.from(await originalIcon.arrayBuffer());
   const fallbackIcon = await fetch(origin + '/apple-touch-icon.png');
   assert.equal(fallbackIcon.status, 200);
-  assert.deepEqual(Buffer.from(await fallbackIcon.arrayBuffer()), iconPng);
+  assert.deepEqual(Buffer.from(await fallbackIcon.arrayBuffer()), originalPng);
+  assert.notDeepEqual(iconPng, originalPng);
+  const manifest = await (await fetch(origin + '/manifest.webmanifest')).json();
+  assert.equal(manifest.id, '/');
+  assert.equal(manifest.start_url, '/sessions');
+  assert.equal(manifest.name, 'Pei了U來 麻將館');
+  assert.equal(manifest.icons.length, 4);
+  for (const entry of manifest.icons) {
+    const response = await fetch(origin + entry.src);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+    const png = Buffer.from(await response.arrayBuffer());
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, entry.sizes);
+    if (entry.purpose === 'maskable') assert.equal(png[25], 2, 'Maskable icon is opaque RGB');
+  }
+  for (const size of [16, 32, 64]) {
+    const path = `/favicon-${size}_christmas.png`;
+    assert.ok(html.includes(`href="${path}"`));
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const image = sharp(bytes);
+    assert.equal(
+      (await image.stats()).isOpaque,
+      false,
+      'Favicon corners must be transparent, not a square opaque background',
+    );
+    const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
+    assert.equal(info.width, size);
+    assert.equal(info.height, size);
+    assert.equal(info.channels, 4);
+    for (const [x, y] of [
+      [0, 0],
+      [size - 1, 0],
+      [0, size - 1],
+      [size - 1, size - 1],
+    ])
+      assert.ok(
+        data[(y * size + x) * 4 + 3] < 32,
+        'Rounded favicon corner stays nearly transparent after downsampling',
+      );
+  }
+  const ico = await fetch(origin + '/favicon_christmas.ico');
+  assert.equal(ico.status, 200);
+  assert.equal(ico.headers.get('content-type'), 'image/x-icon');
+  const icoBytes = Buffer.from(await ico.arrayBuffer());
+  assert.equal(icoBytes.readUInt16LE(2), 1);
+  assert.equal(icoBytes.readUInt16LE(4), 3);
+  for (const [index, size] of [16, 32, 64].entries()) {
+    const entry = 6 + index * 16;
+    assert.equal(icoBytes[entry], size);
+    const length = icoBytes.readUInt32LE(entry + 8);
+    const offset = icoBytes.readUInt32LE(entry + 12);
+    const png = icoBytes.subarray(offset, offset + length);
+    assert.equal(
+      (await sharp(png).stats()).isOpaque,
+      false,
+      'ICO must retain rounded transparency',
+    );
+  }
+  assert.match(html, /data-season="christmas"/);
+  for (const theme of ['light', 'dark']) {
+    const response = await fetch(origin + `/christmas-${theme}.svg`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/svg+xml');
+  }
 });

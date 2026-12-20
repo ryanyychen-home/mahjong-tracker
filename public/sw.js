@@ -9,7 +9,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload?.title || 'Pei了U來 麻將館', {
       body: payload?.body || '有新的更新。',
-      icon: '/apple-touch-icon-v2.png',
+      icon: '/icon-192_christmas.png',
       tag: payload?.tag,
       data: { url: payload?.url || '/sessions' },
     }),

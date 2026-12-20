@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#d3e7dc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#303340" media="(prefers-color-scheme: dark)" />
+    <title>Pei了U來 麻將館</title>
+    <meta name="description" content="有胡同享、有槍同擔。記錄牌局、查看排行，輕鬆和朋友分帳。" />
+    <link rel="canonical" href="https://mahjong.uuchen.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:site_name" content="Pei了U來 麻將館" />
+    <meta property="og:title" content="Pei了U來 麻將館" />
+    <meta
+      property="og:description"
+      content="有胡同享、有槍同擔。記錄牌局、查看排行，輕鬆和朋友分帳。"
+    />
+    <meta property="og:url" content="https://mahjong.uuchen.dev/" />
+    <meta property="og:image" content="https://mahjong.uuchen.dev/share-preview-v1.png" />
+    <meta
+      property="og:image:secure_url"
+      content="https://mahjong.uuchen.dev/share-preview-v1.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Pei了U來 麻將館：有胡同享、有槍同擔" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Pei了U來 麻將館" />
+    <meta
+      name="twitter:description"
+      content="有胡同享、有槍同擔。記錄牌局、查看排行，輕鬆和朋友分帳。"
+    />
+    <meta name="twitter:image" content="https://mahjong.uuchen.dev/share-preview-v1.png" />
+    <meta name="twitter:image:alt" content="Pei了U來 麻將館：有胡同享、有槍同擔" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-v2.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Pei了U來" />
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="pull-refresh-indicator" data-pull-refresh hidden role="status" aria-live="polite">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        aria-hidden="true"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"
+        />
+      </svg>
+      <span data-pull-label>下拉以重新整理</span>
+    </div>
+    <div class="site-shell">
+      <header>
+        <div class="brand">
+          <button
+            class="brand-portal"
+            type="button"
+            aria-label="連點兩下前往 1365 Poker House"
+            data-poker-portal
+          >
+            <img
+              class="brand-logo"
+              src="/logo.png"
+              width="64"
+              height="64"
+              alt=""
+              draggable="false"
+            />
+          </button>
+          <span>
+            <a href="/sessions">
+              Pei了U來 麻將館
+              <small>24小時服務</small>
+            </a>
+          </span>
+        </div>
+        <div class="header-actions">
+          <button id="identity" type="button">個人設定</button>
+        </div>
+      </header>
+      <main id="app"><!--initial-loading--></main>
+    </div>
+    <dialog id="modal" closedby="closerequest">
+      <button class="close" aria-label="關閉">×</button>
+      <div id="modal-body"></div>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
