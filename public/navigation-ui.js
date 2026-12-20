@@ -30,3 +30,42 @@ export function mainNavigation(active, { refreshing = false, inert = false } = {
     </nav>
   `;
 }
+
+let underlineResizeObserver;
+
+// Carry the visible underline position across SPA renders, including loading shells.
+export function renderMainContent(app, markup) {
+  underlineResizeObserver?.disconnect();
+  const previous = app.querySelector('.main-tab-underline') || app.querySelector('.tabs .selected');
+  const before = previous?.getBoundingClientRect();
+  app.innerHTML = markup;
+  const nav = app.querySelector('.tabs');
+  const selected = nav?.querySelector('.selected');
+  if (!selected) return;
+  const after = selected.getBoundingClientRect();
+  const bounds = nav.getBoundingClientRect();
+  const line = document.createElement('span');
+  line.className = 'main-tab-underline';
+  line.setAttribute('aria-hidden', 'true');
+  line.style.left = `${after.left - bounds.left}px`;
+  line.style.width = `${after.width}px`;
+  nav.append(line);
+  underlineResizeObserver = new ResizeObserver(() => {
+    const current = selected.getBoundingClientRect();
+    line.style.left = `${current.left - nav.getBoundingClientRect().left}px`;
+    line.style.width = `${current.width}px`;
+  });
+  underlineResizeObserver.observe(nav);
+  if (before && after.width && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const dx = before.left - after.left;
+    const scale = before.width / after.width;
+    if (Math.abs(dx) > 0.5 || Math.abs(scale - 1) > 0.01)
+      line.animate(
+        [
+          { transform: `translateX(${dx}px) scaleX(${scale})` },
+          { transform: 'translateX(0) scaleX(1)' },
+        ],
+        { duration: 220, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' },
+      );
+  }
+}

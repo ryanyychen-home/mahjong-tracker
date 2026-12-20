@@ -190,9 +190,9 @@
     pointer-events: none;
     opacity: 0.65;
     background-image:
-      radial-gradient(circle, #fff 0 1px, transparent 1.6px),
-      radial-gradient(circle, #fff 0 1.5px, transparent 2px),
-      radial-gradient(circle, #fff 0 0.8px, transparent 1.4px);
+      radial-gradient(circle, #fff 0 1.3px, transparent 1.9px),
+      radial-gradient(circle, #fff 0 1.9px, transparent 2.4px),
+      radial-gradient(circle, #fff 0 1.1px, transparent 1.7px);
     background-size:
       197px 263px,
       307px 379px,
@@ -624,13 +624,24 @@
     @apply mt-1 mb-0 leading-5;
   }
   .tabs {
-    @apply mt-4 mb-7 flex gap-3 border-b border-line text-[13px] sm:gap-6 sm:text-sm;
+    @apply relative mt-4 mb-7 flex gap-3 border-b border-line text-[13px] sm:gap-6 sm:text-sm;
   }
   .tabs a {
     @apply border-b-2 border-transparent px-0.5 pb-3.5 text-muted;
   }
   .tabs .selected {
     @apply border-lavender-ink text-lavender-ink;
+  }
+  .main-tab-underline {
+    position: absolute;
+    bottom: 0;
+    height: 2px;
+    background: var(--lavender-ink);
+    transform-origin: left center;
+    pointer-events: none;
+  }
+  .tabs:has(.main-tab-underline) .selected {
+    border-bottom-color: transparent;
   }
   .ranking-tabs {
     @apply my-5 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-paper/60 p-1;

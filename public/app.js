@@ -7,7 +7,7 @@ import {
   announcementDismissal,
   enableAnnouncementScroll,
 } from './announcements-ui.js';
-import { mainNavigation } from './navigation-ui.js';
+import { mainNavigation, renderMainContent } from './navigation-ui.js';
 import {
   escapeHtml as esc,
   pencilIcon,
@@ -1715,9 +1715,11 @@ function render() {
   disposeQuoteCanvas();
   scoreRail.dispose();
   disposeAnnouncementScroll();
-  $('#app').innerHTML =
+  renderMainContent(
+    $('#app'),
     nav(standaloneProfileView(route) ? null : route.section) +
-    `<div class="page-content${revealContent ? ' is-revealing' : ''}">${content}</div>`;
+      `<div class="page-content${revealContent ? ' is-revealing' : ''}">${content}</div>`,
+  );
   for (const selector of expandedProfileSections) if ($(selector)) $(selector).open = true;
   if (route.page === 'sessions' && lobbyHistoryExpanded && $('.session-history'))
     $('.session-history').open = true;
@@ -1742,14 +1744,16 @@ async function visitPage({ focusHeading = false } = {}) {
   scoreRail.dispose();
   disposeAnnouncementScroll();
   disposeAnnouncementScroll = () => {};
-  $('#app').innerHTML =
+  renderMainContent(
+    $('#app'),
     nav(standaloneProfileView(route) ? null : route.section) +
-    (pageLoadingPlaceholder(
-      route,
-      location.hash,
-      standaloneProfileView(route),
-      performance.now(),
-    ) || '<p class="empty" role="status">正在載入資料…</p>');
+      (pageLoadingPlaceholder(
+        route,
+        location.hash,
+        standaloneProfileView(route),
+        performance.now(),
+      ) || '<p class="empty" role="status">正在載入資料…</p>'),
+  );
   scrollToPage();
   try {
     if (!(await refresh()) || visit !== pageVisit) return;
@@ -1760,9 +1764,11 @@ async function visitPage({ focusHeading = false } = {}) {
     }
   } catch (error) {
     if (visit !== pageVisit || pageReady) return;
-    $('#app').innerHTML =
+    renderMainContent(
+      $('#app'),
       nav(standaloneProfileView(route) ? null : route.section) +
-      '<div class="empty" role="alert">暫時無法載入資料，請重新整理再試。</div>';
+        '<div class="empty" role="alert">暫時無法載入資料，請重新整理再試。</div>',
+    );
     toast(error.message);
   } finally {
     if (visit === pageVisit) pageLoading = false;
