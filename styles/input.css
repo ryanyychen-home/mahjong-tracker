@@ -1630,7 +1630,35 @@
     @apply outline-2 outline-offset-2 outline-focus;
   }
   #toast {
-    @apply fixed bottom-6 left-1/2 z-50 hidden w-max max-w-[92%] -translate-x-1/2 rounded-2xl border border-line bg-ink px-5 py-3 text-sm text-paper shadow-xl;
+    @apply fixed hidden w-max -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-ink px-5 py-3 text-sm text-paper shadow-xl;
+    z-index: 2147483647;
+    inset: auto;
+    margin: 0;
+    left: var(--toast-center, 50vw);
+    bottom: calc(var(--toast-bottom-inset, 0px) + max(1.5rem, env(safe-area-inset-bottom, 0px)));
+    max-width: calc(var(--toast-width, 100vw) - 2rem);
+    max-height: calc(
+      var(--toast-height, 100dvh) - 3rem - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    );
+    overflow-wrap: anywhere;
+  }
+  #toast:popover-open {
+    display: block;
+  }
+  #toast.is-visible:not([popover]) {
+    display: block;
+  }
+  #toast::backdrop {
+    background: transparent;
+    pointer-events: none;
+  }
+  #modal.toast-fallback-host {
+    overflow: visible;
+  }
+  #modal.toast-fallback-host #modal-body {
+    max-height: calc(90dvh - 6rem);
+    overflow-y: auto;
   }
   .chart {
     @apply h-auto w-full overflow-visible;
@@ -3935,7 +3963,6 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   .install-platform {
     @apply my-3 p-4;
   }
-  .install-platform h2,
   .install-finish h2 {
     @apply mt-4 mb-2 text-base font-bold;
   }

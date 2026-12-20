@@ -3,3 +3,9 @@ data
 node_modules
 .env
 test
+
+# Source artwork, docs and development exports are not used by the container.
+assets
+docs
+output
+.DS_Store

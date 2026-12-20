@@ -6,3 +6,7 @@ data/
 node_modules/
 .env
 coverage/
+
+# Local design exports and macOS metadata
+output/
+.DS_Store

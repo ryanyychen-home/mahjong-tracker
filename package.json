@@ -20,14 +20,14 @@
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
+    "dompurify": "3.5.1",
     "jsdom": "27.0.1",
+    "marked": "18.4.2",
     "prettier": "3.6.2",
     "tailwindcss": "4.3.5"
   },
   "dependencies": {
     "@prometheus-io/client": "0.16.1",
-    "dompurify": "3.5.1",
-    "marked": "18.4.2",
     "sharp": "0.35.6",
     "web-push": "4.0.0"
   }

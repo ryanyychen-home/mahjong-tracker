@@ -3590,14 +3590,12 @@
   }
   #toast {
     position: fixed;
-    bottom: calc(var(--spacing) * 6);
-    left: calc(1 / 2 * 100%);
-    z-index: 50;
     display: none;
     width: max-content;
-    max-width: 92%;
     --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-radius: var(--radius-2xl);
     border-style: var(--tw-border-style);
     border-width: 1px;
@@ -3610,6 +3608,31 @@
     color: var(--paper);
     --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+    z-index: 2147483647;
+    inset: auto;
+    margin: 0;
+    left: var(--toast-center, 50vw);
+    bottom: calc(var(--toast-bottom-inset, 0px) + max(1.5rem, env(safe-area-inset-bottom, 0px)));
+    max-width: calc(var(--toast-width, 100vw) - 2rem);
+    max-height: calc( var(--toast-height, 100dvh) - 3rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) );
+    overflow-wrap: anywhere;
+  }
+  #toast:popover-open {
+    display: block;
+  }
+  #toast.is-visible:not([popover]) {
+    display: block;
+  }
+  #toast::backdrop {
+    background: transparent;
+    pointer-events: none;
+  }
+  #modal.toast-fallback-host {
+    overflow: visible;
+  }
+  #modal.toast-fallback-host #modal-body {
+    max-height: calc(90dvh - 6rem);
+    overflow-y: auto;
   }
   .chart {
     height: auto;
@@ -7510,7 +7533,7 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
     margin-block: calc(var(--spacing) * 3);
     padding: calc(var(--spacing) * 4);
   }
-  .install-platform h2, .install-finish h2 {
+  .install-finish h2 {
     margin-top: calc(var(--spacing) * 4);
     margin-bottom: calc(var(--spacing) * 2);
     font-size: var(--text-base);

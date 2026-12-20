@@ -1,3 +1,4 @@
+import { createToast } from './toast.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
@@ -157,19 +158,8 @@ function recordSortButton(key) {
   const oldest = recordOrder.get(key) === 'oldest';
   return `<button type="button" data-record-sort="${esc(key)}" title="切換為${oldest ? '由新到舊' : '由舊到新'}" aria-label="牌局紀錄排序，目前${oldest ? '由舊到新' : '由新到舊'}，點選切換">${oldest ? '由舊到新 ↑' : '由新到舊 ↓'}</button>`;
 }
-function positionToast() {
-  const element = $('#toast');
-  // Native modal dialogs live above every body-level z-index.
-  const parent = $('#modal').open ? $('#modal') : document.body;
-  if (element.parentNode !== parent) parent.append(element);
-}
-function toast(message) {
-  positionToast();
-  $('#toast').textContent = message;
-  $('#toast').style.display = 'block';
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => ($('#toast').style.display = 'none'), 6500);
-}
+const pillToast = createToast($('#toast'), { activeDialog: () => $('#modal') });
+const toast = pillToast.show;
 async function api(path, body) {
   const r = await fetch(
     '/api/' + path,
@@ -261,7 +251,7 @@ const popupLayers = createPopupLayers({
     dialog.scrollTop = frame.scroll;
     if (frame.focus?.isConnected && !frame.focus.disabled)
       frame.focus.focus({ preventScroll: true });
-    positionToast();
+    pillToast.sync();
   },
   display(html) {
     const dialog = $('#modal');
@@ -270,7 +260,7 @@ const popupLayers = createPopupLayers({
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     $('#modal .close').focus({ preventScroll: true });
-    positionToast();
+    pillToast.sync();
   },
   hide: () => $('#modal').close(),
 });
@@ -1894,7 +1884,7 @@ $('#modal').addEventListener('cancel', (event) => {
 });
 $('#modal').addEventListener('close', () => {
   if (!$('#modal').open) popupLayers.nativeClosed();
-  positionToast();
+  pillToast.sync();
 });
 function adminAccess() {
   if (state.admin) {
