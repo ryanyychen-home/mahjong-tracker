@@ -355,10 +355,12 @@
   }
   :root[data-season='christmas'] .welcome-heading {
     position: relative;
+    isolation: isolate;
     margin-top: 0.8em;
   }
   :root[data-season='christmas'] .welcome-heading::before {
     content: '';
+    z-index: 2;
     position: absolute;
     top: -0.86em;
     left: calc(-0.24em - 3px);
@@ -1221,6 +1223,83 @@
     font-size: clamp(2.25rem, 1.5rem + 2.5vw, 3.75rem);
     --tw-leading: var(--leading-tight);
     line-height: var(--leading-tight);
+  }
+  .welcome-festive-greeting {
+    display: none;
+  }
+  :root[data-season='christmas'] .welcome-festive-greeting {
+    position: absolute;
+    z-index: 1;
+    inset: 0 auto auto 0;
+    display: inline-flex;
+    height: 100%;
+    align-items: center;
+    gap: 0.06em;
+    font-size: 1.25em;
+    white-space: nowrap;
+    font-family: 'Huninn', sans-serif;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 420ms ease-in-out;
+    text-shadow: 0 1px 0 rgb(255 255 255 / 18%);
+  }
+  .welcome-festive-greeting > span:nth-child(odd) {
+    color: #c63e42;
+    transform: rotate(-5deg);
+  }
+  .welcome-festive-greeting > span:nth-child(even) {
+    color: #237849;
+    transform: rotate(4deg);
+  }
+  [data-theme='dark'] .welcome-festive-greeting > span:nth-child(odd) {
+    color: #ff9394;
+  }
+  [data-theme='dark'] .welcome-festive-greeting > span:nth-child(even) {
+    color: #a1dfb3;
+  }
+  .welcome-festive-greeting > i {
+    color: #b6862e;
+    font-size: 0.5em;
+    font-style: normal;
+    align-self: flex-start;
+  }
+  .welcome-usual-greeting {
+    transition: opacity 420ms ease-in-out;
+  }
+  .is-christmas-greeting .welcome-usual-greeting {
+    transition: none;
+    opacity: 0;
+  }
+  :root[data-season='christmas'] .is-christmas-greeting .welcome-festive-greeting {
+    opacity: 1;
+  }
+  @keyframes christmas-greeting-pulse {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.1);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-season='christmas'] .welcome-festive-greeting {
+      transform-origin: left center;
+      animation: christmas-greeting-pulse 1500ms ease-in-out infinite;
+      animation-play-state: paused;
+    }
+    :root[data-season='christmas'] .is-christmas-greeting .welcome-festive-greeting {
+      animation-play-state: running;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .welcome-usual-greeting, :root[data-season='christmas'] .welcome-festive-greeting {
+      transition: none;
+    }
+    .welcome-festive-greeting > span {
+      transform: none;
+    }
   }
   .welcome-intro .welcome-tagline {
     margin-top: calc(var(--spacing) * 4);

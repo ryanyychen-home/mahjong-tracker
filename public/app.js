@@ -1,3 +1,4 @@
+import { createChristmasGreeting } from './christmas-greeting.js';
 import { createToast } from './toast.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
@@ -122,6 +123,7 @@ const sessionScoreViews = new Map();
 let scoreRail = { dispose() {}, toggle() {} };
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
 const $ = (s) => document.querySelector(s);
+const christmasGreeting = createChristmasGreeting();
 const dismissedAnnouncement = announcementDismissal();
 let expandedAnnouncementId = null;
 const number = (v, maximumFractionDigits = 2) =>
@@ -906,10 +908,19 @@ function home() {
   return /* HTML */ `
     <div class="intro welcome-intro">
       <div>
-        <h1 class="welcome-heading">
-          ${me
-            ? `<a class="welcome-profile-link" href="/rankings#profile" aria-label="查看${esc(me.name)}的戰績">${esc(me.name)}</a>，上桌了。`
-            : '好牌局，慢慢記。'}
+        <h1 class="welcome-heading${christmasGreeting.isActive() ? ' is-christmas-greeting' : ''}">
+          <span class="welcome-usual-greeting" ${christmasGreeting.isActive() ? 'inert' : ''}>
+            ${me
+              ? `<a class="welcome-profile-link" href="/rankings#profile" aria-label="查看${esc(me.name)}的戰績">${esc(me.name)}</a>，上桌了。`
+              : '好牌局，慢慢記。'}
+          </span>
+          <span class="welcome-festive-greeting" aria-hidden="true">
+            <span>聖</span>
+            <span>誕</span>
+            <span>快</span>
+            <span>樂</span>
+            <i>✦</i>
+          </span>
         </h1>
         <p class="welcome-tagline">
           ${tagline}
@@ -1748,6 +1759,7 @@ function render() {
   for (const selector of expandedProfileSections) if ($(selector)) $(selector).open = true;
   if (route.page === 'sessions' && lobbyHistoryExpanded && $('.session-history'))
     $('.session-history').open = true;
+  christmasGreeting.sync();
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
   disposeChatFit = fitSessionChat($('.chat-thread'));
   disposeAnnouncementScroll = enableAnnouncementScroll($('.announcement-banner'));
@@ -1762,6 +1774,7 @@ async function visitPage({ focusHeading = false } = {}) {
   if (location.pathname === '/rankings' && !location.hash)
     history.replaceState(history.state, '', '/rankings#total');
   const route = resolveRoute(location.pathname);
+  if (route.page === 'sessions') christmasGreeting.prepare();
   const lobbyHistory = $('.session-history');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
   pageLoading = true;
@@ -2204,6 +2217,7 @@ document.addEventListener('click', async (e) => {
   const refreshButton = e.target.closest('[data-refresh-app]');
   if (refreshButton) {
     if (refreshButton.disabled) return;
+    christmasGreeting.show();
     await refreshApp();
     return;
   }
