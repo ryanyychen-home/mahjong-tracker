@@ -15,7 +15,11 @@ export function seasonConfig(mode = seasonalMode) {
 export function seasonalHtml(html, season) {
   return html
     .replace('data-season="default"', `data-season="${season.mode}"`)
-    .replace('src="/logo.png"', `src="${season.logo}"`);
+    .replace('src="/logo.png"', `src="${season.logo}"`)
+    .replace(
+      '<!--ui-asset-preloads-->',
+      `<link rel="preload" href="${season.logo}" as="image" fetchpriority="high" />`,
+    );
 }
 
 export function seasonalWorker(script, season) {

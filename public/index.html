@@ -43,6 +43,14 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Pei了U來" />
+    <!--ui-asset-preloads-->
+    <link
+      rel="preload"
+      href="/Huninn-Regular.e2a95d2a13e0ce0c.woff2?v=1"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <script src="/theme.js"></script>
     <script src="/app-icon.js" defer></script>
     <link rel="stylesheet" href="/style.css" />
@@ -77,6 +85,8 @@
             <img
               class="brand-logo"
               src="/logo.png"
+              fetchpriority="high"
+              decoding="sync"
               width="64"
               height="64"
               alt=""

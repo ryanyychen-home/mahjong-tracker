@@ -32,7 +32,13 @@ test('one seasonal mode controls initial HTML, push artwork, and asset update id
       const html = await response.text();
       assert.ok(html.includes(`data-season="${mode}"`));
       assert.ok(html.includes(`src="${config.logo}"`));
+      assert.ok(html.includes(`href="${config.logo}" as="image"`));
+      assert.match(html, /as="font"[^>]*crossorigin/);
     }
+    const css = await (await fetch(origin + '/style.css')).text();
+    assert.match(css, /data:image\/svg\+xml,/);
+    assert.doesNotMatch(css, /url\(['"]?\/christmas-[^)]*\.svg/);
+    assert.doesNotMatch(css, /url\(['"]?\/mahjong-tiles-[^)]*\.svg/);
     const state = await (await fetch(origin + '/api/state')).json();
     versions.push(state.assetVersion);
     const worker = await (await fetch(origin + '/sw.js')).text();

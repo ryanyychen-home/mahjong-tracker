@@ -21,6 +21,8 @@ Players select a profile without verification. Profile information is public. Ad
 
 To add or replace a photo, open **個人設定** and tap the pencil on your profile icon. Photos are stored alongside SQLite in `avatars/<player-id>.webp` and stay attached when players rename themselves.
 
+Small SVG decorations are embedded in the served stylesheet so hats, snowbanks, and other UI art arrive together instead of starting separate late requests. The source SVG files remain editable. The header logo and Huninn font are preloaded; this adds no artificial frontend delay.
+
 ## Seasonal appearance
 
 Set `APP_SEASON=default` or `APP_SEASON=christmas`, then restart the server. Christmas is active when unset. This one setting controls decorations, the welcome greeting, header logo, seasonal installation choices, and push-notification artwork. It is independent of users' Light/Dark/System appearance preference. Both versions share the same app functionality and database; no files need to be restored or copied. See [seasonal documentation](assets/seasonal/christmas-2026/README.md).

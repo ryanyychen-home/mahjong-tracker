@@ -73,9 +73,9 @@ test('configurable scoring, result deletion tombstones, and concurrent session r
   assert.ok(source.includes(`./money.js?v=${entry[2]}`));
   const cssResponse = await fetch(new URL(`/style.css?v=${entry[2]}`, base));
   const css = await cssResponse.text();
-  assert.ok(css.includes(`/mahjong-tiles-light.svg?v=${entry[2]}`));
   const tileResponse = await fetch(new URL(`/mahjong-tiles-light.svg?v=${entry[2]}`, base));
   assert.equal(tileResponse.headers.get('content-type'), 'image/svg+xml');
+  assert.ok(css.includes('data:image/svg+xml,' + encodeURIComponent(await tileResponse.text())));
   const client = () => {
     let cookie = '';
     return async (path, body, status = 200) => {

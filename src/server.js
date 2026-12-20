@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { inlineStyleImages } from './style-assets.js';
 import { seasonConfig, seasonalHtml, seasonalWorker } from './season.js';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
@@ -243,6 +244,9 @@ export function createApp({
             `from $1$2?v=${assetVersion}$1`,
           );
         } else if (extname(path) === '.css') {
+          content = inlineStyleImages(content, (asset) =>
+            readFileSync(resolve(root, 'public', '.' + asset)),
+          );
           content = content.replace(
             /url\((['"]?)(\/[^'"()\s?]+\.svg)\1\)/g,
             `url($1$2?v=${assetVersion}$1)`,
