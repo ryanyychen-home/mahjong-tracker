@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { enableLightDismiss, enableLongPress } from '../public/dialog.js';
+import { enableLightDismiss, enableLongPress, enableLayerEscape } from '../public/dialog.js';
 
 const emit = (target, type, properties = {}) => {
   const event = new Event(type, { cancelable: true });
@@ -8,6 +8,23 @@ const emit = (target, type, properties = {}) => {
   target.dispatchEvent(event);
   return event;
 };
+
+test('Escape returns once per press and preserves inner controls that already handle it', () => {
+  const dialog = new EventTarget();
+  let returns = 0;
+  enableLayerEscape(dialog, () => returns++);
+  assert.equal(emit(dialog, 'keydown', { key: 'Escape' }).defaultPrevented, true);
+  assert.equal(returns, 1);
+  assert.equal(emit(dialog, 'keydown', { key: 'Escape', repeat: true }).defaultPrevented, true);
+  assert.equal(returns, 1);
+  const handled = new Event('keydown', { cancelable: true });
+  Object.assign(handled, { key: 'Escape' });
+  handled.preventDefault();
+  dialog.dispatchEvent(handled);
+  assert.equal(returns, 1);
+  emit(dialog, 'keydown', { key: 'Enter' });
+  assert.equal(returns, 1);
+});
 
 test('long press opens once, suppresses its retargeted click, and preserves taps and keyboard clicks', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

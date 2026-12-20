@@ -94,19 +94,55 @@ test('range reporting supports rotation, combined games, correction, concurrency
     entryId: first.id,
     startGame: 1,
     endGame: 1,
-    points: '20',
+    points: '0',
     note: 'Edited first',
     version: staleVersion,
   });
+  const zeroed = await member(0);
+  assert.equal(zeroed.entries.find((entry) => entry.id === first.id).points, 0);
+  assert.equal(zeroed.entries.length, 2, 'setting one game to zero retains both reports');
+  assert.equal(zeroed.rounds, 3);
+  await admin(path + '/result', {
+    playerId: ids[0],
+    entryId: first.id,
+    startGame: 1,
+    endGame: 1,
+    points: '20',
+    note: 'Edited first',
+    version: zeroed.result_version,
+  });
   await save(0, 1, 1, '10', '', { entryId: first.id, version: staleVersion }, 409);
   const saved = (await member(0)).entries[1];
-  await players[0](path + '/delete-range-result', {
+  await admin(path + '/delete-range-result', {
     playerId: ids[0],
     entryId: saved.id,
     version: (await member(0)).result_version,
   });
   assert.equal((await member(0)).rounds, 1);
+  assert.deepEqual(
+    (await member(0)).entries.map((entry) => entry.id),
+    [first.id],
+  );
+  assert.equal(
+    (await member(0)).entries[0].points,
+    2000,
+    'deleting another report preserves the first game score',
+  );
+  assert.equal((await member(0)).entries[0].note, 'Edited first');
   await save(0, 3, 4, '-5', 'Returned');
+  await admin(path + '/delete-range-result', {
+    playerId: ids[0],
+    entryId: first.id,
+    version: (await member(0)).result_version,
+  });
+  const afterSingleGameRemoval = await member(0);
+  assert.equal(afterSingleGameRemoval.entries.length, 1);
+  assert.equal(afterSingleGameRemoval.entries[0].start_game, 3);
+  assert.equal(afterSingleGameRemoval.entries[0].end_game, 4);
+  assert.equal(afterSingleGameRemoval.entries[0].points, -500);
+  assert.equal(afterSingleGameRemoval.entries[0].note, 'Returned');
+  assert.equal(afterSingleGameRemoval.rounds, 2);
+  await save(0, 1, 1, '20', 'Edited first');
   const concurrentVersion = (await member(1)).result_version || 0;
   const requests = await Promise.all([
     save(1, 1, 1, '-20', '', { version: concurrentVersion }, [200, 409]),
@@ -208,7 +244,7 @@ test('range forms, ledgers and notes distinguish per-range results from session 
   assert.match(chat, /第 4 將/);
 });
 
-test('players manage their inline records in My Results while overview row controls are admin-only', () => {
+test('players manage inline records while admin actions are above the consolidated table', () => {
   const s = {
     id: 'session',
     date: '2000-01-01',
@@ -230,8 +266,9 @@ test('players manage their inline records in My Results while overview row contr
   assert.equal((html.match(/data-action="edit-result"/g) || []).length, 0);
   assert.doesNotMatch(html, /participant-result-actions|data-action="delete-result"/);
   const admin = renderSession(s, { ...state, admin: true }, { amount: String });
-  assert.equal((admin.match(/data-action="edit-result"/g) || []).length, 2);
-  assert.equal((admin.match(/data-action="delete-result"/g) || []).length, 2);
+  assert.equal((admin.match(/data-action="pick-edit-result"/g) || []).length, 1);
+  assert.equal((admin.match(/data-action="pick-delete-result"/g) || []).length, 0);
+  assert.doesNotMatch(admin, /participant-result-actions/);
   // Editing/deleting remains available inside the management popup.
   assert.match(
     gameResultLedger(

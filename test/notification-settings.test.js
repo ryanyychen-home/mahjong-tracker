@@ -90,7 +90,7 @@ test('notification categories follow the player across devices without enabling 
     u = f.users[0];
   assert.deepEqual((await u.call('notifications')).categories, notificationDefaults);
   assert.doesNotMatch(notificationPreferencesMarkup(), /有新牌局|newSession/);
-  assert.equal(Object.keys(notificationDefaults).length, 7);
+  assert.equal(Object.keys(notificationDefaults).length, 8);
   await u.prefs('results', false);
   const other = f.client();
   await other('profile', { playerId: u.id });

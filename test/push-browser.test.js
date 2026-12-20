@@ -17,6 +17,13 @@ test('push opt-in requests permission from the click and binds only the selected
           setAttribute(key, value) {
             this.attributes[key] = value;
           },
+          getAttribute(key) {
+            return this.attributes[key] ?? null;
+          },
+          removeAttribute(key) {
+            delete this.attributes[key];
+          },
+          classList: { add() {}, remove() {} },
         },
       ]),
     );
@@ -105,7 +112,14 @@ test('push opt-in requests permission from the click and binds only the selected
   assert.equal(toasts.at(-1), 'Cannot send test');
   assert.equal(elements.status.textContent, description);
   assert.equal(elements.test.disabled, false);
-  const input = { dataset: { notificationCategory: 'ranking' }, checked: true, disabled: false };
+  const input = {
+    ...elements.test,
+    attributes: {},
+    closest: () => null,
+    dataset: { notificationCategory: 'ranking' },
+    checked: true,
+    disabled: false,
+  };
   await elements.preferences.onchange({ target: input });
   assert.deepEqual(calls.at(-1), {
     path: 'notifications/preferences',
@@ -116,6 +130,8 @@ test('push opt-in requests permission from the click and binds only the selected
   await elements.preferences.onchange({ target: input });
   assert.equal(input.checked, true);
   assert.equal(input.disabled, false);
+  assert.equal(toasts.at(-1), 'Cannot save');
+  assert.equal(elements.status.textContent, description);
   await elements.toggle.onclick();
   assert.ok(groups.every((group) => group.disabled));
   assert.equal(elements.test.hidden, true);

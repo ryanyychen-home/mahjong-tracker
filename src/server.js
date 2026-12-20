@@ -16,10 +16,12 @@ import { avatarBodyLimit, avatarStorage, encodeAvatar } from './avatars.js';
 import { createMetrics } from './metrics.js';
 import { sqliteQueries } from './sqlite-queries.js';
 import { createNotifications, notificationConfig } from './notifications.js';
+import { announcementService } from './announcements.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exactApiRoutes = new Set([
   '/api/health',
+  '/api/announcements',
   '/api/notifications',
   '/api/notifications/subscribe',
   '/api/notifications/unsubscribe',
@@ -39,6 +41,7 @@ const exactApiRoutes = new Set([
   '/api/admin/logout',
   '/api/sessions',
 ]);
+const announcementActionPath = /^\/api\/announcements\/([a-zA-Z0-9_-]+)\/(update|remove)$/;
 const avatarPath = /^\/api\/avatars\/([a-zA-Z0-9_-]+)$/;
 const sessionActionPath =
   /^\/api\/sessions\/([^/]+)\/(join|add-player|remove-player|leave|result|settings|settle|reopen|delete|delete-result|delete-range-result|rename|date)$/;
@@ -135,6 +138,7 @@ export function createApp({
   const { get, all, run, exec } = sqliteQueries(db, metrics?.recordSqliteError);
   const gameResults = gameResultService(db, parsePoints, metrics?.recordSqliteError);
   const notifications = createNotifications(db, push);
+  const announcements = announcementService(db, notifications, !!push, metrics?.recordSqliteError);
   const transaction = (fn, after) => {
     exec('BEGIN IMMEDIATE');
     try {
@@ -166,11 +170,13 @@ export function createApp({
     try {
       const url = new URL(req.url, 'http://localhost');
       const avatarRoute = avatarPath.exec(url.pathname);
+      const announcementAction = announcementActionPath.exec(url.pathname);
       const sessionAction = sessionActionPath.exec(url.pathname);
       if (metrics) {
         let route = 'static';
         if (exactApiRoutes.has(url.pathname)) route = url.pathname;
         else if (avatarRoute) route = '/api/avatars/:playerId';
+        else if (announcementAction) route = `/api/announcements/:id/${announcementAction[2]}`;
         else if (sessionAction) route = `/api/sessions/:id/${sessionAction[2]}`;
         else if (url.pathname.startsWith('/api/')) route = 'unknown_api';
         else if (isAppPath(url.pathname)) route = 'app_page';
@@ -368,6 +374,8 @@ export function createApp({
         const avatarVersions = new Map(players.map(({ id }) => [id, avatars.version(id)]));
         result = {
           assetVersion,
+          announcement: announcements.current(),
+          pushAvailable: !!push,
           playerId: device.player_id,
           admin: device.admin_until > now,
           players: players.map((p) => ({ ...p, avatarVersion: avatarVersions.get(p.id) })),
@@ -514,6 +522,13 @@ export function createApp({
         setCookie(next);
       } else if (req.method === 'POST' && url.pathname === '/api/admin/logout') {
         run('UPDATE devices SET admin_until=0 WHERE token_hash=?', hash(token));
+      } else if (req.method === 'POST' && url.pathname === '/api/announcements') {
+        admin();
+        result = transaction(() => announcements.publish(body, device.player_id));
+      } else if (req.method === 'POST' && announcementAction) {
+        admin();
+        const [, id, action] = announcementAction;
+        result = transaction(() => announcements[action](id, body));
       } else if (req.method === 'POST' && url.pathname === '/api/sessions') {
         admin();
         if (
@@ -604,7 +619,12 @@ export function createApp({
             run("UPDATE sessions SET status='active',version=version+1 WHERE id=?", id);
             return;
           }
-          if (s.status === 'settled') fail(409, '牌局已結算，請由管理員重新開放。');
+          if (
+            s.status === 'settled' &&
+            (action !== 'settings' ||
+              ['totalRounds', 'base', 'tai', 'multiplier'].some((key) => body[key] !== undefined))
+          )
+            fail(409, '牌局已結算，請由管理員重新開放。');
           if (
             ['result', 'delete-result', 'delete-range-result', 'settle'].includes(action) &&
             sessionPhase(s) === 'future'
@@ -738,6 +758,18 @@ export function createApp({
           admin();
           version(s);
           if (action === 'settings') {
+            const date = body.date === undefined ? s.date : body.date;
+            if (
+              typeof date !== 'string' ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+              !Number.isFinite(Date.parse(date)) ||
+              new Date(date).toISOString().slice(0, 10) !== date
+            )
+              fail(400, '請輸入有效日期。');
+            const time = startTime(
+              body.startTime === undefined ? s.start_time : body.startTime,
+              date,
+            );
             const title = body.title === undefined ? s.title : body.title;
             if (typeof title !== 'string' || title.length > 100) fail(400, '標題最多 100 字。');
             const total = body.totalRounds === undefined ? s.total_rounds : body.totalRounds;
@@ -756,8 +788,10 @@ export function createApp({
               fail(400, '總將數不能低於已填寫的參與將數。');
             const [base, tai, multiplier] = scoring(s);
             run(
-              'UPDATE sessions SET title=?,total_rounds=?,base_units=?,tai_units=?,multiplier_units=?,version=version+1,revision=revision+1 WHERE id=?',
+              'UPDATE sessions SET title=?,date=?,start_time=?,total_rounds=?,base_units=?,tai_units=?,multiplier_units=?,version=version+1,revision=revision+1 WHERE id=?',
               title.trim(),
+              date,
+              time,
               total,
               base,
               tai,

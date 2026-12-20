@@ -1,5 +1,9 @@
-import { escapeHtml as esc, playerLink, playerTitle } from './ui.js';
+import { escapeHtml as esc, playerLink, playerTitle, currentStreakMarkup } from './ui.js';
 import { gameRangeLabel } from './game-ranges.js';
+import { moneyMicros, moneyMarkup } from './money.js';
+import { sessionPhase } from './session-time.js';
+import { playerTotals, playerCurrentStreak } from './stats.js';
+import { sessionScoreTools } from './session-admin.js';
 
 const pageSize = 12;
 export function sessionGameWindow(session, page = 0) {
@@ -55,53 +59,72 @@ export function sessionGameCells(player, window, { amount }) {
   return cells.join('');
 }
 
-export function playerGameStrip(session, player, { amount }) {
-  return `<div class="player-game-tags" role="list" aria-label="${esc(player.name)}的逐將成績">
-    ${(player.entries || [])
-      .slice()
-      .sort((a, b) => a.start_game - b.start_game)
-      .map(
-        (
-          entry,
-        ) => `<span class="game-result-tag" role="listitem" aria-label="${gameRangeLabel(entry)}">
-      <span class="sm:hidden">${entry.start_game === entry.end_game ? entry.start_game : entry.start_game + '–' + entry.end_game}將</span>
-      <span class="hidden sm:inline">${gameRangeLabel(entry)} ·</span>
-      ${amount(entry.points, false)}<span class="hidden sm:inline">點</span>
-    </span>`,
-      )
-      .join('')}
+const playerIdentity = (player) =>
+  `<div class="session-summary-identity">${playerLink(player, { avatar: true, showTitle: false })}${playerTitle(player)}</div>`;
+
+function sessionSummaryTable(session, state, { amount, future }) {
+  return `<div class="session-game-scroll session-game-matrix-scroll">
+    <table class="session-summary-table">
+      <caption class="sr-only">${future ? '報名玩家的累積戰績' : '整場總計，輸贏單位為點，金額單位為美元'}</caption>
+      <colgroup><col class="session-summary-player-column"/><col class="session-summary-points-column"/><col class="session-summary-rounds-column"/><col/></colgroup>
+      <thead><tr><th scope="col">玩家</th><th scope="col">${future ? '累積輸贏' : '輸贏'}</th><th scope="col">將數</th><th scope="col">${future ? '連勝紀錄' : '金額'}</th></tr></thead>
+      <tbody>${session.participants
+        .map((player) => {
+          const totals = future ? playerTotals(state, player) : player;
+          return `<tr class="${player.id === state.playerId ? 'session-game-self' : ''}">
+          <th scope="row">${playerIdentity(player)}</th>
+          <td>${totals.points == null ? '<span class="subtle">尚未填寫</span>' : amount(totals.points, false)}</td>
+          <td>${totals.rounds == null ? '—' : totals.rounds}</td>
+          <td>${future ? `${currentStreakMarkup(playerCurrentStreak(state, player.id))} / ${currentStreakMarkup(playerCurrentStreak(state, player.id, 'game'))}` : player.points == null ? '—' : moneyMarkup(moneyMicros(player.points, session.multiplier_units), false)}</td>
+        </tr>`;
+        })
+        .join('')}</tbody>
+    </table>
   </div>`;
 }
 
-export function sessionGamesOverview(session, state, { amount, page = 0 }) {
+export function sessionGamesOverview(session, state, { amount, page = 0, expanded = false }) {
   if (!session.participants.length)
-    return '<div class="empty">尚無玩家加入，加入後即可查看逐將成績。</div>';
-  const ranges = session.recording_mode === 'ranges';
+    return `<section class="session-game-overview"><div class="session-game-overview-heading"><h2>逐將成績</h2>${sessionScoreTools(session, state)}</div><div class="empty">尚無玩家加入，加入後即可查看逐將成績。</div></section>`;
+  const future = sessionPhase(session) === 'future';
+  const ranges = !future && session.recording_mode === 'ranges';
+  expanded = Boolean(expanded && ranges);
   const window = sessionGameWindow(session, page);
   const games = ranges ? gameColumns(window) : [];
   const players = session.participants;
-  return `<section class="session-game-overview" aria-label="逐將成績總覽">
-    <div class="session-game-overview-heading"><h2>逐將成績</h2><span>${players.length} 位玩家 · 單位：點</span></div>
-    ${ranges ? sessionGameNavigation(session, 'games', page) : ''}
-    <div class="session-game-scroll session-game-matrix-scroll" role="region" aria-label="玩家逐將成績，可左右捲動" tabindex="0">
-      <table class="session-game-table session-game-matrix">
-        <caption class="sr-only">玩家為列、將數為欄，成績單位為點</caption>
-        <colgroup><col class="session-game-player-column" />${games.map(() => '<col class="session-game-column" />').join('')}<col class="session-game-column session-game-total-column" /></colgroup>
-        <thead><tr><th scope="col">玩家</th>${games.map((game) => `<th scope="col"><span class="hidden sm:inline">第 </span>${game}<span class="sm:hidden">將</span><span class="hidden sm:inline"> 將</span></th>`).join('')}<th scope="col" class="session-game-total-heading">整場總計</th></tr></thead>
+  return `<section class="session-game-overview" aria-label="牌局成績總覽">
+    <div class="session-game-overview-heading"><h2>${future ? '報名玩家' : '牌局總覽'}</h2>${sessionScoreTools(session, state)}${
+      ranges
+        ? `<div class="session-scores-switch" role="group" aria-label="成績顯示方式" data-expanded="${expanded}">
+      <button type="button" data-session-scores-toggle="${esc(session.id)}" data-scores-mode="summary" aria-pressed="${!expanded}" aria-controls="session-scores-${esc(session.id)}">整場</button>
+      <button type="button" data-session-scores-toggle="${esc(session.id)}" data-scores-mode="games" aria-pressed="${expanded}" aria-controls="session-scores-${esc(session.id)}">逐將</button>
+    </div>`
+        : ''
+    }</div>
+    <div id="session-scores-${esc(session.id)}">
+    ${
+      ranges
+        ? `
+    <div class="session-game-scroll session-game-matrix-scroll session-score-rail" data-expanded="${expanded}" role="region" aria-label="牌局成績，使用切換按鈕查看逐將明細">
+      <table class="session-summary-table session-score-table">
+        <caption class="sr-only">整場摘要及逐將成績，成績單位為點，摘要金額單位為美元</caption>
+        <colgroup><col class="rail-player"/><col class="rail-points"/><col class="rail-rounds"/><col class="rail-money"/>${games.map(() => '<col class="rail-game"/>').join('')}</colgroup>
+        <thead><tr><th scope="col">玩家</th><th scope="col">輸贏</th><th scope="col">將數</th><th scope="col">金額</th>${games.map((game) => `<th scope="col"><span class="hidden sm:inline">第 </span>${game}<span class="sm:hidden">將</span><span class="hidden sm:inline"> 將</span></th>`).join('')}</tr></thead>
         <tbody>${players
           .map(
             (player) => `<tr class="${player.id === state.playerId ? 'session-game-self' : ''}">
-          <th scope="row"><div class="session-game-player">
-            ${playerLink(player, { avatar: true, showTitle: false })}${playerTitle(player)}
-            ${player.id === state.playerId ? '<small class="session-game-self-label">你</small>' : ''}
-            ${player.points === null ? '' : `<span class="session-game-mobile-total"><span>合計</span>${amount(player.points, false)}</span>`}
-          </div></th>
-          ${ranges ? sessionGameCells(player, window, { amount }) : ''}
-          <td class="session-game-total">${player.points === null ? '' : amount(player.points, false)}</td>
+          <th scope="row">${playerIdentity(player)}</th>
+          <td>${player.points == null ? '<span class="subtle">尚未填寫</span>' : amount(player.points, false)}</td>
+          <td>${player.rounds ?? '—'}</td>
+          <td>${player.points == null ? '—' : moneyMarkup(moneyMicros(player.points, session.multiplier_units), false)}</td>
+          ${sessionGameCells(player, window, { amount })}
         </tr>`,
           )
           .join('')}</tbody>
       </table>
+    </div><div data-score-navigation ${expanded ? '' : 'hidden'}>${sessionGameNavigation(session, 'games', page)}</div>`
+        : sessionSummaryTable(session, state, { amount, future })
+    }
     </div>
   </section>`;
 }

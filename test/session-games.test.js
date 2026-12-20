@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  playerGameStrip,
   sessionGameCells,
   sessionGameWindow,
   sessionGamesOverview,
@@ -43,33 +42,51 @@ test('game cells preserve zero, gaps and combined reports without inventing indi
   assert.match(cells, /第 3–4 將 合計/);
   assert.equal((cells.match(/score:300/g) || []).length, 1);
   assert.doesNotMatch(cells, /score:150/);
-  const strip = playerGameStrip(session, session.participants[0], { amount });
-  assert.match(strip, /&lt;Alice&gt;的逐將成績/);
-  assert.equal((strip.match(/class="game-result-tag"/g) || []).length, 2);
-  assert.match(strip, /score:0/);
-  assert.doesNotMatch(strip, /<table|<td|data-game-start/);
-  assert.doesNotMatch(strip, /<thead|>—<\/td>/);
 });
 
-test('matrix uses players as rows, games as columns, and retains tags and whole-session totals', () => {
-  const html = sessionGamesOverview(session, { playerId: 'b' }, { amount });
+test('sessions start with one compact summary table and an accessible inline expansion control', () => {
+  const html = sessionGamesOverview(session, {}, { amount });
+  assert.match(html, /class="session-summary-table session-score-table"/);
+  assert.equal((html.match(/<table/g) || []).length, 1);
+  assert.match(html, /data-expanded="false"/);
+  assert.match(html, /逐將<\/button>/);
+  assert.match(html, /aria-controls="session-scores-s"/);
+  assert.match(html, /id="session-scores-s"/);
+  assert.match(html, /<td>score:300<\/td>\s*<td>3<\/td>/);
+  assert.match(html, /\+\$0\.75/);
+  assert.match(html, /尚未填寫/);
+  assert.match(html, /data-title-color="sky"/);
+  assert.doesNotMatch(html, /session-game-navigation|<dialog|<Alice>/);
+  const expanded = sessionGamesOverview(session, {}, { amount, expanded: true });
+  assert.match(expanded, /data-expanded="true"/);
+  assert.match(expanded, /整場<\/button>/);
+  assert.match(expanded, /rail-money/);
+  assert.match(expanded, /data-game-start/);
+  assert.match(expanded, /session-score-rail/);
+  assert.equal((expanded.match(/<table/g) || []).length, 1);
+  const restored = renderSession(session, {}, { amount, scoresExpanded: true });
+  assert.match(restored, /data-expanded="true"/);
+  assert.match(restored, /data-game-start/);
+});
+
+test('breakdown uses players as rows and games as columns without currency or a total column', () => {
+  const html = sessionGamesOverview(session, { playerId: 'b' }, { amount, expanded: true });
   assert.equal((html.match(/scope="row"/g) || []).length, 2);
   assert.match(html, /sm:inline">第 <\/span>4/);
   assert.ok(html.indexOf('/players/a') < html.indexOf('/players/b'));
   assert.match(html, /data-title-color="sky"/);
   assert.equal((html.match(/class="avatar player-link-avatar"/g) || []).length, 2);
-  assert.match(html, /class="session-game-mobile-total"><span>合計<\/span>score:300/);
-  assert.match(html, /session-game-total-column/);
-  assert.match(html, /session-game-total">score:300/);
-  assert.match(html, /session-game-total"><\/td>/);
-  assert.doesNotMatch(html, /—/);
+  assert.equal((html.match(/class="session-summary-identity"/g) || []).length, 2);
+  assert.doesNotMatch(html, /session-game-total|整場總計/);
+  assert.equal((html.match(/score:300/g) || []).length, 2);
+  assert.doesNotMatch(html, /session-game-total/);
   assert.doesNotMatch(html, /<Alice>/);
   assert.match(html, /class="session-game-self"/);
   const page = renderSession(session, { playerId: 'a' }, { amount, view: 'games' });
   assert.match(page, /data-session-view="games" aria-selected="true"/);
   assert.match(page, /data-session-panel="games"\s*>/);
   assert.match(page, /data-session-panel="mine"\s+hidden/);
-  assert.match(page, /data-game-strip-player="b"/);
+  assert.doesNotMatch(page, /data-game-strip-player|game-result-tag|player-game-tags/);
 });
 
 test('long sessions render bounded pages and clip combined cells without changing recorded totals', () => {
@@ -90,7 +107,7 @@ test('long sessions render bounded pages and clip combined cells without changin
   assert.match(html, /data-game-start="13" colspan="2"/);
   assert.match(html, /第 10–14 將 合計/);
   assert.equal((html.match(/score:500/g) || []).length, 1);
-  const matrix = sessionGamesOverview(large, {}, { amount, page: 83333 });
+  const matrix = sessionGamesOverview(large, {}, { amount, page: 83333, expanded: true });
   assert.match(matrix, /sm:inline">第 <\/span>1000000/);
   assert.doesNotMatch(matrix, /第 999996 將/);
   assert.ok(matrix.length < 15000);
@@ -100,7 +117,9 @@ test('legacy and empty sessions explain the available data without generating pe
   const html = sessionGamesOverview({ ...session, recording_mode: 'total' }, {}, { amount });
   assert.match(html, /整場總計/);
   assert.doesNotMatch(html, /scope="col">第 1 將/);
-  assert.match(html, /session-game-total">score:300/);
+  assert.match(html, /class="session-summary-table"/);
+  assert.match(html, /score:300/);
+  assert.doesNotMatch(html, /data-session-scores-toggle/);
   assert.match(
     sessionGamesOverview({ ...session, participants: [] }, {}, { amount }),
     /尚無玩家加入/,

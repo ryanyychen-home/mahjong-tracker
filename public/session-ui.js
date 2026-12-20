@@ -1,18 +1,11 @@
-import {
-  escapeHtml as esc,
-  pencilIcon,
-  currentStreakMarkup,
-  playerLink,
-  playerAvatars,
-} from './ui.js';
-import { moneyMicros, moneyMarkup } from './money.js';
+import { escapeHtml as esc, pencilIcon, playerAvatars } from './ui.js';
 import { sessionPhase } from './session-time.js';
-import { playerTotals, playerCurrentStreak } from './stats.js';
 import { sessionChatShell } from './session-chat.js';
 import { gameRangeLabel, gameResultLedger, nextGameEntry } from './game-ranges.js';
 import { gameSelector } from './game-selector.js';
 import { gameBalanceWarnings } from './game-progress.js';
-import { playerGameStrip, sessionGamesOverview } from './session-games.js';
+import { sessionGamesOverview } from './session-games.js';
+import { sessionAdminControls } from './session-admin.js';
 
 export function sessionBalanceWarning(session) {
   const warnings = gameBalanceWarnings(session);
@@ -204,13 +197,8 @@ export function sessionHeading(
   } = {},
 ) {
   const title = esc(s.title || '日常牌局');
-  const pencil = (action, label) =>
-    detail && admin
-      ? `<button type="button" class="session-rename" data-action="${action}" data-id="${esc(s.id)}" aria-label="${label}" title="${label}">${pencilIcon}</button>`
-      : '';
-  const rename = pencil('rename', '更改牌局名稱');
-  return `<div class="card-top ${detail ? 'session-detail-top' : ''}">${detail ? `<a href="${esc(back.href)}" class="back-button session-back" aria-label="${esc(back.label)}" title="${esc(back.label)}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : ''}<p class="eyebrow session-date">${esc(s.date)}${s.start_time ? `<span class="session-time">${esc(s.start_time)}</span>` : ''}${pencil('date', '更改牌局日期與時間')}</p>${sessionStatus(s)}</div>
-    <div class="session-title-row">${detail ? `<h1><span class="session-name" title="${title}">${title}</span>${rename}</h1>` : `<h3><a href="/sessions/${esc(s.id)}">${title}</a></h3>`}
+  return `<div class="card-top ${detail ? 'session-detail-top' : ''}">${detail ? `<a href="${esc(back.href)}" class="back-button session-back" aria-label="${esc(back.label)}" title="${esc(back.label)}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : ''}<p class="eyebrow session-date">${esc(s.date)}${s.start_time ? `<span class="session-time">${esc(s.start_time)}</span>` : ''}</p>${sessionStatus(s)}</div>
+    <div class="session-title-row">${detail ? `<h1><span class="session-name" title="${title}">${title}</span></h1>` : `<h3><a href="/sessions/${esc(s.id)}">${title}</a></h3>`}
       ${canJoin ? `<button class="primary" data-action="join" data-id="${esc(s.id)}">${sessionPhase(s) === 'future' ? '預先加入' : '加入牌局'}</button>` : ''}
       ${canLeave ? `<button data-action="leave" data-id="${esc(s.id)}">退出牌局</button>` : ''}
     </div>`;
@@ -257,12 +245,22 @@ export function sessionGameCountField(id, total = 1) {
 }
 
 export function sessionSettingsForm(s) {
-  return /* HTML */ `
-    <form class="session-settings" data-settings-form="${esc(s.id)}" data-version="${s.version}">
-      ${sessionGameCountField('session-total', s.total_rounds)} ${scoringFields(s)}
-      <button class="primary" type="submit">儲存牌局設定</button>
-    </form>
-  `;
+  return `<form class="session-settings" data-settings-form="${esc(s.id)}" data-version="${s.version}">
+    <label for="session-title">牌局名稱（選填）</label>
+    <input id="session-title" name="title" maxlength="100" value="${esc(s.title || '')}" />
+    <div class="session-schedule-fields">
+      <div><label for="session-date">牌局日期 *</label><input id="session-date" type="date" name="date" value="${esc(s.date)}" required /></div>
+      <div><label for="session-time">開始時間（選填）</label><input id="session-time" type="time" name="startTime" step="60" value="${esc(s.start_time || '')}" /></div>
+    </div>
+    <p class="subtle">洛杉磯時間；未設定時間時，預設於牌局當天 08:00 開始。</p>
+    ${s.status === 'active' ? `${sessionGameCountField('session-total', s.total_rounds)} ${scoringFields(s)}` : ''}
+    <button class="primary" type="submit">儲存牌局設定</button>
+  </form>`;
+}
+
+export function sessionSettingsPanel(s, state) {
+  if (!state.admin) return '';
+  return `<h2>牌局設定</h2>${sessionSettingsForm(s)}${sessionAdminControls(s, state)}`;
 }
 
 export function addPlayerForm(s, players) {
@@ -307,7 +305,7 @@ export function sessionHistory(sessions, state, { amount }) {
                       </div>
                       <p class="history-card-meta">
                         <time datetime="${esc(s.date)}">${esc(s.date)}</time>
-                        · ${s.participants.length} 位玩家 · ${s.total_rounds} 將
+                        · ${s.total_rounds} 將
                       </p>
                       ${playerAvatars(s.participants, state.playerId)} ${sessionBalanceWarning(s)}
                       ${me
@@ -376,7 +374,11 @@ export function mySessionResults(s, state, { amount }) {
   </section>`;
 }
 
-export function renderSession(s, state, { amount, view, back }) {
+export function renderSession(
+  s,
+  state,
+  { amount, view, back, scoresExpanded = false, scoresPage = 0 },
+) {
   if (!s) return '<div class="empty">找不到牌局，可能已被刪除。</div>';
   const active = s.status === 'active',
     future = sessionPhase(s) === 'future',
@@ -385,11 +387,11 @@ export function renderSession(s, state, { amount, view, back }) {
     ? view
     : joined && active && !future
       ? 'mine'
-      : 'overview';
+      : 'games';
   const settings = /* HTML */ `
     <div class="session-settings-heading">
       <h2>牌局設定</h2>
-      ${state.admin && active
+      ${state.admin
         ? `<button type="button" class="session-rename" data-action="settings" data-id="${esc(s.id)}" aria-label="編輯牌局設定" title="編輯牌局設定">${pencilIcon}</button>`
         : ''}
     </div>
@@ -406,7 +408,7 @@ export function renderSession(s, state, { amount, view, back }) {
         總將數
         <strong>${s.total_rounds}</strong>
         ${state.admin && active
-          ? `<button type="button" class="session-add-game" data-action="add-game" data-id="${esc(s.id)}" aria-label="總將數增加一將" ${s.total_rounds >= 1000000 ? 'disabled' : ''}>＋1 將</button>`
+          ? `<button type="button" class="session-add-game" data-action="add-game" data-id="${esc(s.id)}" aria-label="總將數增加一將" ${s.total_rounds >= 1000000 ? 'disabled' : ''}>+ 1</button>`
           : ''}
       </span>
     </div>
@@ -426,8 +428,8 @@ export function renderSession(s, state, { amount, view, back }) {
     <div class="ranking-tabs session-views" role="tablist" aria-label="牌局頁面">
       ${[
         ['mine', '我的成績'],
-        ['overview', '牌局總覽'],
-        ['games', '逐將總覽'],
+        ['overview', '聊天室'],
+        ['games', '牌局總覽'],
       ]
         .map(
           ([key, label]) =>
@@ -451,125 +453,9 @@ export function renderSession(s, state, { amount, view, back }) {
       data-session-panel="overview"
       ${selected === 'overview' ? '' : 'hidden'}
     >
-      <div class="section-head session-players-heading">
-        <h2>${future ? '報名玩家' : '玩家與成績'}</h2>
-        <span class="subtle">${s.participants.length} 位玩家</span>
-        ${state.admin && active
-          ? `<button type="button" data-action="add-player" data-id="${esc(s.id)}">加入其他玩家</button>`
-          : ''}
-      </div>
       ${future
-        ? `<p class="subtle">可預先加入；牌局當天 ${esc(s.start_time || '08:00')}（洛杉磯時間）起開放填寫成績。</p>`
-        : ''}
-      <div class="${future ? 'participant-grid future-player-grid' : 'participant-results'}">
-        ${s.participants
-          .map((p) => {
-            const own = p.id === state.playerId;
-            const removePlayer =
-              state.admin && active
-                ? `<button type="button" class="session-rename danger-text" data-action="remove-player" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="移除${esc(p.name)}" title="移除玩家"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M2 21v-2a7 7 0 0 1 14 0v2M17 10h5"/></svg></button>`
-                : '';
-            if (future) {
-              const totals = playerTotals(state, p);
-              return /* HTML */ `
-                <article class="participant participant-future ${own ? 'participant-current' : ''}">
-                  <div class="card-top">
-                    <h3>${playerLink(p, { avatar: true })} ${own ? ' <small>你</small>' : ''}</h3>
-                    ${removePlayer}
-                  </div>
-                  <div class="result-summary">
-                    <div>
-                      <small>累積輸贏</small>
-                      <strong>${amount(totals.points)}</strong>
-                    </div>
-                    <div>
-                      <small>累計參與將數</small>
-                      <strong>${totals.rounds} 將</strong>
-                    </div>
-                    <div>
-                      <small class="streak-label">連勝紀錄（場/將）</small>
-                      <strong>
-                        ${currentStreakMarkup(playerCurrentStreak(state, p.id))} /
-                        ${currentStreakMarkup(playerCurrentStreak(state, p.id, 'game'))}
-                      </strong>
-                    </div>
-                  </div>
-                </article>
-              `;
-            }
-            const editable = active && state.admin;
-            return /* HTML */ `
-              <article class="participant-result-row ${own ? 'participant-current' : ''}">
-                <div class="participant-result-heading">
-                  <h3>${playerLink(p, { avatar: true })} ${own ? ' <small>你</small>' : ''}</h3>
-                  ${editable
-                    ? `<div class="participant-result-actions">
-                  ${removePlayer}
-                  ${p.points !== null ? `<button type="button" class="session-rename danger-text" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="刪除${esc(p.name)}的成績" title="刪除成績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>` : ''}
-                  <button type="button" class="session-rename" data-action="edit-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" aria-label="${p.points === null ? '填寫' : '編輯'}${esc(p.name)}的成績" title="${p.points === null ? '填寫' : '編輯'}成績">${pencilIcon}</button>
-                </div>`
-                    : ''}
-                </div>
-                <dl class="participant-result-values">
-                  <div>
-                    <dt>淨輸贏</dt>
-                    <dd>
-                      ${p.points === null
-                        ? '<span class="subtle">尚未填寫</span>'
-                        : amount(p.points)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>參與將數</dt>
-                    <dd>${p.rounds === null ? '—' : `${p.rounds} 將`}</dd>
-                  </div>
-                  <div>
-                    <dt>金額（USD）</dt>
-                    <dd>
-                      ${p.points === null
-                        ? '—'
-                        : moneyMarkup(moneyMicros(p.points, s.multiplier_units))}
-                    </dd>
-                  </div>
-                </dl>
-                ${s.recording_mode === 'ranges'
-                  ? `<div class="player-game-ranges" data-game-strip-player="${esc(p.id)}">${playerGameStrip(s, p, { amount })}</div>`
-                  : ''}
-              </article>
-            `;
-          })
-          .join('')}
-      </div>
-      ${!s.participants.length ? '<div class="empty">尚無玩家加入，歡迎第一位上桌。</div>' : ''}
-      ${!future ? sessionChatShell(s, state) : ''}
-      ${state.admin
-        ? /* HTML */ `
-            <div class="session-admin-controls">
-              <h2>管理員控制</h2>
-              <div class="actions">
-                ${active && !future
-                  ? /* HTML */ `
-                      <button class="primary" data-action="settle" data-id="${s.id}">
-                        結算牌局
-                      </button>
-                    `
-                  : !active
-                    ? /* HTML */ `
-                        <button data-action="reopen" data-id="${s.id}">重新開放牌局</button>
-                      `
-                    : ''}
-                <button class="danger-text" data-action="delete" data-id="${s.id}">
-                  ${future ? '刪除未來牌局' : active ? '刪除進行中的牌局' : '刪除牌局紀錄'}
-                </button>
-              </div>
-              ${future || active
-                ? ''
-                : `<p class="subtle">
-              修改成績或倍率前，請先重新開放牌局。
-            </p>`}
-            </div>
-          `
-        : ''}
+        ? '<p class="empty">牌局開始後，玩家填寫的心得會顯示在這裡。</p>'
+        : sessionChatShell(s, state)}
     </div>
     <div
       id="session-panel-games"
@@ -578,7 +464,7 @@ export function renderSession(s, state, { amount, view, back }) {
       data-session-panel="games"
       ${selected === 'games' ? '' : 'hidden'}
     >
-      ${sessionGamesOverview(s, state, { amount })}
+      ${sessionGamesOverview(s, state, { amount, expanded: scoresExpanded, page: scoresPage })}
     </div>
   `;
 }

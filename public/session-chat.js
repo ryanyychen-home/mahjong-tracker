@@ -21,20 +21,6 @@ export function sessionChatShell(session, state) {
   }
   return /* HTML */ `
     <section class="card session-chat" aria-label="牌桌聊天室">
-      <div class="chat-heading">
-        <div>
-          <p class="chat-eyebrow">TABLE TALK</p>
-          <h2>牌桌聊天室</h2>
-          <p>這一局的名場面，都留在這裡。</p>
-        </div>
-        <span class="chat-status">
-          ${session.status === 'settled'
-            ? '已結算'
-            : session.recording_mode === 'ranges'
-              ? '分段心得'
-              : '每人一則心得'}
-        </span>
-      </div>
       <div class="chat-thread" role="region" aria-label="玩家心得" tabindex="0">
         ${notes.length
           ? [...groups]

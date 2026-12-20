@@ -1,4 +1,5 @@
 import { notificationPreferencesMarkup } from './notification-options.js';
+import { pendingControl, confirmControl } from './interaction-feedback.js';
 
 export async function mountPushSettings(container, { api, playerId, toast }) {
   const note = container.querySelector('[data-push-status]');
@@ -19,19 +20,20 @@ export async function mountPushSettings(container, { api, playerId, toast }) {
         const input = event.target;
         if (!enabled || !input.dataset.notificationCategory) return;
         const categoryEnabled = input.checked;
-        input.disabled = true;
+        const finishPending = pendingControl(input);
         try {
           await api('notifications/preferences', {
             playerId,
             category: input.dataset.notificationCategory,
             enabled: categoryEnabled,
           });
-          note.textContent = '通知設定已儲存。';
+          confirmControl(input.closest('label'));
+          toast('通知設定已儲存。');
         } catch (error) {
           input.checked = !categoryEnabled;
-          note.textContent = error.message;
+          toast(error.message);
         } finally {
-          input.disabled = false;
+          finishPending();
         }
       };
     }
@@ -55,7 +57,8 @@ export async function mountPushSettings(container, { api, playerId, toast }) {
     }
     render();
     toggle.onclick = async () => {
-      toggle.disabled = true;
+      if (toggle.disabled) return;
+      const finishPending = pendingControl(toggle);
       try {
         if (enabled) {
           await api('notifications/unsubscribe', { playerId });
@@ -90,18 +93,20 @@ export async function mountPushSettings(container, { api, playerId, toast }) {
       } catch (error) {
         note.textContent = error.message;
       } finally {
-        toggle.disabled = false;
+        finishPending();
       }
     };
     test.onclick = async () => {
-      test.disabled = true;
+      if (test.disabled) return;
+      const finishPending = pendingControl(test);
       try {
         await api('notifications/test', { playerId });
         toast('測試通知已排入傳送。');
+        confirmControl(test);
       } catch (error) {
         toast(error.message);
       } finally {
-        test.disabled = false;
+        finishPending();
       }
     };
   } catch {

@@ -1,3 +1,10 @@
+import { mountSessionScoreRail } from './session-score-rail.js';
+import {
+  announcementBanner,
+  announcementMessage,
+  announcementDismissal,
+  enableAnnouncementScroll,
+} from './announcements-ui.js';
 import { mainNavigation } from './navigation-ui.js';
 import {
   escapeHtml as esc,
@@ -12,6 +19,12 @@ import {
   fieldValidationMessage,
 } from './ui.js';
 import { mountPushSettings } from './push-settings.js';
+import {
+  pendingControl,
+  confirmControl,
+  revealResize,
+  enableInlineReveals,
+} from './interaction-feedback.js';
 import { prepareProfilePhoto } from './avatar-photo.js';
 import { pageLoadingPlaceholder } from './loading-state.js';
 import { titleColors, titleColor } from './title-colors.js';
@@ -23,11 +36,10 @@ import {
   scoringFields,
   pointsFromForm,
   sessionGameCountField,
-  sessionSettingsForm,
+  sessionSettingsPanel,
   resultForm,
   inlineScoreForm,
   sessionStatus,
-  addPlayerForm,
   sessionHistory,
   sessionBalanceWarning,
 } from './session-ui.js';
@@ -61,7 +73,8 @@ import {
   sessionReturn,
 } from './router.js';
 import { renderPayments, paymentMoney } from './payments-ui.js';
-import { enableLightDismiss, enableLongPress } from './dialog.js';
+import { enableLightDismiss, enableLongPress, enableLayerEscape } from './dialog.js';
+import { createPopupLayers } from './popup-layers.js';
 import { pacificDate, sessionPhase } from './session-time.js';
 import { playerNoteCloud } from './player-notes.js';
 import { enableQuoteCanvas } from './quote-canvas.js';
@@ -71,6 +84,7 @@ import { enablePullToRefresh } from './pull-refresh.js';
 import { enablePokerPortal } from './poker-portal.js';
 import { selectSessionView } from './session-tabs.js';
 import { sessionGameWindow, sessionGamesOverview } from './session-games.js';
+import { sessionAdminPlayerPicker } from './session-admin.js';
 import { chartSessionDetails, toggleChartResults } from './chart-details.js';
 import { chartPlayerSelector, chartPlayerPicker, bindChartPlayerPicker } from './chart-players.js';
 import {
@@ -97,9 +111,14 @@ let lobbyHistoryExpanded = false;
 let refreshingApp = false;
 const loadedAssetVersion = new URL(import.meta.url).searchParams.get('v');
 let disposeQuoteCanvas = () => {};
+let disposeAnnouncementScroll = () => {};
 const recordOrder = new Map();
+const sessionScoreViews = new Map();
+let scoreRail = { dispose() {}, toggle() {} };
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
 const $ = (s) => document.querySelector(s);
+const dismissedAnnouncement = announcementDismissal();
+let expandedAnnouncementId = null;
 const number = (v, maximumFractionDigits = 2) =>
   new Intl.NumberFormat('zh-TW', { maximumFractionDigits }).format(v);
 const points = (v, showLabel = true, decimals = 2) =>
@@ -195,24 +214,66 @@ async function refresh({ manual = false, resume = false } = {}) {
   pageReady = true;
   render();
   if (firstLoad && !state.playerId && !$('#modal').open) profileModal();
+  if (
+    !$('#modal').open &&
+    location.pathname === '/sessions' &&
+    location.hash.startsWith('#announcement-')
+  ) {
+    const id = location.hash.slice('#announcement-'.length);
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (state.announcement?.id === id) showAnnouncement(true);
+    else toast('這則公告已移除或被新公告取代。');
+  }
   return true;
 }
-let modalDismiss = null;
-function modal(html, { onDismiss = null } = {}) {
-  modalDismiss = onDismiss;
-  $('#modal-body').innerHTML = html;
-  if (!$('#modal').open) $('#modal').showModal();
-  positionToast();
+const popupLayers = createPopupLayers({
+  capture() {
+    const dialog = $('#modal');
+    const frame = {
+      content: document.createDocumentFragment(),
+      focus: document.activeElement,
+      scroll: dialog.scrollTop,
+      label: dialog.getAttribute('aria-labelledby'),
+      style: dialog.getAttribute('style'),
+    };
+    frame.content.append(...$('#modal-body').childNodes);
+    return frame;
+  },
+  restore(frame) {
+    const dialog = $('#modal');
+    $('#modal-body').replaceChildren(frame.content);
+    for (const [name, value] of [
+      ['aria-labelledby', frame.label],
+      ['style', frame.style],
+    ]) {
+      if (value === null) dialog.removeAttribute(name);
+      else dialog.setAttribute(name, value);
+    }
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = frame.scroll;
+    if (frame.focus?.isConnected && !frame.focus.disabled)
+      frame.focus.focus({ preventScroll: true });
+    positionToast();
+  },
+  display(html) {
+    const dialog = $('#modal');
+    dialog.removeAttribute('aria-labelledby');
+    $('#modal-body').innerHTML = html;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    $('#modal .close').focus({ preventScroll: true });
+    positionToast();
+  },
+  hide: () => $('#modal').close(),
+});
+function modal(html, options) {
+  popupLayers.show(html, options);
 }
 function close() {
-  modalDismiss = null;
-  $('#modal').close();
+  popupLayers.close();
 }
 function dismissModal() {
-  const back = modalDismiss;
-  modalDismiss = null;
-  if (back) back();
-  else close();
+  popupLayers.back();
 }
 function resultLedgerModal(sessionId, playerId) {
   const session = state.sessions.find((s) => s.id === sessionId);
@@ -229,20 +290,22 @@ function resultLedgerModal(sessionId, playerId) {
     `<h2>編輯${esc(participant.name)}的成績</h2>${gameResultLedger(session, participant, { amount })}`,
   );
 }
-function bindForm(id, fn, successMessage = '已儲存。') {
+function bindForm(id, fn, successMessage = '已儲存。', afterSave = null) {
   $(id).addEventListener('submit', async (e) => {
     e.preventDefault();
     const button = e.submitter;
-    if (button) button.disabled = true;
+    if (button?.getAttribute('aria-busy') === 'true') return;
+    const finishPending = pendingControl(button);
     try {
       await fn(new FormData(e.target));
       close();
       await refresh();
+      afterSave?.();
       toast(successMessage);
     } catch (err) {
       toast(err.message);
     } finally {
-      if (button) button.disabled = false;
+      finishPending();
     }
   });
 }
@@ -260,15 +323,11 @@ async function refreshApp() {
     button.setAttribute('aria-busy', 'true');
     button.classList.add('is-refreshing');
   }
-  const spinFinished = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ? Promise.resolve()
-    : new Promise((resolve) => setTimeout(resolve, 450));
   try {
     await refresh({ manual: true });
   } catch (error) {
     toast(error.message);
   } finally {
-    await spinFinished;
     refreshingApp = false;
     const currentButton = $('[data-refresh-app]');
     if (currentButton) {
@@ -613,6 +672,7 @@ function currentProfileModal() {
     const file = photoInput.files[0];
     photoInput.value = '';
     if (!file || saving) return;
+    const finishPending = pendingControl(photoButton);
     setSaving(true);
     try {
       const png = await prepareProfilePhoto(file).catch(() => {
@@ -623,11 +683,13 @@ function currentProfileModal() {
       player.avatarVersion = avatarVersion;
       avatar.innerHTML = playerAvatarContent(player);
       await refresh();
+      confirmControl(avatar);
       toast('玩家照片已更新。');
     } catch (error) {
       toast(error.message);
     } finally {
       setSaving(false);
+      finishPending();
     }
   };
   const bindProfileField = (form, field) => {
@@ -638,6 +700,7 @@ function currentProfileModal() {
       const value = formData.get(field);
       const input = form.elements[field];
       const inputs = [...form.querySelectorAll('input')];
+      const finishPending = pendingControl(event.submitter);
       inputs.forEach((element) => (element.disabled = true));
       setSaving(true);
       try {
@@ -673,6 +736,7 @@ function currentProfileModal() {
         toast(
           field === 'name' ? '姓名已更新。' : field === 'title' ? '稱號已更新。' : 'Zelle 已更新。',
         );
+        confirmControl(field === 'name' ? nameText : input);
       } catch (error) {
         if (error.status === 400 || (field === 'name' && error.message.startsWith('此姓名'))) {
           const feedback = form.querySelector('[role="alert"]');
@@ -682,6 +746,7 @@ function currentProfileModal() {
       } finally {
         inputs.forEach((element) => (element.disabled = false));
         setSaving(false);
+        finishPending();
         if (field === 'name' && nameEditor.hidden) editName.focus();
       }
     });
@@ -689,9 +754,9 @@ function currentProfileModal() {
   bindProfileField(nameEditor, 'name');
   bindProfileField($('#profile-title-form'), 'title');
   bindProfileField($('#profile-zelle-form'), 'zelle');
-  $('#switch-profile').onclick = () => profileModal({ onDismiss: currentProfileModal });
+  $('#switch-profile').onclick = () => profileModal();
 }
-function profileModal({ onDismiss = null, query = '' } = {}) {
+function profileModal({ query = '' } = {}) {
   const choices = (players) =>
     players
       .map(
@@ -706,28 +771,25 @@ function profileModal({ onDismiss = null, query = '' } = {}) {
         `,
       )
       .join('');
-  modal(
-    /* HTML */ `
-      <h2>選擇玩家</h2>
-      <label for="player-search">搜尋或建立玩家</label>
-      <input
-        id="player-search"
-        type="search"
-        placeholder="輸入玩家姓名"
-        autocomplete="off"
-        value="${esc(query)}"
-      />
-      <p id="player-search-status" class="subtle" role="status"></p>
-      <div
-        id="player-choices"
-        class="profile-list"
-        role="region"
-        aria-label="玩家搜尋結果"
-        tabindex="0"
-      ></div>
-    `,
-    { onDismiss },
-  );
+  modal(/* HTML */ `
+    <h2>選擇玩家</h2>
+    <label for="player-search">搜尋或建立玩家</label>
+    <input
+      id="player-search"
+      type="search"
+      placeholder="輸入玩家姓名"
+      autocomplete="off"
+      value="${esc(query)}"
+    />
+    <p id="player-search-status" class="subtle" role="status"></p>
+    <div
+      id="player-choices"
+      class="profile-list"
+      role="region"
+      aria-label="玩家搜尋結果"
+      tabindex="0"
+    ></div>
+  `);
   const search = $('#player-search');
   const updateChoices = () => {
     const name = search.value.trim();
@@ -758,20 +820,17 @@ function profileModal({ onDismiss = null, query = '' } = {}) {
       state.players.some((p) => playerNameKey(p.name) === playerNameKey(name))
     )
       return;
-    const back = () => profileModal({ onDismiss, query: name });
-    modal(
-      /* HTML */ `
-        <h2>建立玩家</h2>
-        <p class="profile-new-name">${esc(name)}</p>
-        <form id="profile-form">
-          <label for="zelle">Zelle（選填，電話或電子郵件）</label>
-          <input id="zelle" name="zelle" placeholder="電話號碼或電子郵件" maxlength="254" />
-          <button class="primary" type="submit">建立並使用此玩家</button>
-          <button class="profile-back" id="profile-create-back" type="button">返回搜尋</button>
-        </form>
-      `,
-      { onDismiss: back },
-    );
+    const back = dismissModal;
+    modal(/* HTML */ `
+      <h2>建立玩家</h2>
+      <p class="profile-new-name">${esc(name)}</p>
+      <form id="profile-form">
+        <label for="zelle">Zelle（選填，電話或電子郵件）</label>
+        <input id="zelle" name="zelle" placeholder="電話號碼或電子郵件" maxlength="254" />
+        <button class="primary" type="submit">建立並使用此玩家</button>
+        <button class="profile-back" id="profile-create-back" type="button">返回搜尋</button>
+      </form>
+    `);
     $('#profile-create-back').onclick = back;
     bindForm(
       '#profile-form',
@@ -879,6 +938,8 @@ function sessionPage(id) {
       amount,
       number,
       view: location.hash.slice(1),
+      scoresExpanded: sessionScoreViews.get(id)?.expanded || false,
+      scoresPage: sessionScoreViews.get(id)?.page || 0,
       back: sessionReturn(window.history.state?.sessionSource),
     },
   );
@@ -1165,7 +1226,8 @@ function openCompanionRankings(
   const records = (reverse ? playerCompanionRoles : playerTableCompanionRankings)(state, playerId)[
     category
   ];
-  modal(`<section class="ranking-stat-picker companion-picker">
+  modal(
+    `<section class="ranking-stat-picker companion-picker">
     <div class="ranking-sheet-handle" aria-hidden="true"></div>
     <h2 id="companion-picker-title">${esc(player.name)}${reverse ? '是誰的…' : '的同桌排行'}</h2>
     <div class="ranking-tabs companion-tabs" role="group" aria-label="同桌排行類別">
@@ -1175,7 +1237,9 @@ function openCompanionRankings(
     <div class="companion-list-scroll">
       ${records.length ? `<ol class="companion-list">${records.map((record, index) => `<li><span class="companion-position">${index + 1}</span><div class="companion-player">${playerLink(record.player, { avatar: true, showTitle: false })}</div><span class="companion-total">${amount(record.points, false)}</span><span class="companion-detail">${record.games} 將</span></li>`).join('')}</ol>` : '<p class="empty" role="status">尚無紀錄</p>'}
     </div>
-  </section>`);
+  </section>`,
+    { replace: focusCategory && Boolean($('#modal .companion-picker')) },
+  );
   if (focusCategory)
     $('#modal')
       .querySelector(`[data-companion-category="${category}"]`)
@@ -1360,12 +1424,12 @@ function openChartPlayerPicker(trigger) {
       `${Math.max(8, Math.min(anchor.left, window.innerWidth - 368))}px`,
     );
   };
+  modal(chartPlayerPicker(players, chartPlayers, chartPlayerStyle));
   position();
   dialog.setAttribute('aria-labelledby', 'chart-picker-title');
-  modal(chartPlayerPicker(players, chartPlayers, chartPlayerStyle));
   const picker = $('[data-chart-picker]');
   bindChartPlayerPicker(picker, players, chartPlayers, chartPlayerStyle, {
-    cancel: close,
+    cancel: dismissModal,
     apply(selection) {
       chartPlayers = selection;
       close();
@@ -1625,7 +1689,11 @@ function render() {
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
   const content =
     route.page === 'sessions'
-      ? home()
+      ? announcementBanner(
+          state.announcement,
+          expandedAnnouncementId === state.announcement?.id ? null : dismissedAnnouncement.get(),
+          { expanded: expandedAnnouncementId === state.announcement?.id },
+        ) + home()
       : route.page === 'rankings'
         ? rankings()
         : route.page === 'payments'
@@ -1639,6 +1707,8 @@ function render() {
               ? rankings(route.id)
               : '<h1>找不到頁面</h1><a class="back-button" href="/sessions">返回牌局大廳</a>';
   disposeQuoteCanvas();
+  scoreRail.dispose();
+  disposeAnnouncementScroll();
   $('#app').innerHTML =
     nav(standaloneProfileView(route) ? null : route.section) +
     `<div class="page-content${revealContent ? ' is-revealing' : ''}">${content}</div>`;
@@ -1646,6 +1716,8 @@ function render() {
   if (route.page === 'sessions' && lobbyHistoryExpanded && $('.session-history'))
     $('.session-history').open = true;
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
+  disposeAnnouncementScroll = enableAnnouncementScroll($('.announcement-banner'));
+  scoreRail = mountSessionScoreRail($('.session-game-overview'));
   document.title = `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
 }
 async function visitPage({ focusHeading = false } = {}) {
@@ -1659,6 +1731,9 @@ async function visitPage({ focusHeading = false } = {}) {
   pageReady = false;
   disposeQuoteCanvas();
   disposeQuoteCanvas = () => {};
+  scoreRail.dispose();
+  disposeAnnouncementScroll();
+  disposeAnnouncementScroll = () => {};
   $('#app').innerHTML =
     nav(standaloneProfileView(route) ? null : route.section) +
     (pageLoadingPlaceholder(
@@ -1756,6 +1831,8 @@ $('#identity').onclick = () => {
 };
 $('.close').onclick = dismissModal;
 enableLightDismiss($('#modal'), dismissModal);
+enableLayerEscape($('#modal'), dismissModal);
+enableInlineReveals(document);
 $('#modal').addEventListener('cancel', (event) => {
   // File inputs bubble their own cancel event through the dialog.
   if (event.target !== event.currentTarget) return;
@@ -1763,23 +1840,128 @@ $('#modal').addEventListener('cancel', (event) => {
   dismissModal();
 });
 $('#modal').addEventListener('close', () => {
-  const back = modalDismiss;
-  modalDismiss = null;
-  if (back) back();
+  if (!$('#modal').open) popupLayers.nativeClosed();
   positionToast();
 });
 function adminAccess() {
   if (state.admin) {
     modal(
-      '<h2>管理員模式</h2><form id="admin-logout-form"><button class="primary" type="submit">退出管理員模式</button></form>',
+      '<h2>管理員模式</h2><div class="admin-menu-actions"><button type="button" id="manage-announcements">管理公告</button><form id="admin-logout-form"><button class="primary" type="submit">退出管理員模式</button></form></div>',
     );
+    $('#manage-announcements').onclick = announcementAdminModal;
     bindForm('#admin-logout-form', () => api('admin/logout', {}), '已退出管理員模式。');
     return;
   }
   modal(
     '<h2>管理員登入</h2><p class="muted">管理員模式僅授權這個瀏覽器，有效期為 30 天。切換玩家不影響權限。</p><form id="admin-form"><label for="password">管理員密碼</label><input id="password" name="password" type="password" autocomplete="current-password" required><button class="primary">登入</button></form>',
   );
-  bindForm('#admin-form', (data) => api('admin/login', { password: data.get('password') }));
+  bindForm(
+    '#admin-form',
+    (data) => api('admin/login', { password: data.get('password') }),
+    '已登入管理員模式。',
+    adminAccess,
+  );
+}
+function showAnnouncement(expand = false) {
+  const announcement = state.announcement;
+  if (!announcement) return;
+  const previousHeight = $('.announcement-banner')?.getBoundingClientRect().height;
+  expandedAnnouncementId =
+    expand || expandedAnnouncementId !== announcement.id ? announcement.id : null;
+  render();
+  revealResize($('.announcement-banner'), previousHeight);
+  $('.announcement-open')?.focus({ preventScroll: true });
+}
+async function mutateAnnouncement(path, payload) {
+  try {
+    return await api(path, payload);
+  } catch (error) {
+    if (error.status === 409) {
+      close();
+      await refresh();
+      adminAccess();
+      announcementAdminModal();
+    }
+    throw error;
+  }
+}
+function announcementAdminModal() {
+  if (!state.admin) return;
+  const current = state.announcement;
+  modal(
+    `<h2>管理公告</h2>${current ? announcementMessage(current.message) : '<p class="subtle">目前沒有公告。</p>'}<div class="announcement-admin-actions">${current ? '<button type="button" id="edit-announcement">編輯公告</button>' : ''}<button type="button" id="new-announcement">發布新公告</button>${current ? '<button type="button" id="remove-announcement" class="danger-text">移除公告</button>' : ''}</div>`,
+  );
+  $('#new-announcement').onclick = () => announcementEditor();
+  if (!current) return;
+  $('#edit-announcement').onclick = () =>
+    announcementEditor({ id: current.id, version: current.version, message: current.message });
+  $('#remove-announcement').onclick = () => {
+    modal(
+      `<h2>移除公告？</h2><p>所有玩家將不再看到這則公告。</p><form id="remove-announcement-form"><button type="submit" class="primary">確認移除</button></form>`,
+    );
+    bindForm(
+      '#remove-announcement-form',
+      () => mutateAnnouncement(`announcements/${current.id}/remove`, { version: current.version }),
+      '公告已移除。',
+      returnToAnnouncementAdmin,
+    );
+  };
+}
+function announcementEditor(draft = null) {
+  if (!state.admin) return;
+  draft ||= {
+    message: '',
+    sendPush: false,
+    previousId: state.announcement?.id || null,
+    previousVersion: state.announcement?.version || 0,
+  };
+  modal(
+    `<h2>${draft.id ? '編輯公告' : '發布公告'}</h2><form id="announcement-editor" novalidate><label for="announcement-message">訊息</label><textarea id="announcement-message" name="message" rows="4" maxlength="500" required placeholder="說點什麼吧…" aria-describedby="announcement-feedback">${esc(draft.message)}</textarea><p id="announcement-feedback" class="field-warning" role="alert" hidden></p>${draft.id ? '' : `<label class="checkbox-label"><input type="checkbox" name="sendPush" ${draft.sendPush ? 'checked' : ''} ${state.pushAvailable ? '' : 'disabled'}>同時發送推播${state.pushAvailable ? '' : '（目前無法使用）'}</label>`}<button type="submit" class="primary">預覽</button></form>`,
+  );
+  const input = $('#announcement-message'),
+    feedback = $('#announcement-feedback');
+  input.oninput = () => setFieldWarning(input, feedback, '');
+  $('#announcement-editor').onsubmit = (event) => {
+    event.preventDefault();
+    const message = input.value.trim();
+    if (!message || message.length > 500) {
+      setFieldWarning(input, feedback, '請填寫公告（最多 500 字）。');
+      input.focus();
+      return;
+    }
+    announcementPreview({
+      ...draft,
+      message,
+      sendPush: !draft.id && Boolean(event.target.elements.sendPush?.checked),
+    });
+  };
+}
+function announcementPreview(draft) {
+  modal(
+    `<h2>預覽公告</h2>${announcementMessage(draft.message)}${!draft.id && draft.previousId ? '<p class="subtle">將取代目前的公告。</p>' : ''}${draft.sendPush ? '<p class="subtle">發布後也會發送推播。</p>' : ''}<form id="publish-announcement-form"><div class="announcement-admin-actions"><button type="submit" class="primary">${draft.id ? '儲存修改' : '確認發布'}</button><button type="button" id="announcement-preview-back">返回編輯</button></div></form>`,
+  );
+  $('#announcement-preview-back').onclick = dismissModal;
+  bindForm(
+    '#publish-announcement-form',
+    () =>
+      mutateAnnouncement(
+        draft.id ? `announcements/${draft.id}/update` : 'announcements',
+        draft.id
+          ? { message: draft.message, version: draft.version }
+          : {
+              message: draft.message,
+              sendPush: draft.sendPush,
+              previousId: draft.previousId,
+              previousVersion: draft.previousVersion,
+            },
+      ),
+    draft.id ? '公告已更新。' : '公告已發布。',
+    returnToAnnouncementAdmin,
+  );
+}
+function returnToAnnouncementAdmin() {
+  adminAccess();
+  announcementAdminModal();
 }
 document.addEventListener('focusout', (e) => {
   if (e.target.matches('input[name="zelle"]')) e.target.value = formatZelle(e.target.value);
@@ -1807,6 +1989,19 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  const announcementDismiss = e.target.closest('[data-announcement-dismiss]');
+  if (announcementDismiss) {
+    dismissedAnnouncement.dismiss(announcementDismiss.dataset.announcementDismiss);
+    expandedAnnouncementId = null;
+    if ($('#modal').open) close();
+    render();
+    return;
+  }
+  if (e.target.closest('[data-announcement-open]')) {
+    showAnnouncement();
+    return;
+  }
+
   if (twoColumnSessions.matches && e.target.closest('.companion-roles > summary')) {
     e.preventDefault();
     return;
@@ -1843,13 +2038,13 @@ document.addEventListener('click', async (e) => {
     const player = state.players.find((p) => p.id === photoTrigger.dataset.playerPhoto);
     if (!player?.avatarVersion) return;
     const dialog = $('#modal');
-    dialog.setAttribute('aria-labelledby', 'player-photo-title');
     modal(/* HTML */ `
       <div class="player-photo-preview">
         <h2 id="player-photo-title">${esc(player.name)}的照片</h2>
         ${playerAvatarContent(player)}
       </div>
     `);
+    dialog.setAttribute('aria-labelledby', 'player-photo-title');
     dialog.addEventListener('close', () => dialog.removeAttribute('aria-labelledby'), {
       once: true,
     });
@@ -1888,12 +2083,31 @@ document.addEventListener('click', async (e) => {
     );
     return;
   }
+  const scoresToggle = e.target.closest('[data-session-scores-toggle]');
+  if (scoresToggle) {
+    const id = scoresToggle.dataset.sessionScoresToggle;
+    const session = state.sessions.find((s) => s.id === id);
+    if (!session) return;
+    const previous = sessionScoreViews.get(id) || { expanded: false, page: 0 };
+    const view = { ...previous, expanded: scoresToggle.dataset.scoresMode === 'games' };
+    if (view.expanded === previous.expanded) return;
+    sessionScoreViews.set(id, view);
+    scoreRail.toggle(view.expanded);
+    return;
+  }
   const gamePage = e.target.closest('[data-session-game-page]');
   if (gamePage) {
     const session = state.sessions.find((s) => s.id === gamePage.dataset.gameSession);
     if (!session) return;
     const page = sessionGameWindow(session, Number(gamePage.dataset.sessionGamePage)).page;
-    $('#session-panel-games').innerHTML = sessionGamesOverview(session, state, { amount, page });
+    sessionScoreViews.set(session.id, { expanded: true, page });
+    scoreRail.dispose();
+    $('#session-panel-games .session-game-overview').outerHTML = sessionGamesOverview(
+      session,
+      state,
+      { amount, page, expanded: true },
+    );
+    scoreRail = mountSessionScoreRail($('.session-game-overview'));
     $('#session-panel-games .session-game-navigation button:not(:disabled)')?.focus({
       preventScroll: true,
     });
@@ -1915,14 +2129,16 @@ document.addEventListener('click', async (e) => {
   }
   const copyZelle = e.target.closest('[data-copy-zelle]');
   if (copyZelle) {
-    copyZelle.disabled = true;
+    if (copyZelle.disabled) return;
+    const finishPending = pendingControl(copyZelle);
     try {
       await navigator.clipboard.writeText(copyZelle.dataset.copyZelle);
       toast(`已複製：${copyZelle.dataset.copyZelle}`);
+      confirmControl(copyZelle);
     } catch {
       toast('複製失敗，請手動複製 Zelle 資料。');
     } finally {
-      copyZelle.disabled = false;
+      finishPending();
     }
     return;
   }
@@ -2156,23 +2372,19 @@ document.addEventListener('click', async (e) => {
   if (select) {
     const player = state.players.find((p) => p.id === select.dataset.select);
     if (!player) return;
-    const onDismiss = modalDismiss;
-    modal(
-      /* HTML */ `
-        <h2>確認選擇玩家</h2>
-        <p>你確定要以這位玩家的身分使用嗎？</p>
-        <div class="balance profile-zelle">
-          <h3>${esc(player.name)}${playerTitle(player)}</h3>
-          <p class="subtle">Zelle：${esc(formatZelle(player.zelle) || '尚未填寫')}</p>
-        </div>
-        <form id="confirm-profile-form">
-          <button class="primary" type="submit">確認，這是我</button>
-          <button id="profile-back" class="profile-back" type="button">返回玩家名單</button>
-        </form>
-      `,
-      { onDismiss },
-    );
-    $('#profile-back').onclick = () => profileModal({ onDismiss });
+    modal(/* HTML */ `
+      <h2>確認選擇玩家</h2>
+      <p>你確定要以這位玩家的身分使用嗎？</p>
+      <div class="balance profile-zelle">
+        <h3>${esc(player.name)}${playerTitle(player)}</h3>
+        <p class="subtle">Zelle：${esc(formatZelle(player.zelle) || '尚未填寫')}</p>
+      </div>
+      <form id="confirm-profile-form">
+        <button class="primary" type="submit">確認，這是我</button>
+        <button id="profile-back" class="profile-back" type="button">返回玩家名單</button>
+      </form>
+    `);
+    $('#profile-back').onclick = dismissModal;
     bindForm(
       '#confirm-profile-form',
       () => api('profile', { playerId: player.id }),
@@ -2184,10 +2396,25 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const { action, id, player } = b.dataset,
     s = state.sessions.find((s) => s.id === id);
+  let finishActionPending = () => {};
   try {
+    if (['add-player', 'pick-edit-result', 'pick-remove-player'].includes(action)) {
+      const picker = sessionAdminPlayerPicker(s, state, action.replace(/^pick-/, ''));
+      if (picker) modal(picker);
+      return;
+    }
+    if (action === 'add-selected-player') {
+      if (!state.admin || s.status !== 'active') return;
+      finishActionPending = pendingControl(b);
+      await api(`sessions/${id}/add-player`, { playerId: player, version: s.version });
+      close();
+      await refresh();
+      toast('已加入玩家。');
+      return;
+    }
     if (action === 'add-game') {
       if (!state.admin || s.status !== 'active' || b.disabled) return;
-      b.disabled = true;
+      finishActionPending = pendingControl(b);
       await api(`sessions/${id}/settings`, {
         version: s.version,
         totalRounds: s.total_rounds + 1,
@@ -2195,29 +2422,19 @@ document.addEventListener('click', async (e) => {
       await refresh();
       toast('總將數已增加 1 將。');
     }
-    if (action === 'add-player') {
-      if (!state.admin || s.status !== 'active') return;
-      modal(`<h2>加入其他玩家</h2>${addPlayerForm(s, state.players)}`);
-      if ($('#add-player-form'))
-        bindForm(
-          '#add-player-form',
-          (data) =>
-            api(`sessions/${id}/add-player`, {
-              playerId: data.get('playerId'),
-              version: s.version,
-            }),
-          '已加入玩家。',
-        );
-    }
     if (action === 'settings') {
-      if (!state.admin || s.status !== 'active') return;
-      modal(`<h2>編輯牌局設定</h2>${sessionSettingsForm(s)}`);
+      if (!state.admin) return;
+      modal(sessionSettingsPanel(s, state));
     }
     if (action === 'edit-result') {
       if (sessionPhase(s) !== 'active') return;
       const participant = s.participants.find((p) => p.id === player);
       if (!participant || (!state.admin && participant.id !== state.playerId)) return;
-      if (player === state.playerId && selectSessionView(document, 'mine')) {
+      if (
+        player === state.playerId &&
+        !b.closest('.session-admin-player-picker') &&
+        selectSessionView(document, 'mine')
+      ) {
         history.replaceState(history.state, '', location.pathname + location.search + '#mine');
         return;
       }
@@ -2232,7 +2449,8 @@ document.addEventListener('click', async (e) => {
       const draft = entry
         ? { ...participant, ...entry, id: participant.id, entry_id: entry.id }
         : nextGameEntry(s, participant);
-      const inlineEditor = player === state.playerId ? $('#my-score-editor') : null;
+      const inlineEditor =
+        player === state.playerId && !$('#modal').open ? $('#my-score-editor') : null;
       if (inlineEditor) {
         if (
           inlineEditor.querySelector('form[data-dirty="true"]') &&
@@ -2251,7 +2469,6 @@ document.addEventListener('click', async (e) => {
       }
       modal(
         `<h2>${entry ? '編輯' : '新增'}${esc(participant.name)}的成績</h2>${resultForm(s, draft)}`,
-        { onDismiss: () => resultLedgerModal(id, player) },
       );
     }
     if (action === 'delete-range-result') {
@@ -2261,12 +2478,6 @@ document.addEventListener('click', async (e) => {
       if (!entry) return;
       modal(
         `<h2>刪除${gameRangeLabel(entry)}成績？</h2><p>${esc(participant.name)}的這筆成績與心得會移除，其他分段紀錄會保留。</p><form id="delete-range-form"><button class="primary danger" type="submit">確認刪除</button></form>`,
-        {
-          onDismiss:
-            player === state.playerId && $('#my-score-editor')
-              ? null
-              : () => resultLedgerModal(id, player),
-        },
       );
       bindForm('#delete-range-form', () =>
         api(`sessions/${id}/delete-range-result`, {
@@ -2274,49 +2485,6 @@ document.addEventListener('click', async (e) => {
           entryId: entry.id,
           version: participant.result_version,
         }),
-      );
-    }
-    if (action === 'date') {
-      modal(`<h2>更改牌局日期與時間</h2>
-        <form id="date-session-form">
-          <div class="session-schedule-fields">
-            <div>
-              <label for="session-date">牌局日期 *</label>
-              <input id="session-date" type="date" name="date" value="${esc(s.date)}" required />
-            </div>
-            <div>
-              <label for="session-time">開始時間（選填）</label>
-              <input id="session-time" type="time" name="startTime" step="60" value="${esc(s.start_time || '')}" />
-            </div>
-          </div>
-          <p class="subtle">洛杉磯時間；未設定時間時，預設於牌局當天 08:00 開始。</p>
-          <button class="primary" type="submit">儲存日期</button>
-        </form>`);
-      bindForm('#date-session-form', (data) =>
-        api(`sessions/${id}/date`, {
-          date: data.get('date'),
-          startTime: data.get('startTime') || null,
-          version: s.version,
-        }),
-      );
-    }
-    if (action === 'rename') {
-      modal(/* HTML */ `
-        <h2>更改牌局名稱</h2>
-        <form id="rename-session-form">
-          <label for="rename-title">牌局名稱（選填）</label>
-          <input
-            id="rename-title"
-            name="title"
-            maxlength="100"
-            value="${esc(s.title)}"
-            placeholder="例如：週末好友局"
-          />
-          <button class="primary" type="submit">儲存名稱</button>
-        </form>
-      `);
-      bindForm('#rename-session-form', (data) =>
-        api(`sessions/${id}/rename`, { title: data.get('title'), version: s.version }),
       );
     }
     if (action === 'create') {
@@ -2362,7 +2530,7 @@ document.addEventListener('click', async (e) => {
         profileModal();
         return;
       }
-      b.disabled = true;
+      finishActionPending = pendingControl(b);
       await api(`sessions/${id}/join`, {});
       await refresh();
       toast('已加入牌局。');
@@ -2494,6 +2662,7 @@ document.addEventListener('click', async (e) => {
   } catch (err) {
     toast(err.message);
   } finally {
+    finishActionPending();
     b.disabled = false;
   }
 });
@@ -2518,7 +2687,8 @@ document.addEventListener('submit', async (e) => {
   if (!form.matches('[data-result-form],[data-settings-form]')) return;
   e.preventDefault();
   const button = e.submitter;
-  if (button) button.disabled = true;
+  if (button?.getAttribute('aria-busy') === 'true') return;
+  const finishPending = pendingControl(button);
   // Saving one card must not discard unfinished entries in the other cards.
   const drafts = [...document.querySelectorAll('form[data-dirty="true"]')]
     .filter((other) => other !== form && (!other.closest('dialog') || other.closest('dialog').open))
@@ -2553,10 +2723,17 @@ document.addEventListener('submit', async (e) => {
     } else {
       await api(`sessions/${form.dataset.settingsForm}/settings`, {
         version: Number(form.dataset.version),
-        totalRounds: Number(data.get('total')),
-        base: data.get('base'),
-        tai: data.get('tai'),
-        multiplier: data.get('multiplier'),
+        title: data.get('title'),
+        date: data.get('date'),
+        startTime: data.get('startTime') || null,
+        ...(data.has('total')
+          ? {
+              totalRounds: Number(data.get('total')),
+              base: data.get('base'),
+              tai: data.get('tai'),
+              multiplier: data.get('multiplier'),
+            }
+          : {}),
       });
     }
     if (form.closest('dialog')) close();
@@ -2580,6 +2757,12 @@ document.addEventListener('submit', async (e) => {
       if (restored.dataset.resultForm) updateResultPreview({ target: restored.elements.magnitude });
     }
     toast('已儲存。');
+    const savedForm = form.dataset.resultForm
+      ? document.querySelector(
+          `[data-result-form="${form.dataset.resultForm}"][data-player="${form.dataset.player}"]`,
+        )
+      : document.querySelector(`[data-settings-form="${form.dataset.settingsForm}"]`);
+    confirmControl(savedForm);
   } catch (error) {
     if (form.dataset.resultForm && (!error.status || error.status === 400)) {
       const name = error.message.includes('參與將數')
@@ -2600,7 +2783,7 @@ document.addEventListener('submit', async (e) => {
       }
     } else toast(error.message);
   } finally {
-    if (button) button.disabled = false;
+    finishPending();
   }
 });
 document.addEventListener('input', updateResultPreview);

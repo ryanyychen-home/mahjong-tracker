@@ -65,6 +65,16 @@ export function enableLongPress(element, activate, delay = 650) {
   });
 }
 
+export function enableLayerEscape(dialog, dismiss) {
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // Prevent the browser's native close request from racing a restored layer.
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) dismiss();
+  });
+}
+
 // Listen on the document: mobile browsers can retarget backdrop touches.
 // Close on gesture end rather than relying on a synthetic mouse click.
 export function enableLightDismiss(dialog, dismiss = () => dialog.close()) {

@@ -55,6 +55,12 @@ npm run build:css # Rebuild styles after UI changes
 
 Built with Node.js, SQLite, and Tailwind CSS. The rounded Chinese font is [Huninn](public/Huninn-OFL.txt).
 
+## Announcements
+
+Long-press **個人設定** while in admin mode and choose **管理公告**. Publish a plain-text message with a preview; only one announcement is active at a time. Everyone sees its compact homepage banner. **移除公告** removes it for everyone; **不再顯示** hides that announcement on the current device. Edits retain dismissal, while a newly published announcement appears again. No read tracking is collected.
+
+**同時發送推播** is optional and off by default. It respects the player's **管理員公告** notification preference. Editing or removing an announcement does not send another push.
+
 ## Push notifications
 
 Personal settings can enable browser push notifications on the current device. The sender runs inside the app by default and can move to a shared internal service without changing Mahjong event rules. See [setup and service extraction](docs/push-notifications.md) for credentials, the internal API, and deployment details.

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pacificDate, sessionPhase, sessionStartTime } from '../public/session-time.js';
 import { createApp } from '../src/server.js';
-import { renderSession } from '../public/session-ui.js';
+import { renderSession, sessionSettingsPanel } from '../public/session-ui.js';
 
 test('session date defaults to Los Angeles rather than UTC or the device timezone', () => {
   assert.equal(pacificDate(new Date('2026-12-03T07:59:59Z')), '2026-12-02');
@@ -115,7 +115,8 @@ test('admins schedule future sessions, validate start times, and players pre-joi
     html,
     /data-result-form|data-action="edit-result"|data-action="settle"|data-action="reopen"/,
   );
-  assert.match(html, /刪除未來牌局/);
+  assert.doesNotMatch(html, /刪除未來牌局/);
+  assert.match(sessionSettingsPanel(updated, { admin: true }), /刪除未來牌局/);
   assert.match(html, /data-action="settings"/);
   assert.match(html, /data-action="leave"/);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM results').get().n, 0);

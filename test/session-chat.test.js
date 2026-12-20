@@ -18,6 +18,7 @@ test('session chat displays one saved 心得 per player with no separate compose
   const html = sessionChatShell(session, { playerId: 'me' });
   assert.equal((html.match(/<article/g) || []).length, 2);
   assert.match(html, /chat-message-own/);
+  assert.doesNotMatch(html, /chat-heading|chat-eyebrow|chat-status|<h2>|TABLE TALK|這一局的名場面/);
   assert.match(html, /持平也值得紀念/);
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<script|<input|<textarea|<form|<button|未提交的心得/);

@@ -83,6 +83,8 @@ preserving the notification device identity. Browser permission itself remains
 until revoked in browser settings. Category preferences follow the selected player
 across all enabled devices; turning off a device does not reset those preferences.
 
+Announcements are always visible in-app regardless of push preferences. Admins may explicitly send a push while publishing; editing/removing does not resend it. The push opens the specific active announcement, or explains that it has been replaced/removed.
+
 The app uses its existing shared-player identity model, not private user accounts.
 Do not add sensitive push content without introducing stronger authentication.
 

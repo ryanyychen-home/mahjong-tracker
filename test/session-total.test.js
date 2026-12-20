@@ -145,3 +145,64 @@ test('settlement confirms and atomically trims only trailing unreported games, p
   assert.equal(s.status, 'settled');
   assert.equal(s.participants.flatMap((p) => p.entries).length, 8);
 });
+
+test('session settings save metadata atomically and keep settled scoring locked', async (t) => {
+  const password = 'settings-metadata-test';
+  const { server, db } = createApp({ dbPath: ':memory:', password, secure: false });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.close();
+    db.close();
+  });
+  let cookie = '';
+  const call = async (path, body, expected = 200) => {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { cookie, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    cookie = response.headers.get('set-cookie')?.split(';')[0] || cookie;
+    const data = await response.json();
+    assert.equal(response.status, expected, JSON.stringify(data));
+    return data;
+  };
+  await call('admin/login', { password });
+  await call('sessions', { date: '2000-01-01', title: 'Original' });
+  const session = async () => (await call('state')).sessions[0];
+  const path = `sessions/${(await session()).id}`;
+  await call(path + '/settings', {
+    version: 0,
+    title: 'New name',
+    date: '2000-02-02',
+    startTime: '12:30',
+    totalRounds: 2,
+  });
+  let saved = await session();
+  assert.equal(saved.title, 'New name');
+  assert.equal(saved.date, '2000-02-02');
+  assert.equal(saved.start_time, '12:30');
+  assert.equal(saved.total_rounds, 2);
+  await call(
+    path + '/settings',
+    { version: saved.version, title: 'Invalid', date: '2000-02-30' },
+    400,
+  );
+  assert.equal((await session()).title, 'New name');
+  await call(path + '/settings', { version: 0, title: 'Stale' }, 409);
+  db.prepare("UPDATE sessions SET status='settled' WHERE id=?").run(saved.id);
+  saved = await session();
+  await call(path + '/settings', {
+    version: saved.version,
+    title: 'Settled name',
+    date: '2000-03-03',
+    startTime: null,
+  });
+  saved = await session();
+  assert.equal(saved.status, 'settled');
+  assert.equal(saved.title, 'Settled name');
+  assert.equal(saved.date, '2000-03-03');
+  assert.equal(saved.start_time, null);
+  await call(path + '/settings', { version: saved.version, totalRounds: 3 }, 409);
+  await call('admin/logout', {});
+  await call(path + '/settings', { version: saved.version, title: 'Unauthorized' }, 403);
+});

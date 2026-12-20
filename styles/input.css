@@ -64,6 +64,7 @@
     --ranking-strip: #e0ecff;
     --ranking-strip-line: #acc7ef;
     --tile-pattern: url('/mahjong-tiles-light.svg');
+    --page-tint: color-mix(in srgb, var(--paper) 50%, transparent);
     --chart-1: #2563eb;
     --chart-2: #dc2626;
     --chart-3: #15803d;
@@ -98,6 +99,7 @@
     --ranking-strip: #3d5475;
     --ranking-strip-line: #7899c5;
     --tile-pattern: url('/mahjong-tiles-dark.svg');
+    --page-tint: color-mix(in srgb, var(--paper) 65%, transparent);
     --chart-1: #87b5ff;
     --chart-2: #ff9898;
     --chart-3: #83d9a0;
@@ -118,10 +120,11 @@
   }
 
   @supports (-webkit-touch-callout: none) {
-    @media (display-mode: standalone) and (pointer: coarse) {
+    @media (pointer: coarse) {
       :root {
-        /* Leave extra room below the system status bar's translucent edge. */
-        --app-top-inset: calc(env(safe-area-inset-top, 0px) + 16px);
+        /* Keep the frameless header below the iPhone's translucent system edge,
+           both in Safari and when launched from the home screen. */
+        --app-top-inset: calc(env(safe-area-inset-top, 0px) + 24px);
       }
     }
   }
@@ -132,7 +135,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background-image: var(--tile-pattern);
+    background-image: linear-gradient(var(--page-tint), var(--page-tint)), var(--tile-pattern);
     background-size: 800px 867px;
     background-repeat: repeat;
     background-position: center top;
@@ -158,7 +161,7 @@
     font: inherit;
   }
   button {
-    @apply min-h-11 cursor-pointer rounded-xl border border-line bg-paper px-4 py-2.5 text-sm font-normal text-ink transition-colors hover:bg-lavender disabled:cursor-wait disabled:opacity-50;
+    @apply relative min-h-11 cursor-pointer rounded-xl border border-line bg-paper px-4 py-2.5 text-sm font-normal text-ink transition-colors hover:bg-lavender disabled:cursor-wait disabled:opacity-50;
   }
   a[href],
   [role='button']:not([aria-disabled='true']),
@@ -250,11 +253,10 @@
 /* Reusable components are composed from Tailwind utilities. */
 @layer components {
   .site-shell {
-    @apply mx-auto my-2 w-[calc(100%-1rem)] max-w-7xl rounded-3xl border border-line/80 bg-paper/50 shadow-xl shadow-lavender-ink/10 sm:my-4 sm:w-[calc(100%-2rem)] sm:rounded-[2rem] dark:bg-paper/65;
+    @apply w-full;
   }
-  header,
-  footer {
-    @apply mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-5 sm:px-7 sm:py-6;
+  header {
+    @apply mx-auto flex items-center justify-between gap-4 px-4 py-5 sm:px-7 sm:py-6;
   }
   header {
     @apply flex-wrap;
@@ -302,7 +304,7 @@
     @apply size-16 shrink-0 object-contain;
   }
   main {
-    @apply mx-auto mt-4 mb-16 min-h-[70vh] max-w-7xl px-4 sm:mt-6 sm:px-7;
+    @apply mx-auto mt-4 mb-6 min-h-[70vh] px-4 sm:mt-6 sm:px-7;
   }
   .eyebrow {
     @apply text-[11px] font-bold tracking-[3px] text-lavender-ink;
@@ -947,10 +949,13 @@
     @apply my-0.5 leading-6;
   }
   .session-admin-controls {
-    @apply my-4 border-t border-line pt-3;
+    @apply mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3;
   }
-  .session-chat + .session-admin-controls {
-    @apply border-t-0 pt-0;
+  .session-admin-actions {
+    @apply flex flex-wrap gap-2;
+  }
+  .session-admin-actions button {
+    @apply px-3 py-2 text-xs;
   }
   .payment-balances th:not(:first-child),
   .payment-balances td {
@@ -1046,7 +1051,7 @@
     @apply size-4 shrink-0;
   }
   .session-detail-settings {
-    @apply relative mt-2 border-t border-line pt-2;
+    @apply relative mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-t border-line pt-2;
   }
   .card.session-detail-card {
     @apply mb-3 bg-card p-3 sm:p-4;
@@ -1063,7 +1068,7 @@
     @apply my-0 text-xl sm:text-2xl;
   }
   .session-detail-settings .session-settings-heading {
-    @apply absolute top-2 right-0;
+    @apply col-start-2 row-start-1;
   }
   .session-detail-settings .session-settings-heading h2 {
     @apply sr-only;
@@ -1140,7 +1145,10 @@
     @apply text-ink;
   }
   .session-detail-settings .session-meta {
-    @apply my-0 items-center gap-x-3 gap-y-1 pr-7 text-xs sm:text-sm;
+    @apply col-start-1 row-start-1 my-0 items-center gap-x-3 gap-y-1 text-xs sm:text-sm;
+  }
+  .session-detail-settings .session-balance-warning {
+    @apply col-span-full;
   }
   .session-detail-settings .session-meta > span {
     @apply inline-flex min-h-8 items-center gap-1.5;
@@ -1679,12 +1687,6 @@
   .profile-zelle {
     @apply mt-0 mb-2 wrap-anywhere;
   }
-  footer {
-    @apply border-t border-line text-xs text-muted;
-  }
-  footer button {
-    @apply bg-transparent px-3 py-2 text-xs;
-  }
   .payment-list {
     @apply border-y border-line;
   }
@@ -2078,15 +2080,6 @@
   .range-add {
     @apply mt-2 w-full;
   }
-  .player-game-ranges {
-    @apply col-span-full min-w-0 text-xs;
-  }
-  .player-game-tags {
-    @apply flex flex-wrap justify-start gap-1.5;
-  }
-  .game-result-tag {
-    @apply inline-flex items-baseline gap-1 rounded-lg bg-paper px-2 py-1 text-xs text-muted whitespace-nowrap tabular-nums max-sm:px-1.5 max-sm:text-[11px];
-  }
   .session-game-scroll {
     @apply max-w-full overflow-x-auto rounded-xl outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus;
   }
@@ -2125,13 +2118,122 @@
     @apply mt-5;
   }
   .session-game-overview-heading {
-    @apply mb-3 flex flex-wrap items-baseline justify-between gap-2;
+    @apply mb-3 flex items-center gap-2;
   }
   .session-game-overview-heading h2 {
-    @apply m-0 text-lg;
+    @apply m-0 min-w-0 truncate text-xl font-semibold;
   }
-  .session-game-overview-heading > span {
-    @apply text-xs leading-relaxed text-muted;
+  .session-game-overview {
+    --score-switch-duration: 280ms;
+  }
+  .session-scores-switch {
+    @apply relative ml-auto inline-flex shrink-0 items-center rounded-lg border border-line bg-paper p-1;
+    isolation: isolate;
+  }
+  .session-score-tools + .session-scores-switch {
+    margin-left: 0;
+  }
+  @media (width < 40rem) {
+    .session-score-tools + .session-scores-switch button {
+      min-width: 44px;
+      padding-inline: 8px;
+    }
+    .session-game-overview-heading .session-score-tools {
+      flex-shrink: 0;
+      gap: 4px;
+    }
+  }
+  .session-scores-switch::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 4px auto 4px 4px;
+    width: calc((100% - 8px) / 2);
+    border-radius: 6px;
+    background: var(--lavender);
+    transition: transform var(--score-switch-duration) cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  .session-scores-switch[data-expanded='true']::before {
+    transform: translateX(100%);
+  }
+  .session-scores-switch button {
+    @apply m-0 min-h-9 min-w-18 rounded-md border-0 bg-transparent px-4 py-1 text-sm text-muted shadow-none sm:min-w-20;
+  }
+  .session-scores-switch button[aria-pressed='true'] {
+    color: var(--lavender-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @media (width < 40rem) {
+      .session-score-tools + .session-scores-switch button {
+        min-width: 44px;
+        padding-inline: 8px;
+      }
+      .session-game-overview-heading .session-score-tools {
+        flex-shrink: 0;
+        gap: 4px;
+      }
+    }
+    .session-scores-switch::before {
+      transition: none;
+    }
+  }
+  .session-summary-table {
+    @apply w-full table-fixed border-separate border-spacing-0 bg-card;
+  }
+  .session-summary-player-column {
+    width: 36%;
+  }
+  .session-summary-points-column {
+    width: 22%;
+  }
+  .session-summary-rounds-column {
+    width: 16%;
+  }
+  .session-summary-table th,
+  .session-summary-table td {
+    @apply border-b border-line/60 px-2 py-3 text-right align-middle text-sm wrap-anywhere tabular-nums sm:px-4;
+  }
+  .session-summary-table tr > :first-child {
+    @apply text-left;
+  }
+  .session-summary-table thead th {
+    @apply bg-paper text-xs font-bold text-ink;
+  }
+  .session-summary-table tr > :nth-child(3) {
+    @apply text-center;
+  }
+  .session-summary-table tbody tr:last-child > * {
+    @apply border-b-0;
+  }
+  .session-summary-table .session-game-self > * {
+    @apply bg-ranking-strip;
+  }
+  .session-summary-table tbody tr:hover > * {
+    @apply bg-lavender/40;
+  }
+  .session-summary-identity {
+    @apply flex min-w-0 flex-col items-start gap-1;
+  }
+  .session-summary-identity .player-link {
+    @apply min-w-0 max-w-full gap-1;
+  }
+  .session-summary-identity .player-link-name {
+    @apply min-w-0 truncate;
+  }
+  .session-summary-identity .player-link-avatar {
+    @apply size-6 shrink-0 text-xs sm:size-8;
+  }
+  .session-summary-identity > .player-title {
+    @apply m-0 max-w-full px-1 py-0.5 text-[10px] leading-3;
+  }
+  .session-score-tools {
+    @apply ml-auto inline-flex items-center gap-2;
+  }
+  .session-score-action {
+    @apply grid size-10 min-h-10 place-items-center rounded-lg border-transparent bg-transparent p-0 text-lavender-ink hover:bg-lavender;
+  }
+  .session-score-action svg {
+    @apply size-[18px];
   }
   .session-game-matrix-scroll {
     @apply w-full rounded-2xl border border-line bg-card shadow-sm;
@@ -2162,9 +2264,6 @@
   .session-game-matrix thead tr > th:first-child {
     @apply bg-paper;
   }
-  .session-game-matrix tr > :last-child {
-    @apply sticky right-0 z-10 border-l border-line bg-paper;
-  }
   .session-game-matrix .session-game-empty {
     @apply text-muted/50;
   }
@@ -2175,21 +2274,6 @@
   .session-game-matrix .session-game-self > th:first-child {
     @apply bg-ranking-strip;
   }
-  .session-game-matrix .session-game-total {
-    @apply text-base;
-  }
-  .session-game-player {
-    @apply relative flex flex-col items-start gap-1;
-  }
-  .session-game-player > .player-title {
-    @apply ml-11;
-  }
-  .session-game-self-label {
-    @apply absolute right-0 top-0 text-xs;
-  }
-  .session-game-mobile-total {
-    @apply hidden;
-  }
   @media (width < 40rem) {
     .session-game-matrix {
       @apply w-max min-w-full table-fixed;
@@ -2198,20 +2282,14 @@
       @apply w-12;
     }
     .session-game-matrix .session-game-player-column {
-      @apply w-28;
+      @apply w-32;
     }
     .session-game-matrix th,
     .session-game-matrix td {
-      @apply w-12 min-w-12 px-1 py-2 text-[11px] leading-4;
+      @apply w-12 min-w-12 px-1 py-1.5 text-[11px] leading-4;
     }
     .session-game-matrix tr > th:first-child {
-      @apply w-28 min-w-28 max-w-28 px-2;
-    }
-    .session-game-matrix .session-game-total-column,
-    .session-game-matrix .session-game-total-heading,
-    .session-game-matrix .session-game-total,
-    .session-game-self-label {
-      display: none;
+      @apply w-32 min-w-32 max-w-32 px-2;
     }
     .session-game-matrix .player-link {
       @apply w-full gap-1 no-underline;
@@ -2220,29 +2298,91 @@
       @apply m-0 size-6 text-xs;
     }
     .session-game-matrix .player-link-name {
-      @apply text-[11px] leading-4;
+      @apply text-sm;
     }
     .session-game-matrix .player-link > svg {
       display: none;
     }
-    .session-game-player > .player-title {
-      @apply m-0 px-1 py-0.5 text-[9px] leading-3;
-    }
-    .session-game-mobile-total {
-      @apply flex items-baseline gap-1 text-[10px] leading-4;
-    }
-    .session-game-mobile-total > span:first-child {
-      @apply text-muted;
+    .session-summary-identity .player-link > svg {
+      display: none;
     }
     .session-game-matrix td small {
       @apply text-[9px] leading-3;
     }
     .session-game-overview-heading h2 {
-      @apply text-base;
+      @apply text-xl;
     }
   }
-  .session-game-total {
-    @apply font-bold;
+  .session-summary-table tbody tr,
+  .session-game-matrix tbody tr {
+    height: 64px;
+  }
+  .session-summary-table tbody th,
+  .session-summary-table tbody td,
+  .session-game-matrix tbody th,
+  .session-game-matrix tbody td {
+    @apply py-2;
+  }
+  .session-summary-table thead th,
+  .session-game-matrix thead th {
+    @apply h-10 py-2 text-xs leading-4;
+  }
+  .session-game-matrix td > small {
+    @apply truncate;
+  }
+  @media (min-width: 640px) {
+    .session-summary-table tbody tr,
+    .session-game-matrix tbody tr {
+      height: 72px;
+    }
+  }
+  .session-score-rail {
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
+    overflow-anchor: none;
+  }
+  .session-score-rail[data-expanded='true'] {
+    overflow-x: auto;
+  }
+  .session-score-table {
+    width: var(--rail-total, 100%);
+  }
+  .session-score-table .rail-player {
+    width: var(--rail-player);
+  }
+  .session-score-table .rail-points {
+    width: var(--rail-points);
+  }
+  .session-score-table .rail-rounds {
+    width: var(--rail-rounds);
+  }
+  .session-score-table .rail-money {
+    width: var(--rail-money);
+  }
+  .session-score-table .rail-game {
+    width: var(--rail-game);
+  }
+  .session-score-table tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--card);
+    border-right: 1px solid var(--line);
+  }
+  .session-score-table thead tr > :first-child {
+    background: var(--paper);
+  }
+  .session-score-table tr > :nth-child(n + 5) {
+    @apply px-1 text-center text-xs;
+  }
+  .session-score-table td > small {
+    @apply block truncate text-[9px] leading-3;
+  }
+  .session-score-table .session-game-self > :first-child {
+    background: var(--ranking-strip);
+  }
+  .session-score-table tbody tr:hover > :first-child {
+    background: color-mix(in srgb, var(--lavender) 40%, var(--card));
   }
   .session-game-navigation {
     @apply my-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted;
@@ -2369,21 +2509,6 @@
   }
   .player-note-details a {
     @apply text-lavender-ink underline underline-offset-2;
-  }
-  .chat-heading {
-    @apply flex items-start justify-between gap-3 px-4 py-4 sm:px-5;
-  }
-  .chat-eyebrow {
-    @apply m-0 text-[10px] tracking-[2px] text-lavender-ink;
-  }
-  .chat-heading h2 {
-    @apply mt-1 mb-1 text-xl;
-  }
-  .chat-heading > div > p:last-child {
-    @apply m-0 text-xs text-muted;
-  }
-  .chat-status {
-    @apply mt-1 shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] text-muted;
   }
   .chat-thread {
     @apply max-h-[28rem] min-h-56 overflow-y-auto overscroll-contain bg-canvas/35 px-3 py-3 outline-offset-[-3px] sm:px-5;
@@ -2599,8 +2724,7 @@
     .brand {
       @apply text-xl;
     }
-    header,
-    footer {
+    header {
       @apply py-4;
     }
     header {
@@ -3506,4 +3630,178 @@
 
 .push-test-button {
   @apply inline-flex h-8 min-h-8 shrink-0 items-center justify-center rounded-lg border border-line bg-transparent px-2.5 py-0 text-xs text-lavender-ink hover:bg-lavender;
+}
+
+.announcement-banner {
+  @apply my-4 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border border-peach-ink/40 border-l-4 border-l-peach-ink bg-peach px-3 py-3 shadow-sm;
+}
+.announcement-open {
+  @apply flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-none border-0 bg-transparent p-0 text-left text-sm font-medium hover:bg-transparent;
+}
+.announcement-label {
+  @apply text-sm font-bold text-peach-ink;
+}
+.announcement-icon {
+  @apply grid size-9 shrink-0 place-items-center rounded-xl bg-peach-ink text-peach;
+}
+.announcement-icon svg {
+  @apply size-5;
+}
+.announcement-copy {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+.announcement-chevron {
+  @apply shrink-0 text-xl text-peach-ink;
+}
+.announcement-excerpt {
+  @apply block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+}
+.announcement-dismiss {
+  @apply min-h-8 shrink-0 rounded-lg border-transparent bg-transparent px-1.5 py-1 text-xs text-lavender-ink hover:bg-lavender;
+}
+.announcement-banner .announcement-dismiss {
+  @apply border-peach-ink/30 bg-paper/30 text-peach-ink hover:bg-paper/60;
+}
+.announcement-message {
+  @apply my-4 whitespace-pre-wrap leading-relaxed;
+  overflow-wrap: anywhere;
+}
+.announcement-admin-actions {
+  @apply mt-4 flex flex-wrap gap-2;
+}
+.admin-menu-actions {
+  @apply grid gap-3;
+}
+.admin-menu-actions form {
+  @apply m-0;
+}
+.admin-menu-actions form .primary {
+  @apply mt-0;
+}
+
+.announcement-scroll-track {
+  column-gap: 2rem;
+}
+.announcement-scroll-copy {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .announcement-excerpt.is-overflowing {
+    text-overflow: clip;
+  }
+  .announcement-excerpt.is-overflowing .announcement-scroll-track {
+    display: inline-flex;
+    width: max-content;
+    animation: announcement-scroll var(--announcement-duration) linear 1s infinite;
+  }
+  .announcement-excerpt.is-overflowing .announcement-scroll-copy {
+    display: inline;
+  }
+  .announcement-banner:has(:focus-visible) .announcement-scroll-track {
+    animation-play-state: paused;
+  }
+  @media (hover: hover) {
+    .announcement-banner:hover .announcement-scroll-track {
+      animation-play-state: paused;
+    }
+  }
+}
+@keyframes announcement-scroll {
+  to {
+    transform: translateX(calc(-1 * var(--announcement-travel)));
+  }
+}
+
+.announcement-full-message {
+  @apply col-span-2 whitespace-pre-wrap text-sm leading-relaxed;
+  overflow-wrap: anywhere;
+}
+.announcement-banner.is-expanded .announcement-chevron {
+  transform: rotate(90deg);
+}
+
+/* Pending feedback occupies the existing control, without shifting nearby fields. */
+button[aria-busy='true']:not(.notification-switch):not(.app-refresh) {
+  color: transparent;
+}
+button[aria-busy='true']:not(.notification-switch):not(.app-refresh) > * {
+  visibility: hidden;
+}
+button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--ink);
+  border-top-color: transparent;
+  border-radius: 50%;
+}
+.is-confirmed {
+  outline: 2px solid var(--win);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
+    animation: feedback-spin 750ms linear infinite;
+  }
+  .is-confirmed {
+    animation: feedback-confirm 900ms ease-out;
+  }
+}
+@keyframes feedback-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes score-value-reveal {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes feedback-confirm {
+  0%,
+  100% {
+    outline-color: transparent;
+  }
+  25%,
+  60% {
+    outline-color: var(--win);
+  }
+}
+@media (pointer: coarse), (max-width: 639px) {
+  /* Expand hit areas, not icons. These controls have room around their edges. */
+  :is(
+    .zelle-copy,
+    .profile-name-edit,
+    .close,
+    .payment-reminder,
+    .announcement-dismiss,
+    .push-test-button,
+    .session-score-action,
+    button.notification-switch
+  )::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  .announcement-open {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
