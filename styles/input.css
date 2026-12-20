@@ -332,6 +332,23 @@
   header {
     @apply flex-wrap;
   }
+  :root[data-season='christmas'] .site-shell::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 46px;
+    background: url('/christmas-lights.svg') center top / 420px 46px repeat-x;
+    pointer-events: none;
+  }
+  :root[data-season='christmas'] header {
+    padding-top: 2.5rem;
+  }
+  @media (max-width: 640px) {
+    :root[data-season='christmas'] header {
+      padding-top: 2rem;
+    }
+  }
   .header-actions {
     @apply flex items-center justify-end gap-3;
   }

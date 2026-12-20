@@ -24,3 +24,5 @@ To revert only the background while keeping the Christmas icons, remove `data-se
 ## Per-device icon choice
 
 Personal settings now offers original (default) and Christmas installation artwork. `app-icon.js` stores an independent choice for each player on this device (every player defaults to original artwork) and updates the Apple touch icon, favicons and manifest link. `/manifest.webmanifest` uses original artwork; `/manifest_christmas.webmanifest` uses seasonal artwork with the same app identity and start URL. Existing installations need to be removed and re-added to reliably pick up the chosen icon. The seasonal in-page header and decorations remain independent of this choice. `/install` provides the installation tutorial.
+
+The top edge also has a static strand of colored Christmas lights (`public/christmas-lights.svg`), with a soft glow and a gently sagging wire. It scrolls with the page, intercepts no input, and is disabled with the same seasonal attribute. Seasonal header padding leaves room for the bulbs above the main controls.

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="46" viewBox="0 0 420 46">
+  <title>Hanging Christmas lights</title>
+  <defs>
+    <filter id="glow" x="-100%" y="-70%" width="300%" height="240%">
+      <feGaussianBlur stdDeviation="3" />
+    </filter>
+    <g id="bulb">
+      <ellipse cy="11" rx="8" ry="11" fill="currentColor" opacity=".3" filter="url(#glow)" />
+      <path d="M-3 3H3L4.4 10.5Q4.8 17 0 19Q-4.8 17-4.4 10.5Z" fill="currentColor" />
+      <path d="M0-3V1" fill="none" stroke="#355448" stroke-width="1.6" />
+      <rect x="-3.1" y="0" width="6.2" height="4.5" rx="1.1" fill="#355448" />
+    </g>
+  </defs>
+  <path
+    d="M0 5C50 5 65 14 105 16S170 7 210 5S270 16 315 16S370 5 420 5"
+    fill="none"
+    stroke="#355448"
+    stroke-width="1.6"
+  />
+  <use href="#bulb" transform="translate(30 7) rotate(12)" color="#f45b5b" />
+  <use href="#bulb" transform="translate(100 16) rotate(-5)" color="#ffd675" />
+  <use href="#bulb" transform="translate(170 9) rotate(-12)" color="#66d7a4" />
+  <use href="#bulb" transform="translate(240 8) rotate(10)" color="#79c7ff" />
+  <use href="#bulb" transform="translate(310 16) rotate(4)" color="#f45b5b" />
+  <use href="#bulb" transform="translate(380 7) rotate(-12)" color="#ffd675" />
+</svg>
