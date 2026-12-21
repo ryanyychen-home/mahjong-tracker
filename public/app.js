@@ -3,6 +3,7 @@ import { createToast } from './toast.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
+import { enableTabIndicators } from './tab-indicators.js';
 import { mountSessionScoreRail } from './session-score-rail.js';
 import {
   announcementBanner,
@@ -1894,6 +1895,7 @@ $('.close').onclick = dismissModal;
 enableLightDismiss($('#modal'), dismissModal);
 enableLayerEscape($('#modal'), dismissModal);
 enableInlineReveals(document);
+enableTabIndicators(document);
 $('#modal').addEventListener('cancel', (event) => {
   // File inputs bubble their own cancel event through the dialog.
   if (event.target !== event.currentTarget) return;

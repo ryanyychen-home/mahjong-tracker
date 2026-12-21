@@ -4641,3 +4641,37 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
 :root[data-input-modality='pointer'] :is(.session-card, .history-card):has(a:focus-visible) {
   outline: none;
 }
+
+/* A shared moving selection surface for segmented tabs and compact pickers. */
+.has-sliding-indicator {
+  position: relative;
+  isolation: isolate;
+}
+.tab-selection-indicator {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--lavender-ink);
+  border: 1px solid var(--lavender-ink);
+  transform-origin: left top;
+}
+.has-sliding-indicator > button {
+  position: relative;
+  z-index: 1;
+  transition: color 220ms ease;
+}
+.has-sliding-indicator > button:is([aria-selected='true'], [aria-pressed='true']) {
+  background: transparent;
+  border-color: transparent;
+}
+:is(.app-icon-options, .chart-range-presets).has-sliding-indicator > button {
+  background: transparent;
+}
+:is(.app-icon-options, .chart-range-presets) > .tab-selection-indicator {
+  background: var(--lavender);
+}
+@media (prefers-reduced-motion: reduce) {
+  .has-sliding-indicator > button {
+    transition: none;
+  }
+}
