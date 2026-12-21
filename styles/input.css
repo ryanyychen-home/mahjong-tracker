@@ -131,9 +131,11 @@
 
   :root[data-season='christmas'] {
     --season-pattern: url('/christmas-light.svg');
+    --season-snowbank: url('/christmas-snow-cap-light.svg');
   }
   :root[data-season='christmas'][data-theme='dark'] {
     --season-pattern: url('/christmas-dark.svg');
+    --season-snowbank: url('/christmas-snow-cap.svg');
   }
 
   :root[data-season='christmas'] .welcome-heading {
@@ -163,7 +165,7 @@
     height: 30px;
     border-bottom-left-radius: inherit;
     border-bottom-right-radius: inherit;
-    background: url('/christmas-snow-cap.svg') center / 100% 100% no-repeat;
+    background: var(--season-snowbank) center / 100% 100% no-repeat;
     pointer-events: none;
   }
 
@@ -4302,4 +4304,9 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   :root[data-season='christmas'] .greeting-english {
     font-size: 0.77em;
   }
+}
+
+:root[data-season='christmas']:not([data-theme='dark'])
+  :is(.session-card, .history-card, .session-detail-card)::before {
+  filter: drop-shadow(0 -2px 3px rgb(87 137 163 / 18%));
 }
