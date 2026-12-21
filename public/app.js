@@ -316,6 +316,7 @@ async function refreshApp() {
     return;
   }
   refreshingApp = true;
+  christmasGreeting.show();
   const button = $('[data-refresh-app]');
   const restoreFocus = button && document.activeElement === button;
   if (button) {
@@ -2220,7 +2221,6 @@ document.addEventListener('click', async (e) => {
   const refreshButton = e.target.closest('[data-refresh-app]');
   if (refreshButton) {
     if (refreshButton.disabled) return;
-    christmasGreeting.show();
     await refreshApp();
     return;
   }
