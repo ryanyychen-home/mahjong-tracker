@@ -4,6 +4,7 @@
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 @custom-variant christmas (&:where([data-season='christmas'], [data-season='christmas'] *));
+@custom-variant newyear (&:where([data-season='newyear'], [data-season='newyear'] *));
 
 @font-face {
   font-family: 'Huninn';
@@ -129,21 +130,46 @@
     --chart-10: #ccd2e0;
   }
 
-  :root[data-season='christmas'] {
+  :root:is([data-season='christmas'], [data-season='newyear']) {
     --season-pattern: url('/christmas-light.svg');
     --season-snowbank: url('/christmas-snow-cap-light.svg');
+    --season-heading-art: url('/christmas-santa-hat.svg');
+    --season-snowman: url('/christmas-snowman.svg');
+    --season-garland: url('/christmas-lights.svg');
+    --season-garland-mobile: url('/christmas-lights-mobile.svg');
   }
-  :root[data-season='christmas'][data-theme='dark'] {
+  :root:is([data-season='christmas'], [data-season='newyear'])[data-theme='dark'] {
     --season-pattern: url('/christmas-dark.svg');
     --season-snowbank: url('/christmas-snow-cap.svg');
   }
 
-  :root[data-season='christmas'] .welcome-heading {
+  :root[data-season='newyear'] {
+    --newyear-warm: #92703b;
+    --newyear-pearl: #494139;
+    --season-pattern: url('/newyear-light.svg');
+    --season-snowbank: url('/newyear-snow-cap-light.svg');
+    --season-heading-art: url('/newyear-heading-firework-light.svg');
+    --newyear-burst-art: url('/newyear-burst-purple-light.svg');
+    --newyear-greeting-art: url('/newyear-greeting-fireworks-light.svg');
+    --season-snowman: url('/newyear-snowman.svg');
+    --season-garland: url('/newyear-garland.svg');
+    --season-garland-mobile: url('/newyear-garland-mobile.svg');
+  }
+  :root[data-season='newyear'][data-theme='dark'] {
+    --season-heading-art: url('/newyear-heading-firework.svg');
+    --newyear-burst-art: url('/newyear-burst.svg');
+    --newyear-greeting-art: url('/newyear-greeting-fireworks.svg');
+    --newyear-warm: #e5c98f;
+    --newyear-pearl: #f5ebdd;
+    --season-pattern: url('/newyear-dark.svg');
+    --season-snowbank: url('/newyear-snow-cap.svg');
+  }
+  :root:is([data-season='christmas'], [data-season='newyear']) .welcome-heading {
     position: relative;
     isolation: isolate;
     margin-top: 0.8em;
   }
-  :root[data-season='christmas'] .welcome-heading::before {
+  :root:is([data-season='christmas'], [data-season='newyear']) .welcome-heading::before {
     content: '';
     z-index: 2;
     position: absolute;
@@ -151,14 +177,16 @@
     left: calc(-0.24em - 3px);
     width: 1.89em;
     height: 1.43em;
-    background: url('/christmas-santa-hat.svg') center / contain no-repeat;
+    background: var(--season-heading-art) center / contain no-repeat;
     transform: rotate(-28deg);
     pointer-events: none;
   }
-  :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card) {
+  :root:is([data-season='christmas'], [data-season='newyear'])
+    :is(.session-card, .history-card, .session-detail-card) {
     position: relative;
   }
-  :root[data-season='christmas'] :is(.session-card, .history-card, .session-detail-card)::before {
+  :root:is([data-season='christmas'], [data-season='newyear'])
+    :is(.session-card, .history-card, .session-detail-card)::before {
     content: '';
     position: absolute;
     inset: auto -1px -1px;
@@ -210,7 +238,7 @@
     background-position: center top;
   }
 
-  :root[data-season='christmas'] body::after {
+  :root:is([data-season='christmas'], [data-season='newyear']) body::after {
     content: '';
     position: fixed;
     inset: calc(0px - var(--background-safe-top)) calc(0px - var(--background-safe-right))
@@ -235,7 +263,7 @@
     background-repeat: repeat;
   }
   @media (prefers-reduced-motion: no-preference) {
-    :root[data-season='christmas'] body::after {
+    :root:is([data-season='christmas'], [data-season='newyear']) body::after {
       animation: christmas-snowfall 15s linear infinite;
     }
   }
@@ -366,38 +394,38 @@
   .welcome-tagline > .welcome-snowman {
     display: none;
   }
-  :root[data-season='christmas'] .welcome-tagline {
+  :root:is([data-season='christmas'], [data-season='newyear']) .welcome-tagline {
     position: relative;
     width: fit-content;
     max-width: 100%;
   }
-  :root[data-season='christmas'] .welcome-tagline > .welcome-snowman {
+  :root:is([data-season='christmas'], [data-season='newyear']) .welcome-tagline > .welcome-snowman {
     display: block;
     position: absolute;
     left: calc(100% + 0.5rem);
     bottom: 0;
     width: clamp(36px, 4vw, 48px);
     aspect-ratio: 5 / 7;
-    background: url('/christmas-snowman.svg') center bottom / contain no-repeat;
+    background: var(--season-snowman) center bottom / contain no-repeat;
     pointer-events: none;
   }
-  :root[data-season='christmas'] .site-shell::before {
+  :root:is([data-season='christmas'], [data-season='newyear']) .site-shell::before {
     content: '';
     position: absolute;
     inset: 0 0 auto;
     z-index: -1;
     height: 46px;
-    background: url('/christmas-lights.svg') center top / 480px 38px repeat-x;
+    background: var(--season-garland) center top / 480px 38px repeat-x;
     pointer-events: none;
   }
-  :root[data-season='christmas'] header {
+  :root:is([data-season='christmas'], [data-season='newyear']) header {
     padding-top: 2.5rem;
   }
   @media (max-width: 640px) {
-    :root[data-season='christmas'] .site-shell::before {
-      background: url('/christmas-lights-mobile.svg') center top / 100% 38px no-repeat;
+    :root:is([data-season='christmas'], [data-season='newyear']) .site-shell::before {
+      background: var(--season-garland-mobile) center top / 100% 38px no-repeat;
     }
-    :root[data-season='christmas'] header {
+    :root:is([data-season='christmas'], [data-season='newyear']) header {
       padding-top: 2rem;
     }
   }
@@ -646,7 +674,7 @@
   .welcome-festive-greeting {
     display: none;
   }
-  :root[data-season='christmas'] .welcome-festive-greeting {
+  :root:is([data-season='christmas'], [data-season='newyear']) .welcome-festive-greeting {
     position: absolute;
     z-index: 1;
     inset: 0 auto auto 0;
@@ -684,17 +712,53 @@
     font-style: normal;
     align-self: flex-start;
   }
+  :root[data-season='newyear'] .welcome-heading::before {
+    z-index: -1;
+    top: -1.5em;
+    left: -0.75em;
+    width: 3.5em;
+    height: 2em;
+    transform: none;
+  }
+  :root[data-season='newyear'] .brand-logo {
+    border-radius: 16%;
+  }
+  :root[data-season='newyear'] .welcome-festive-greeting {
+    gap: 0.015em;
+    letter-spacing: 0;
+  }
+  :root[data-season='newyear'] .greeting-english > span:first-child {
+    color: var(--newyear-warm);
+  }
+  :root[data-season='newyear'] .greeting-english > span:last-child {
+    color: var(--newyear-pearl);
+  }
+  @media (max-width: 360px) {
+    :root[data-season='newyear'] .welcome-festive-greeting {
+      font-size: 1.1em;
+    }
+  }
+  :root[data-season='newyear'] .welcome-festive-greeting > .welcome-greeting-fireworks {
+    position: absolute;
+    z-index: -1;
+    inset: -0.8em -0.6em -0.55em -0.5em;
+    background: var(--newyear-greeting-art) center / 100% 100% no-repeat;
+    opacity: 0.85;
+    pointer-events: none;
+  }
   .welcome-usual-greeting {
     transition: opacity 420ms ease-in-out;
   }
-  .is-christmas-greeting .welcome-usual-greeting {
+  .is-seasonal-greeting .welcome-usual-greeting {
     transition: none;
     opacity: 0;
   }
-  :root[data-season='christmas'] .is-christmas-greeting .welcome-festive-greeting {
+  :root:is([data-season='christmas'], [data-season='newyear'])
+    .is-seasonal-greeting
+    .welcome-festive-greeting {
     opacity: 1;
   }
-  @keyframes christmas-greeting-pulse {
+  @keyframes seasonal-greeting-pulse {
     0%,
     100% {
       transform: scale(1);
@@ -704,21 +768,24 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    :root[data-season='christmas'] .welcome-festive-greeting {
+    :root:is([data-season='christmas'], [data-season='newyear']) .welcome-festive-greeting {
       transform-origin: left center;
-      animation: christmas-greeting-pulse 1500ms ease-in-out infinite;
+      animation: seasonal-greeting-pulse 1500ms ease-in-out infinite;
       animation-play-state: paused;
     }
-    :root[data-season='christmas'] .is-christmas-greeting .welcome-festive-greeting {
+    :root:is([data-season='christmas'], [data-season='newyear'])
+      .is-seasonal-greeting
+      .welcome-festive-greeting {
       animation-play-state: running;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .welcome-usual-greeting,
-    :root[data-season='christmas'] .welcome-festive-greeting {
+    :root:is([data-season='christmas'], [data-season='newyear']) .welcome-festive-greeting {
       transition: none;
     }
-    .welcome-festive-greeting > span {
+    .welcome-festive-greeting > span,
+    :root[data-season='newyear'] .greeting-year > span {
       transform: none;
     }
   }
@@ -4279,7 +4346,261 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   }
 }
 
-:root[data-season='christmas'] .greeting-english {
+/* Seasonal ambient decorations never take layout space or intercept input. */
+.newyear-ambient {
+  display: none;
+}
+:root[data-season='newyear'] body::before {
+  background-size:
+    1040px 1127px,
+    800px 867px,
+    800px 867px;
+}
+@media (max-width: 640px) {
+  :root[data-season='newyear'] body::before {
+    background-size:
+      468px 507px,
+      360px 390px,
+      360px 390px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-season='newyear'] .newyear-ambient {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .newyear-ambient > i {
+    position: absolute;
+    top: -32px;
+    left: 29%;
+    width: 7px;
+    height: 26px;
+    border: 2px solid #b58aee;
+    border-left-color: transparent;
+    border-radius: 50%;
+    opacity: 0;
+    animation: newyear-confetti-drift 29s linear infinite 3s;
+  }
+  .newyear-ambient > i:nth-child(2) {
+    left: 72%;
+    border-color: #ffa264;
+    border-right-color: transparent;
+    animation-duration: 37s;
+    animation-delay: 17s;
+  }
+  .newyear-ambient > b {
+    position: absolute;
+    top: 5vh;
+    left: 12%;
+    width: clamp(70px, 14vw, 130px);
+    max-width: 18dvh;
+    aspect-ratio: 1;
+    background: var(--newyear-burst-art) center / contain no-repeat;
+    opacity: 0;
+    animation: newyear-firework-burst 3s ease-out infinite;
+  }
+  .newyear-ambient > b:nth-of-type(2) {
+    top: 20vh;
+    left: 68%;
+    filter: hue-rotate(70deg);
+    animation-delay: 1s;
+  }
+  .newyear-ambient > b:nth-of-type(3) {
+    top: 10vh;
+    left: 42%;
+    filter: hue-rotate(-35deg);
+    animation-delay: 2s;
+  }
+}
+@keyframes newyear-confetti-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12px, 0, 0) rotate(0deg);
+  }
+  2% {
+    opacity: 0.45;
+  }
+  35% {
+    opacity: 0.4;
+  }
+  42% {
+    opacity: 0;
+    transform: translate3d(36px, calc(100dvh + 64px), 0) rotate(420deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(36px, calc(100dvh + 64px), 0) rotate(420deg);
+  }
+}
+@keyframes newyear-firework-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.08);
+  }
+  10% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.34;
+    transform: scale(0.9);
+  }
+  80% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.newyear-greeting-show {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .newyear-ambient > i:nth-child(3) {
+    left: 12%;
+    border-color: #70b7ff transparent #70b7ff #70b7ff;
+    animation-duration: 31s;
+    animation-delay: 9s;
+  }
+  .newyear-ambient > i:nth-child(4) {
+    left: 46%;
+    animation-duration: 41s;
+    animation-delay: 22s;
+  }
+  .newyear-ambient > i:nth-child(5) {
+    left: 85%;
+    border-color: #ffa264 #ffa264 #ffa264 transparent;
+    animation-duration: 27s;
+    animation-delay: 13s;
+  }
+  .newyear-ambient > i:nth-child(6) {
+    left: 59%;
+    border-color: #70b7ff transparent #70b7ff #70b7ff;
+    animation-duration: 35s;
+    animation-delay: 28s;
+  }
+  :root[data-season='newyear'] body:has(.is-seasonal-greeting) .newyear-greeting-show {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto;
+    height: 40dvh;
+    overflow: hidden;
+  }
+  .newyear-greeting-show > span {
+    position: absolute;
+    top: 2dvh;
+    left: 7%;
+    width: clamp(75px, 16vw, 155px);
+    max-width: 19dvh;
+    aspect-ratio: 1;
+    background: var(--newyear-burst-art) center / contain no-repeat;
+    opacity: 0;
+    animation: newyear-greeting-burst 1.4s ease-out both;
+  }
+  .newyear-greeting-show > span:nth-child(2) {
+    left: 70%;
+    top: 18dvh;
+    animation-delay: 0.45s;
+  }
+  .newyear-greeting-show > span:nth-child(3) {
+    left: 38%;
+    top: 0;
+    animation-delay: 0.9s;
+    filter: hue-rotate(35deg);
+  }
+  .newyear-greeting-show > span:nth-child(4) {
+    left: 17%;
+    top: 20dvh;
+    animation-delay: 1.35s;
+    filter: hue-rotate(-25deg);
+  }
+  .newyear-greeting-show > span:nth-child(5) {
+    left: 60%;
+    top: 8dvh;
+    animation-delay: 1.8s;
+  }
+  .newyear-greeting-show > span:nth-child(6) {
+    left: 44%;
+    top: 16dvh;
+    animation-delay: 2.1s;
+    filter: hue-rotate(65deg);
+  }
+}
+@keyframes newyear-greeting-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.06);
+  }
+  15% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+:root[data-season='newyear'] body::after {
+  background-image:
+    url('/newyear-snowfall-1.svg'), url('/newyear-snowfall-2.svg'), url('/newyear-snowfall-3.svg');
+}
+@media (prefers-reduced-motion: no-preference) {
+  .newyear-ambient > i:nth-child(7) {
+    left: 21%;
+    border-color: #ffa264 transparent #ffa264 #ffa264;
+    animation-duration: 33s;
+    animation-delay: 5s;
+  }
+  .newyear-ambient > i:nth-child(8) {
+    left: 38%;
+    border-color: #70b7ff #70b7ff #70b7ff transparent;
+    animation-duration: 25s;
+    animation-delay: 19s;
+  }
+  .newyear-ambient > i:nth-child(9) {
+    left: 64%;
+    animation-duration: 39s;
+    animation-delay: 1s;
+  }
+  .newyear-ambient > i:nth-child(10) {
+    left: 80%;
+    border-color: #ffa264 transparent #ffa264 #ffa264;
+    animation-duration: 30s;
+    animation-delay: 11s;
+  }
+}
+
+:root[data-season='newyear']:not([data-theme='dark']) .newyear-ambient > b,
+:root[data-season='newyear']:not([data-theme='dark']) .newyear-greeting-show > span {
+  filter: none;
+}
+
+:root[data-season='newyear']:not([data-theme='dark']) .newyear-ambient > b:nth-of-type(2),
+:root[data-season='newyear']:not([data-theme='dark'])
+  .newyear-greeting-show
+  > span:nth-child(3n + 2) {
+  background-image: url('/newyear-burst-blue-light.svg');
+}
+:root[data-season='newyear']:not([data-theme='dark']) .newyear-ambient > b:nth-of-type(3),
+:root[data-season='newyear']:not([data-theme='dark']) .newyear-greeting-show > span:nth-child(3n) {
+  background-image: url('/newyear-burst-orange-light.svg');
+}
+
+/* The steady one-per-second sequence starts only after the greeting show. */
+:root[data-season='newyear'] body:has(.is-seasonal-greeting) .newyear-ambient > b {
+  display: none;
+}
+:root:is([data-season='christmas'], [data-season='newyear']) .greeting-english {
   display: inline-flex;
   gap: 0.23em;
   font-family: 'Courgette', cursive;
@@ -4306,7 +4627,17 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   }
 }
 
-:root[data-season='christmas']:not([data-theme='dark'])
+:root[data-season='newyear'] .greeting-english {
+  font-size: clamp(0.67em, calc(0.86em + 20vw - 78px), 0.86em);
+}
+
+:root:is([data-season='christmas'], [data-season='newyear']):not([data-theme='dark'])
   :is(.session-card, .history-card, .session-detail-card)::before {
   filter: drop-shadow(0 -2px 3px rgb(87 137 163 / 18%));
+}
+
+/* Pointer clicks keep their focus target without showing keyboard focus outlines. */
+:root[data-input-modality='pointer'] :is(button, a, summary, [role='button']):focus,
+:root[data-input-modality='pointer'] :is(.session-card, .history-card):has(a:focus-visible) {
+  outline: none;
 }

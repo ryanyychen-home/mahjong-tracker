@@ -5,7 +5,11 @@
   function load() {
     selected = 'default';
     try {
-      if (key && localStorage.getItem(key) === 'christmas') selected = 'christmas';
+      const saved = key && localStorage.getItem(key);
+      if (['theme', 'christmas', 'newyear'].includes(saved)) {
+        selected = 'theme';
+        if (saved !== 'theme') localStorage.setItem(key, 'theme');
+      }
     } catch {}
   }
   document.addEventListener('app-icon-profile', (event) => {
@@ -14,9 +18,10 @@
     apply();
   });
   function apply() {
-    const christmas =
-      selected === 'christmas' && document.documentElement.dataset.season === 'christmas';
-    const effective = christmas ? 'christmas' : 'default';
+    const season = document.documentElement.dataset.season;
+    const seasonal = ['christmas', 'newyear'].includes(season) && selected === 'theme';
+    const effective = seasonal ? 'theme' : 'default';
+    const version = season === 'christmas' ? 2 : 1;
     document.documentElement.dataset.appIcon = effective;
     for (const link of document.querySelectorAll(
       'link[rel="icon"], link[rel="apple-touch-icon"]',
@@ -25,17 +30,17 @@
       link.dataset.defaultIcon = original;
       link.setAttribute(
         'href',
-        christmas ? original.replace(/(\.[a-z]+)$/, '_christmas$1?v=2') : original,
+        seasonal ? original.replace(/(\.[a-z]+)$/, `_${season}$1?v=${version}`) : original,
       );
     }
     document
       .querySelector('link[rel="manifest"]')
       ?.setAttribute(
         'href',
-        christmas ? '/manifest_christmas.webmanifest' : '/manifest.webmanifest',
+        seasonal ? `/manifest_${season}.webmanifest` : '/manifest.webmanifest',
       );
     document
-      .querySelectorAll('[data-app-icon]')
+      .querySelectorAll('button[data-app-icon]')
       .forEach((button) =>
         button.setAttribute('aria-pressed', String(button.dataset.appIcon === effective)),
       );
@@ -43,9 +48,9 @@
   apply();
   document.addEventListener('DOMContentLoaded', apply);
   document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-app-icon]');
+    const button = event.target.closest('button[data-app-icon]');
     if (!button) return;
-    selected = button.dataset.appIcon === 'christmas' ? 'christmas' : 'default';
+    selected = button.dataset.appIcon === 'theme' ? 'theme' : 'default';
     try {
       if (key) localStorage.setItem(key, selected);
     } catch {}
@@ -53,7 +58,7 @@
   });
   window.addEventListener('storage', (event) => {
     if (event.key !== key && event.key !== null) return;
-    selected = event.newValue === 'christmas' ? 'christmas' : 'default';
+    selected = ['theme', 'christmas', 'newyear'].includes(event.newValue) ? 'theme' : 'default';
     apply();
   });
 })();

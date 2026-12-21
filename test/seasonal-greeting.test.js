@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { createChristmasGreeting } from '../public/christmas-greeting.js';
+import { createSeasonalGreeting, seasonalGreetingContent } from '../public/seasonal-greeting.js';
 
 function fixture(season = 'christmas') {
   const dom = new JSDOM('<html><body><h1 class="welcome-heading">Greeting</h1></body></html>');
@@ -12,7 +12,7 @@ function fixture(season = 'christmas') {
   let next = 0;
   const timers = new Map();
   Object.defineProperty(doc, 'hidden', { get: () => hidden });
-  const greeting = createChristmasGreeting(doc, {
+  const greeting = createSeasonalGreeting(doc, {
     now: () => time,
     schedule: (fn, ms) => {
       const id = ++next;
@@ -24,7 +24,7 @@ function fixture(season = 'christmas') {
   return {
     doc,
     greeting,
-    active: () => doc.querySelector('h1')?.classList.contains('is-christmas-greeting'),
+    active: () => doc.querySelector('h1')?.classList.contains('is-seasonal-greeting'),
     advance(ms) {
       time += ms;
       for (const [id, timer] of timers) {
@@ -98,7 +98,7 @@ test('opening and lobby navigation expose festive state before the heading is in
   f.greeting.prepare();
   f.advance(3000); // Loading time must not consume the greeting.
   assert.equal(f.greeting.isActive(), true);
-  f.doc.body.innerHTML = `<h1 class="welcome-heading${f.greeting.isActive() ? ' is-christmas-greeting' : ''}">Lobby</h1>`;
+  f.doc.body.innerHTML = `<h1 class="welcome-heading${f.greeting.isActive() ? ' is-seasonal-greeting' : ''}">Lobby</h1>`;
   assert.equal(f.active(), true);
   f.greeting.sync();
   f.advance(3499);
@@ -123,4 +123,22 @@ test('profile link is inert during the greeting and crossfade, then becomes usab
   assert.equal(usual.hasAttribute('inert'), false);
   f.greeting.show();
   assert.equal(usual.hasAttribute('inert'), true);
+});
+
+test('New Year uses the English greeting and shares the non-blocking lifecycle', () => {
+  const f = fixture('newyear');
+  f.doc.querySelector('h1').innerHTML = seasonalGreetingContent('newyear');
+  assert.equal(f.doc.querySelector('h1').textContent, 'Happy New Year!');
+  assert.ok(f.doc.querySelector('.welcome-greeting-fireworks'));
+  assert.equal(f.doc.querySelector('.greeting-english').textContent, 'Happy New Year!');
+  assert.doesNotMatch(f.doc.body.innerHTML, /聖誕/);
+  f.greeting.sync();
+  assert.equal(f.active(), true);
+  f.advance(3500);
+  assert.equal(f.active(), false);
+  f.visibility(true);
+  f.visibility(false);
+  assert.equal(f.active(), true);
+  assert.match(seasonalGreetingContent('christmas'), /Merry.*Xmas/);
+  assert.equal(seasonalGreetingContent('default'), '');
 });

@@ -1,0 +1,37 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="390"
+  height="38"
+  viewBox="0 0 390 38"
+  preserveAspectRatio="none"
+>
+  <title>New Year stars suspended from a softly draped string</title>
+  <path
+    d="M0 5Q97.5 19 195.0 5Q292.5 19 390 5"
+    fill="none"
+    stroke="#ab9572"
+    stroke-width="1"
+    opacity=".7"
+  />
+  <path d="M20 7.58v4" stroke="#ad8847" />
+  <path
+    d="m20 11.58 2.5 6 6.5.5-5 4.5 1.5 6.5-5.5-3.5-5.5 3.5 1.5-6.5-5-4.5 6.5-.5Z"
+    fill="#d1b77f"
+    stroke="#ad8847"
+    stroke-width=".6"
+  />
+  <path d="M195 5.00v4" stroke="#ad8847" />
+  <path
+    d="m195 9.00 2.5 6 6.5.5-5 4.5 1.5 6.5-5.5-3.5-5.5 3.5 1.5-6.5-5-4.5 6.5-.5Z"
+    fill="#d1b77f"
+    stroke="#ad8847"
+    stroke-width=".6"
+  />
+  <path d="M370 7.58v4" stroke="#ad8847" />
+  <path
+    d="m370 11.58 2.5 6 6.5.5-5 4.5 1.5 6.5-5.5-3.5-5.5 3.5 1.5-6.5-5-4.5 6.5-.5Z"
+    fill="#d1b77f"
+    stroke="#ad8847"
+    stroke-width=".6"
+  />
+</svg>

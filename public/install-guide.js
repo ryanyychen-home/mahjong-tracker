@@ -5,12 +5,18 @@ export function installGuide({ back = '/sessions', installed = false, season = '
     `<figure class="install-screenshot"><div><img src="/install/${name}.webp" alt="${alt}" width="${width}" height="${height}" loading="lazy" decoding="async" />${targets.map((target) => `<span class="install-screenshot-target install-target-${target}" aria-hidden="true"></span>`).join('')}</div></figure>`;
   const share =
     '<svg class="install-share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 15.5V2.5m-4 4 4-4 4 4M7.5 8.5H5a1 1 0 0 0-1 1V21a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9.5a1 1 0 0 0-1-1h-2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const iconLabel = season === 'newyear' ? '新年' : '聖誕';
   const steps = [
     ['用 Safari 開啟本站', '如果從 LINE 等 App 開啟，請先選「在 Safari 中開啟」。'],
     [
       '先選擇桌面圖示',
-      '到「個人設定」的「App 桌面圖示」，選「預設」或「聖誕」，再回來繼續。安裝時會使用你選擇的圖示；之後變更需刪除原圖示並重新加入。',
-      screenshot('app-icon-picker', '個人設定中的 App 桌面圖示：可選預設或聖誕。', 338, 78) +
+      `到「個人設定」的「App 桌面圖示」，選「預設」或「${iconLabel}」，再回來繼續。安裝時會使用你選擇的圖示；之後變更需刪除原圖示並重新加入。`,
+      screenshot(
+        season === 'newyear' ? 'app-icon-picker_newyear' : 'app-icon-picker',
+        `個人設定中的 App 桌面圖示：可選預設或${iconLabel}。`,
+        338,
+        78,
+      ) +
         '<button type="button" class="install-icon-action" data-install-settings>選擇桌面圖示</button>',
     ],
     [
@@ -57,7 +63,7 @@ export function installGuide({ back = '/sessions', installed = false, season = '
     ${installed ? '<p class="install-status">✓ 你已從安裝的 App 開啟。</p>' : ''}
     <section class="install-platform card" aria-label="iPhone Safari 安裝步驟">
       <ol class="install-steps">${steps
-        .filter((_, index) => season === 'christmas' || index !== 1)
+        .filter((_, index) => ['christmas', 'newyear'].includes(season) || index !== 1)
         .map(
           ([title, text, image = '']) =>
             `<li><div><strong>${title}</strong><p>${text}</p>${image}</div></li>`,

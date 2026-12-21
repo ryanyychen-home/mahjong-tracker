@@ -1,4 +1,4 @@
-import { createChristmasGreeting } from './christmas-greeting.js';
+import { createSeasonalGreeting, seasonalGreetingContent } from './seasonal-greeting.js';
 import { createToast } from './toast.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
@@ -123,7 +123,7 @@ const sessionScoreViews = new Map();
 let scoreRail = { dispose() {}, toggle() {} };
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
 const $ = (s) => document.querySelector(s);
-const christmasGreeting = createChristmasGreeting();
+const seasonalGreeting = createSeasonalGreeting();
 const dismissedAnnouncement = announcementDismissal();
 let expandedAnnouncementId = null;
 const number = (v, maximumFractionDigits = 2) =>
@@ -316,7 +316,7 @@ async function refreshApp() {
     return;
   }
   refreshingApp = true;
-  christmasGreeting.show();
+  seasonalGreeting.show();
   const button = $('[data-refresh-app]');
   const restoreFocus = button && document.activeElement === button;
   if (button) {
@@ -376,13 +376,15 @@ function currentProfileModal() {
   modal(/* HTML */ `
     <h2>個人設定</h2>
     ${appearanceSettings()}
-    ${document.documentElement.dataset.season === 'christmas'
+    ${['christmas', 'newyear'].includes(document.documentElement.dataset.season)
       ? `<section class="app-icon-settings" aria-label="App 桌面圖示">
       <strong>App 桌面圖示</strong>
       <div class="app-icon-options" role="group" aria-label="選擇 App 圖示">
         ${[
           ['default', '預設', '/logo.png'],
-          ['christmas', '聖誕', '/logo_christmas.png?v=2'],
+          document.documentElement.dataset.season === 'newyear'
+            ? ['theme', '新年', '/logo_newyear.png?v=1']
+            : ['theme', '聖誕', '/logo_christmas.png?v=2'],
         ]
           .map(
             ([value, label, src]) =>
@@ -911,18 +913,14 @@ function home() {
   return /* HTML */ `
     <div class="intro welcome-intro">
       <div>
-        <h1 class="welcome-heading${christmasGreeting.isActive() ? ' is-christmas-greeting' : ''}">
-          <span class="welcome-usual-greeting" ${christmasGreeting.isActive() ? 'inert' : ''}>
+        <h1 class="welcome-heading${seasonalGreeting.isActive() ? ' is-seasonal-greeting' : ''}">
+          <span class="welcome-usual-greeting" ${seasonalGreeting.isActive() ? 'inert' : ''}>
             ${me
               ? `<a class="welcome-profile-link" href="/rankings#profile" aria-label="查看${esc(me.name)}的戰績">${esc(me.name)}</a>，上桌了。`
               : '好牌局，慢慢記。'}
           </span>
           <span class="welcome-festive-greeting" aria-hidden="true">
-            <span class="greeting-english">
-              <span>Merry</span>
-              <span>Xmas</span>
-            </span>
-            <i>✦</i>
+            ${seasonalGreetingContent(document.documentElement.dataset.season)}
           </span>
         </h1>
         <p class="welcome-tagline">
@@ -1763,7 +1761,7 @@ function render() {
   for (const selector of expandedProfileSections) if ($(selector)) $(selector).open = true;
   if (route.page === 'sessions' && lobbyHistoryExpanded && $('.session-history'))
     $('.session-history').open = true;
-  christmasGreeting.sync();
+  seasonalGreeting.sync();
   disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
   disposeChatFit = fitSessionChat($('.chat-thread'));
   disposeAnnouncementScroll = enableAnnouncementScroll($('.announcement-banner'));
@@ -1778,7 +1776,7 @@ async function visitPage({ focusHeading = false } = {}) {
   if (location.pathname === '/rankings' && !location.hash)
     history.replaceState(history.state, '', '/rankings#total');
   const route = resolveRoute(location.pathname);
-  if (route.page === 'sessions') christmasGreeting.prepare();
+  if (route.page === 'sessions') seasonalGreeting.prepare();
   const lobbyHistory = $('.session-history');
   if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
   pageLoading = true;

@@ -18,7 +18,9 @@ test('home renders settled history at phone and desktop widths without missing v
     const batches = [];
     const html = runInNewContext(`${home}; home()`, {
       Date,
-      christmasGreeting: { isActive: () => false },
+      seasonalGreeting: { isActive: () => false },
+      seasonalGreetingContent: () => '',
+      document: { documentElement: { dataset: { season: 'default' } } },
       twoColumnSessions: { matches: wide },
       state: { sessions, players: [], admin: false },
       settled: () => sessions,
@@ -49,7 +51,9 @@ test('lobby divider appears only between nonempty active and settled sections', 
     ];
     const html = runInNewContext(`${home}; home()`, {
       Date,
-      christmasGreeting: { isActive: () => false },
+      seasonalGreeting: { isActive: () => false },
+      seasonalGreetingContent: () => '',
+      document: { documentElement: { dataset: { season: 'default' } } },
       twoColumnSessions: { matches: false },
       state: { sessions, players: [], admin: false },
       settled: () => sessions.filter((s) => s.status === 'settled'),

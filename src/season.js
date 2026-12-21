@@ -2,13 +2,14 @@
 export const seasonalMode = process.env.APP_SEASON || 'christmas';
 
 export function seasonConfig(mode = seasonalMode) {
-  if (!['default', 'christmas'].includes(mode))
-    throw new Error('APP_SEASON must be default or christmas');
-  const christmas = mode === 'christmas';
+  if (!['default', 'christmas', 'newyear'].includes(mode))
+    throw new Error('APP_SEASON must be default, christmas or newyear');
+  const suffix =
+    mode === 'christmas' ? '_christmas.png?v=2' : mode === 'newyear' ? '_newyear.png?v=1' : '.png';
   return Object.freeze({
     mode,
-    logo: christmas ? '/logo_christmas.png?v=2' : '/logo.png',
-    notificationIcon: christmas ? '/icon-192_christmas.png?v=2' : '/icon-192.png',
+    logo: `/logo${suffix}`,
+    notificationIcon: `/icon-192${suffix}`,
   });
 }
 
@@ -18,7 +19,7 @@ export function seasonalHtml(html, season) {
     .replace('src="/logo.png"', `src="${season.logo}"`)
     .replace(
       '<!--ui-asset-preloads-->',
-      `<link rel="preload" href="${season.logo}" as="image" fetchpriority="high" />${season.mode === 'christmas' ? '<link rel="preload" href="/Courgette-Regular.ttf" as="font" type="font/ttf" crossorigin />' : ''}`,
+      `<link rel="preload" href="${season.logo}" as="image" fetchpriority="high" />${season.mode !== 'default' ? '<link rel="preload" href="/Courgette-Regular.ttf" as="font" type="font/ttf" crossorigin />' : ''}`,
     );
 }
 

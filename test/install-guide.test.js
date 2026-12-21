@@ -25,3 +25,10 @@ test('default installation guide omits the seasonal icon selection step', () => 
   assert.doesNotMatch(html, /先選擇桌面圖示|app-icon-picker|聖誕/);
   assert.match(html, /加入主畫面/);
 });
+
+test('New Year installation guide describes only the active New Year icon choice', () => {
+  const html = installGuide({ season: 'newyear' });
+  assert.match(html, /「預設」或「新年」/);
+  assert.match(html, /app-icon-picker_newyear/);
+  assert.doesNotMatch(html, /聖誕/);
+});

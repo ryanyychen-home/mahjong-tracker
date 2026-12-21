@@ -25,7 +25,7 @@ Small SVG decorations are embedded in the served stylesheet so hats, snowbanks, 
 
 ## Seasonal appearance
 
-Set `APP_SEASON=default` or `APP_SEASON=christmas`, then restart the server. Christmas is active when unset. This one setting controls decorations, the welcome greeting, header logo, seasonal installation choices, and push-notification artwork. It is independent of users' Light/Dark/System appearance preference. Both versions share the same app functionality and database; no files need to be restored or copied. See [seasonal documentation](assets/seasonal/christmas-2026/README.md).
+Set `APP_SEASON=default`, `APP_SEASON=christmas`, or `APP_SEASON=newyear`, then restart the server. Christmas is active when unset. This one setting controls decorations, the welcome greeting, header logo, seasonal installation choices, and push-notification artwork. It is independent of users' Light/Dark/System appearance preference. Both versions share the same app functionality and database; no files need to be restored or copied. New Year mode is a developer preview with the explicit “Happy New Year!” greeting; it does not activate automatically by date. See [New Year notes](assets/seasonal/newyear-2027/README.md) and [seasonal documentation](assets/seasonal/christmas-2026/README.md).
 
 ## Results and payments
 

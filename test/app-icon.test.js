@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { JSDOM } from 'jsdom';
 
 const script = readFileSync(new URL('../public/app-icon.js', import.meta.url), 'utf8');
 function boot(saved, season = 'christmas') {
@@ -18,7 +19,7 @@ function boot(saved, season = 'christmas') {
   });
   const icons = [link('/apple-touch-icon-v2.png'), link('/favicon.ico'), link('/favicon-32.png')];
   const manifest = link('/manifest.webmanifest');
-  const buttons = ['default', 'christmas'].map((value) => ({
+  const buttons = ['default', 'theme'].map((value) => ({
     dataset: { appIcon: value },
     setAttribute(k, v) {
       this[k] = v;
@@ -28,7 +29,7 @@ function boot(saved, season = 'christmas') {
   const document = {
     documentElement: { dataset: { season } },
     querySelectorAll(selector) {
-      return selector === '[data-app-icon]' ? buttons : icons;
+      return selector === 'button[data-app-icon]' ? buttons : icons;
     },
     querySelector() {
       return manifest;
@@ -50,52 +51,83 @@ function boot(saved, season = 'christmas') {
   return { icons, manifest, buttons, storage, events, document };
 }
 
-test('icon preference defaults to originals, persists Christmas selection, and can revert without stale paths', () => {
-  const env = boot();
-  assert.equal(env.manifest.attrs.href, '/manifest.webmanifest');
-  for (const choice of ['christmas', 'default', 'christmas']) {
-    const button = env.buttons.find((b) => b.dataset.appIcon === choice);
-    env.events.click({ target: { closest: () => button } });
-    env.events.DOMContentLoaded();
-    assert.equal(env.storage.get('mahjong-app-icon:a'), choice);
-    assert.equal(
-      env.manifest.attrs.href,
-      choice === 'christmas' ? '/manifest_christmas.webmanifest' : '/manifest.webmanifest',
+test('default/theme icon choices persist per player and choose the active season artwork', () => {
+  for (const [season, version] of [
+    ['christmas', 2],
+    ['newyear', 1],
+  ]) {
+    const env = boot(undefined, season);
+    assert.deepEqual(
+      env.buttons.map((button) => button.dataset.appIcon),
+      ['default', 'theme'],
     );
-    assert.equal(
-      env.icons[0].attrs.href,
-      choice === 'christmas'
-        ? '/apple-touch-icon-v2_christmas.png?v=2'
-        : '/apple-touch-icon-v2.png',
-    );
-    assert.equal(button['aria-pressed'], 'true');
+    assert.equal(env.manifest.attrs.href, '/manifest.webmanifest');
+    for (const choice of ['theme', 'default', 'theme']) {
+      const button = env.buttons.find((b) => b.dataset.appIcon === choice);
+      env.events.click({ target: { closest: () => button } });
+      env.events.DOMContentLoaded();
+      assert.equal(env.storage.get('mahjong-app-icon:a'), choice);
+      assert.equal(
+        env.icons[0].attrs.href,
+        choice === 'theme'
+          ? `/apple-touch-icon-v2_${season}.png?v=${version}`
+          : '/apple-touch-icon-v2.png',
+      );
+      assert.equal(
+        env.manifest.attrs.href,
+        choice === 'theme' ? `/manifest_${season}.webmanifest` : '/manifest.webmanifest',
+      );
+      assert.equal(button['aria-pressed'], 'true');
+    }
+    env.events['app-icon-profile']({ detail: { playerId: 'b' } });
+    assert.equal(env.document.documentElement.dataset.appIcon, 'default');
+    env.events['app-icon-profile']({ detail: { playerId: 'a' } });
+    assert.equal(env.document.documentElement.dataset.appIcon, 'theme');
+    env.events['app-icon-profile']({ detail: { playerId: null } });
+    assert.equal(env.document.documentElement.dataset.appIcon, 'default');
+    assert.equal(boot('theme', season).document.documentElement.dataset.appIcon, 'theme');
   }
-  const restored = boot('christmas');
-  assert.equal(restored.document.documentElement.dataset.appIcon, 'christmas');
-  assert.equal(boot('invalid').manifest.attrs.href, '/manifest.webmanifest');
-  restored.events.storage({ key: 'mahjong-app-icon:a', newValue: 'default' });
-  assert.equal(restored.manifest.attrs.href, '/manifest.webmanifest');
 });
-
-test('every other profile starts with the original icon and keeps an independent choice', () => {
-  const env = boot('christmas');
-  assert.equal(env.document.documentElement.dataset.appIcon, 'christmas');
-  env.events['app-icon-profile']({ detail: { playerId: 'b' } });
+test('legacy seasonal preferences migrate to theme and follow the next seasonal mode', () => {
+  for (const saved of ['christmas', 'newyear']) {
+    const env = boot(saved, 'christmas');
+    assert.equal(env.storage.get('mahjong-app-icon:a'), 'theme');
+    env.document.documentElement.dataset.season = 'newyear';
+    env.events.DOMContentLoaded();
+    assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2_newyear.png?v=1');
+    assert.equal(env.manifest.attrs.href, '/manifest_newyear.webmanifest');
+  }
+});
+test('default season uses originals while retaining the themed preference', () => {
+  const env = boot('theme', 'default');
   assert.equal(env.document.documentElement.dataset.appIcon, 'default');
   assert.equal(env.manifest.attrs.href, '/manifest.webmanifest');
-  env.events['app-icon-profile']({ detail: { playerId: 'a' } });
-  assert.equal(env.document.documentElement.dataset.appIcon, 'christmas');
-  env.events['app-icon-profile']({ detail: { playerId: null } });
-  assert.equal(env.document.documentElement.dataset.appIcon, 'default');
-  env.storage.set('mahjong-app-icon', 'christmas');
-  env.events['app-icon-profile']({ detail: { playerId: 'c' } });
-  assert.equal(env.document.documentElement.dataset.appIcon, 'default');
+  assert.equal(env.storage.get('mahjong-app-icon:a'), 'theme');
 });
-
-test('default season uses original artwork without deleting the saved Christmas preference', () => {
-  const env = boot('christmas', 'default');
-  assert.equal(env.document.documentElement.dataset.appIcon, 'default');
-  assert.equal(env.manifest.attrs.href, '/manifest.webmanifest');
+test('cross-tab preference updates can restore default artwork without stale paths', () => {
+  const env = boot('theme', 'newyear');
+  env.events.storage({ key: 'mahjong-app-icon:a', newValue: 'default' });
   assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2.png');
-  assert.equal(env.storage.get('mahjong-app-icon:a'), 'christmas');
+  env.events.storage({ key: 'mahjong-app-icon:a', newValue: 'theme' });
+  assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2_newyear.png?v=1');
+  assert.equal(boot('invalid').document.documentElement.dataset.appIcon, 'default');
+});
+
+test('unrelated page clicks cannot change the icon preference', () => {
+  const dom = new JSDOM(
+    '<html data-season="newyear"><body><button data-app-icon="default">Default</button><button data-app-icon="theme">Theme</button><button id="other">Other action</button></body></html>',
+    { url: 'https://example.test', runScripts: 'outside-only' },
+  );
+  dom.window.eval(script);
+  dom.window.document.dispatchEvent(
+    new dom.window.CustomEvent('app-icon-profile', { detail: { playerId: 'a' } }),
+  );
+  dom.window.document.querySelector('[data-app-icon="theme"]').click();
+  assert.equal(dom.window.localStorage.getItem('mahjong-app-icon:a'), 'theme');
+  dom.window.document.querySelector('[data-app-icon="default"]').click();
+  dom.window.document.querySelector('#other').click();
+  dom.window.document.body.click();
+  assert.equal(dom.window.localStorage.getItem('mahjong-app-icon:a'), 'default');
+  assert.equal(dom.window.document.documentElement.hasAttribute('aria-pressed'), false);
+  dom.window.close();
 });

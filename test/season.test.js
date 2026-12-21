@@ -4,15 +4,16 @@ import { runInNewContext } from 'node:vm';
 import { createApp } from '../src/server.js';
 import { seasonConfig } from '../src/season.js';
 
-test('season setting accepts only Default and Christmas', () => {
+test('season setting accepts Default, Christmas and New Year', () => {
   assert.equal(seasonConfig('default').mode, 'default');
   assert.equal(seasonConfig('christmas').mode, 'christmas');
+  assert.equal(seasonConfig('newyear').mode, 'newyear');
   assert.throws(() => seasonConfig('automatic'), /APP_SEASON/);
 });
 
 test('one seasonal mode controls initial HTML, push artwork, and asset update identity', async (t) => {
   const versions = [];
-  for (const mode of ['default', 'christmas']) {
+  for (const mode of ['default', 'christmas', 'newyear']) {
     const { server, db } = createApp({
       dbPath: ':memory:',
       password: 'season-test-password',
@@ -39,6 +40,7 @@ test('one seasonal mode controls initial HTML, push artwork, and asset update id
     assert.match(css, /data:image\/svg\+xml,/);
     assert.doesNotMatch(css, /url\(['"]?\/christmas-[^)]*\.svg/);
     assert.doesNotMatch(css, /url\(['"]?\/mahjong-tiles-[^)]*\.svg/);
+    assert.doesNotMatch(css, /url\(['"]?\/newyear-[^)]*\.svg/);
     const state = await (await fetch(origin + '/api/state')).json();
     versions.push(state.assetVersion);
     const worker = await (await fetch(origin + '/sw.js')).text();
@@ -70,5 +72,5 @@ test('one seasonal mode controls initial HTML, push artwork, and asset update id
     assert.equal((await fetch(origin + config.notificationIcon)).status, 200);
     if (mode === 'default') assert.doesNotMatch(worker, /icon-192_christmas/);
   }
-  assert.notEqual(versions[0], versions[1], 'Switching season invalidates stale frontend assets');
+  assert.equal(new Set(versions).size, 3, 'Each seasonal mode has its own frontend asset identity');
 });

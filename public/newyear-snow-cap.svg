@@ -1,0 +1,13 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="600"
+  height="30"
+  viewBox="0 0 600 30"
+  preserveAspectRatio="none"
+>
+  <title>Accumulated snow, low on the left with soft drifts toward the right</title>
+  <path
+    d="M0 22C35 21 53 23 85 22S139 22 169 21C186 20 199 22 210 20C228 19 234 15 250 16C263 17 272 19 289 18C315 17 326 9 348 8C367 7 375 11 390 12C407 13 421 10 438 11C450 12 460 11 469 8C483 3 494 2 507 4C520 6 527 10 543 10C558 10 566 8 576 12C588 15 596 16 600 22V30H0Z"
+    fill="#fffdf9"
+  />
+</svg>

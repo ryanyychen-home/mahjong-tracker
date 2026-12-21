@@ -1,5 +1,5 @@
 // A foreground greeting is decoration, never a gate in front of navigation.
-export function createChristmasGreeting(
+export function createSeasonalGreeting(
   doc = document,
   {
     now = () => Date.now(),
@@ -18,8 +18,8 @@ export function createChristmasGreeting(
     until = 0;
     cancel(timer);
     const el = heading();
-    const wasActive = el?.classList.contains('is-christmas-greeting');
-    el?.classList.remove('is-christmas-greeting');
+    const wasActive = el?.classList.contains('is-seasonal-greeting');
+    el?.classList.remove('is-seasonal-greeting');
     if (wasActive) {
       cancel(unlockTimer);
       const usual = el.querySelector('.welcome-usual-greeting');
@@ -28,7 +28,11 @@ export function createChristmasGreeting(
   }
   function sync() {
     const el = heading();
-    if (!el || doc.hidden || doc.documentElement.dataset.season !== 'christmas') {
+    if (
+      !el ||
+      doc.hidden ||
+      !['christmas', 'newyear'].includes(doc.documentElement.dataset.season)
+    ) {
       stop();
       firstRender = false;
       return;
@@ -39,7 +43,7 @@ export function createChristmasGreeting(
     }
     cancel(timer);
     const remaining = until - now();
-    el.classList.toggle('is-christmas-greeting', remaining > 0);
+    el.classList.toggle('is-seasonal-greeting', remaining > 0);
     if (remaining > 0) {
       cancel(unlockTimer);
       el.querySelector('.welcome-usual-greeting')?.setAttribute('inert', '');
@@ -63,9 +67,17 @@ export function createChristmasGreeting(
   function isActive() {
     return (
       !doc.hidden &&
-      doc.documentElement.dataset.season === 'christmas' &&
+      ['christmas', 'newyear'].includes(doc.documentElement.dataset.season) &&
       (firstRender || until > now())
     );
   }
   return { sync, show, prepare, isActive };
+}
+
+export function seasonalGreetingContent(mode) {
+  if (mode === 'newyear')
+    return '<span class="greeting-english"><span>Happy</span> <span>New Year!</span></span><i class="welcome-greeting-fireworks"></i>';
+  if (mode === 'christmas')
+    return '<span class="greeting-english"><span>Merry</span> <span>Xmas</span></span><i>✦</i>';
+  return '';
 }
