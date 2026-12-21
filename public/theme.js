@@ -15,6 +15,16 @@
     document.documentElement.dataset.appearance = preference;
     document.documentElement.dataset.theme =
       preference === 'system' ? (system.matches ? 'dark' : 'light') : preference;
+    // Match Safari/Android browser chrome to the actual tinted page edge,
+    // including a manual appearance that differs from the system preference.
+    const edgeColor = window
+      .getComputedStyle?.(document.documentElement)
+      .getPropertyValue('--viewport-background')
+      .trim();
+    if (edgeColor)
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+        meta.setAttribute('content', edgeColor);
+      });
     document.querySelectorAll('[data-theme-choice]').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.themeChoice === preference));
     });

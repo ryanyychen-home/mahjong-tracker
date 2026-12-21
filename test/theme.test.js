@@ -15,6 +15,12 @@ function appearance({ saved = null, dark = false, blocked = false } = {}) {
       if (name === 'aria-pressed') this.pressed = value;
     },
   }));
+  const metaColors = ['', ''];
+  const metas = metaColors.map((_, index) => ({
+    setAttribute: (name, value) => {
+      if (name === 'content') metaColors[index] = value;
+    },
+  }));
   const documentEvents = new Map();
   const windowEvents = new Map();
   const mediaEvents = new Map();
@@ -25,12 +31,15 @@ function appearance({ saved = null, dark = false, blocked = false } = {}) {
   };
   runInNewContext(source, {
     window: {
+      getComputedStyle: () => ({
+        getPropertyValue: () => (root.dataset.theme === 'dark' ? '#383b4a' : '#dceee4'),
+      }),
       matchMedia: () => system,
       addEventListener: (name, fn) => windowEvents.set(name, fn),
     },
     document: {
       documentElement: root,
-      querySelectorAll: () => controls,
+      querySelectorAll: (selector) => (selector === '[data-theme-choice]' ? controls : metas),
       addEventListener: (name, fn) => documentEvents.set(name, fn),
     },
     localStorage: {
@@ -46,6 +55,7 @@ function appearance({ saved = null, dark = false, blocked = false } = {}) {
   });
   return {
     root,
+    metaColors,
     get selected() {
       return controls.find((button) => button.pressed === 'true')?.dataset.themeChoice;
     },
@@ -100,4 +110,15 @@ test('cash results keep explicit win/loss labels with semantic color classes', (
   assert.equal(moneyMarkup(25000000n), '<span class="positive">贏 +$25.00</span>');
   assert.equal(moneyMarkup(-25000000n), '<span class="negative">輸 −$25.00</span>');
   assert.equal(moneyMarkup(0n), '<span class="neutral">持平 $0.00</span>');
+});
+
+test('browser chrome color follows the tinted page edge for manual and system appearance', () => {
+  const theme = appearance({ dark: true });
+  assert.deepEqual(theme.metaColors, ['#383b4a', '#383b4a']);
+  theme.select('light');
+  assert.deepEqual(theme.metaColors, ['#dceee4', '#dceee4']);
+  theme.systemDark(true);
+  assert.deepEqual(theme.metaColors, ['#dceee4', '#dceee4']);
+  theme.select('system');
+  assert.deepEqual(theme.metaColors, ['#383b4a', '#383b4a']);
 });
