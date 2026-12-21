@@ -918,10 +918,10 @@ function home() {
               : '好牌局，慢慢記。'}
           </span>
           <span class="welcome-festive-greeting" aria-hidden="true">
-            <span>聖</span>
-            <span>誕</span>
-            <span>快</span>
-            <span>樂</span>
+            <span class="greeting-english">
+              <span>Merry</span>
+              <span>Xmas</span>
+            </span>
             <i>✦</i>
           </span>
         </h1>

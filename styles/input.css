@@ -13,6 +13,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Courgette';
+  src: url('/Courgette-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+
 /* Semantic colors keep the same meaning in both appearance modes. */
 @theme inline {
   --font-sans: 'Huninn', system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
@@ -4266,5 +4274,32 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   }
   .announcement-format-help {
     @apply text-xs leading-relaxed;
+  }
+}
+
+:root[data-season='christmas'] .greeting-english {
+  display: inline-flex;
+  gap: 0.23em;
+  font-family: 'Courgette', cursive;
+  font-weight: 700;
+  font-size: clamp(0.77em, calc(1.04em + 20vw - 78px), 1.04em);
+  letter-spacing: 0;
+  transform: none;
+}
+:root[data-season='christmas'] .greeting-english > span:first-child {
+  color: #c63e42;
+}
+:root[data-season='christmas'] .greeting-english > span:last-child {
+  color: #237345;
+}
+:root[data-season='christmas'][data-theme='dark'] .greeting-english > span:first-child {
+  color: #ff9d9e;
+}
+:root[data-season='christmas'][data-theme='dark'] .greeting-english > span:last-child {
+  color: #a1dfb3;
+}
+@media (max-width: 360px) {
+  :root[data-season='christmas'] .greeting-english {
+    font-size: 0.77em;
   }
 }

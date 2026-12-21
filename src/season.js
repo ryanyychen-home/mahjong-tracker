@@ -18,7 +18,7 @@ export function seasonalHtml(html, season) {
     .replace('src="/logo.png"', `src="${season.logo}"`)
     .replace(
       '<!--ui-asset-preloads-->',
-      `<link rel="preload" href="${season.logo}" as="image" fetchpriority="high" />`,
+      `<link rel="preload" href="${season.logo}" as="image" fetchpriority="high" />${season.mode === 'christmas' ? '<link rel="preload" href="/Courgette-Regular.ttf" as="font" type="font/ttf" crossorigin />' : ''}`,
     );
 }
 
