@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import { enablePullToRefresh, PULL_REFRESH_THRESHOLD } from '../public/pull-refresh.js';
 
 function fixture(refresh) {
@@ -224,4 +225,69 @@ test('errors recover and listener cleanup prevents future gesture handling', asy
   f.event('touchend', 100);
   await f.flush();
   assert.equal(f.calls(), 1);
+});
+
+test('pulls can start on stretched session links and card actions without stealing taps', async () => {
+  const dom = new JSDOM(
+    `<article class="session-card"><h3><a href="/sessions/one"><span>Session</span></a></h3><button>Join</button></article><article class="history-card"><a href="/sessions/two">History</a><button class="session-status-action">Settled</button></article>`,
+  );
+  for (const target of dom.window.document.querySelectorAll(
+    'a span, .session-card button, .history-card a, .history-card button',
+  )) {
+    const f = fixture();
+    f.event('touchstart', 0, { target });
+    f.event('touchend', 0, { target });
+    assert.equal(f.event('click', 0, { target, detail: 1 }).prevented, false);
+    assert.equal(f.calls(), 0);
+    f.event('touchstart', 0, { target });
+    assert.equal(f.event('touchmove', 120, { target }).prevented, true);
+    f.draw();
+    assert.equal(f.label.textContent, '放開以重新整理');
+    f.event('touchend', 120, { target });
+    await f.flush();
+    assert.equal(f.calls(), 1);
+    assert.equal(
+      f.event('click', 120, { target, detail: 1 }).prevented,
+      true,
+      'the pull must not navigate or activate a card action',
+    );
+    f.event('touchstart', 0, { target });
+    f.event('touchend', 0, { target });
+    assert.equal(
+      f.event('click', 0, { target, detail: 1 }).prevented,
+      false,
+      'a new deliberate tap remains usable',
+    );
+    f.dispose();
+  }
+});
+
+test('card pulls preserve horizontal gestures, form controls and nested scrolling', async () => {
+  const dom = new JSDOM(
+    `<article class="history-card"><a href="/sessions/one">Session</a><form><input value="score"></form><div class="scroll"><span>Scrollable content</span></div></article><a class="outside" href="/rankings">Rankings</a>`,
+  );
+  const doc = dom.window.document;
+  const f = fixture();
+  const link = doc.querySelector('.history-card a');
+  f.event('touchstart', 0, { target: link });
+  assert.equal(
+    f.event('touchmove', 10, { target: link, touches: [f.touch(10, 90)] }).prevented,
+    false,
+  );
+  f.event('touchend', 140, { target: link });
+  const scroller = doc.querySelector('.scroll');
+  scroller.computed = { overflowY: 'auto' };
+  Object.defineProperties(scroller, { scrollHeight: { value: 200 }, clientHeight: { value: 100 } });
+  for (const target of [
+    doc.querySelector('input'),
+    doc.querySelector('.scroll span'),
+    doc.querySelector('.outside'),
+  ]) {
+    f.event('touchstart', 0, { target });
+    assert.equal(f.event('touchmove', 120, { target }).prevented, false);
+    f.event('touchend', 120, { target });
+  }
+  await f.flush();
+  assert.equal(f.calls(), 0);
+  f.dispose();
 });

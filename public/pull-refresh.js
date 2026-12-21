@@ -62,8 +62,15 @@ export function enablePullToRefresh(
   const blockedTarget = (target) => {
     if (
       target.closest(
-        'input,textarea,select,button,a,label,summary,form,[contenteditable],[role="button"],[data-quote-viewport]',
+        'input,textarea,select,label,summary,form,[contenteditable],[data-quote-viewport]',
       )
+    )
+      return true;
+    // Cards use stretched links across their full surface. Let a vertical pull
+    // start there (including card actions); claimed gestures suppress the tap.
+    if (
+      target.closest('button,a,[role="button"]') &&
+      !target.closest('.session-card,.history-card')
     )
       return true;
     for (let el = target; el && el !== doc.body && el !== root; el = el.parentElement) {
