@@ -1,6 +1,10 @@
 import { createSeasonalGreeting, seasonalGreetingContent } from './seasonal-greeting.js';
 import { createToast } from './toast.js';
 import { enableCentsInput } from './cents-input.js';
+import { enableFieldValidation } from './field-validation.js';
+import { enableHistoryDisclosure, enableFloatingHistoryCollapse } from './history-disclosure.js';
+import { enableDialogScrollLock } from './dialog-scroll-lock.js';
+import { enableScrollSnowDimming } from './scroll-snow.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
@@ -979,7 +983,7 @@ function home() {
     ${history.length ? sessionHistory(history.slice(0, historyLimit), state, { amount }) : ''}
     ${history.length > historyLimit
       ? /* HTML */ `
-          <details class="session-history">
+          <details class="session-history" id="earlier-sessions">
             <summary>
               <span class="history-expand">查看較早的 ${history.length - historyLimit} 場牌局</span>
               <span class="history-collapse">收合較早牌局</span>
@@ -1769,13 +1773,16 @@ function render() {
   if (!pageReady) return;
   const placeholder = $('#app .page-loading');
   const revealContent =
-    placeholder && performance.now() - Number(placeholder.dataset.loadingStart) >= 200;
+    placeholder && performance.now() - Number(placeholder.dataset.loadingStart) >= 420;
   const route = resolveRoute(location.pathname);
   const expandedProfileSections = ['.companion-roles', '.player-note-section'].filter(
     (selector) => $(selector)?.open && !$(selector).hasAttribute('data-desktop-open'),
   );
   const lobbyHistory = $('.session-history');
-  if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
+  if (lobbyHistory)
+    lobbyHistoryExpanded =
+      lobbyHistory.open &&
+      lobbyHistory.querySelector('summary')?.getAttribute('aria-expanded') !== 'false';
   const content =
     route.page === 'install'
       ? installationPage()
@@ -1826,7 +1833,10 @@ async function visitPage({ focusHeading = false } = {}) {
   const route = resolveRoute(location.pathname);
   if (route.page === 'sessions') seasonalGreeting.prepare();
   const lobbyHistory = $('.session-history');
-  if (lobbyHistory) lobbyHistoryExpanded = lobbyHistory.open;
+  if (lobbyHistory)
+    lobbyHistoryExpanded =
+      lobbyHistory.open &&
+      lobbyHistory.querySelector('summary')?.getAttribute('aria-expanded') !== 'false';
   pageLoading = true;
   pageReady = false;
   disposeChatFit();
@@ -1940,6 +1950,11 @@ $('.close').onclick = dismissModal;
 enableLightDismiss($('#modal'), dismissModal);
 enableLayerEscape($('#modal'), dismissModal);
 enableInlineReveals(document);
+enableFieldValidation(document);
+enableHistoryDisclosure(document);
+enableFloatingHistoryCollapse(document);
+enableDialogScrollLock(document);
+enableScrollSnowDimming(document);
 enableTabIndicators(document);
 $('#modal').addEventListener('cancel', (event) => {
   // File inputs bubble their own cancel event through the dialog.
@@ -2395,9 +2410,9 @@ document.addEventListener('click', async (e) => {
           <label for="record-payer">付款人</label>
           <div class="payment-select-field"><select id="record-payer" name="payerId" required><option value="">請選擇</option>${options}</select><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <label for="record-payee">收款人</label>
-          <div class="payment-select-field"><select id="record-payee" name="payeeId" required><option value="">請選擇</option>${options}</select><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="payment-select-field"><select id="record-payee" name="payeeId" data-different-from="record-payer" required><option value="">請選擇</option>${options}</select><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <label for="record-amount">已付金額（USD）</label>
-          <input id="record-amount" type="text" name="amount" inputmode="numeric" enterkeyhint="done" autocomplete="off" spellcheck="false" value="0.00" required />
+          <input id="record-amount" data-positive-amount type="text" name="amount" inputmode="numeric" enterkeyhint="done" autocomplete="off" spellcheck="false" value="0.00" required />
           <button type="submit" class="primary">確認記錄已付款</button>
         </form>`);
       enableCentsInput($('#record-amount'));
@@ -2459,6 +2474,7 @@ document.addEventListener('click', async (e) => {
               <input
                 type="text"
                 name="actualAmount"
+                data-positive-amount
                 form="payment-confirm"
                 inputmode="numeric"
                 enterkeyhint="done"
@@ -2903,22 +2919,6 @@ document.addEventListener('click', async (e) => {
     b.disabled = false;
   }
 });
-document.addEventListener(
-  'invalid',
-  (event) => {
-    const input = event.target;
-    const form = input.closest('[data-result-form]');
-    const feedback = form?.querySelector(`[data-field-warning="${input.name}"]`);
-    if (!feedback) return;
-    event.preventDefault();
-    setFieldWarning(input, feedback, fieldValidationMessage(input));
-    const firstInvalid = [...form.elements].find(
-      (field) => field.willValidate && !field.validity.valid,
-    );
-    if (input === firstInvalid) input.focus();
-  },
-  true,
-);
 document.addEventListener('submit', async (e) => {
   const form = e.target;
   if (!form.matches('[data-result-form],[data-settings-form]')) return;

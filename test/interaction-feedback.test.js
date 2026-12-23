@@ -189,6 +189,11 @@ test('collapsible content masks both directions, reverses from its current heigh
   assert.equal(animations[0].cancelled, true);
   assert.equal(animations[1].frames[0].height, '110px');
   assert.equal(animations[1].frames[1].height, '0px');
+  assert.equal(
+    animations[1].options.fill,
+    'forwards',
+    'content cannot flash back before hidden is applied',
+  );
   assert.equal(content.hidden, false, 'content stays painted until the collapse finishes');
   assert.equal(content.inert, true);
   animations[0].onfinish();

@@ -100,6 +100,7 @@ export function enableInlineReveals(root) {
       const animation = details.animate([{ height: `${from}px` }, { height: `${to}px` }], {
         duration: 180,
         easing: 'ease-in-out',
+        fill: 'forwards',
       });
       const cleanup = () => {
         motion.removeEventListener('change', reduce);
@@ -157,6 +158,7 @@ export function enableCollapsible(button, content, duration = 280) {
     const current = content.animate([{ height: `${from}px` }, { height: `${to}px` }], {
       duration,
       easing: 'ease-in-out',
+      fill: 'forwards',
     });
     animation = current;
     current.onfinish = () => {

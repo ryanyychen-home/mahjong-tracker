@@ -61,21 +61,45 @@ export function playerAvatars(participants, currentPlayerId) {
   }${participants.length > 6 ? `<span aria-label="其他 ${participants.length - 6} 位玩家">+${participants.length - 6}</span>` : ''}</div>`;
 }
 
+const warnedValues = new WeakMap();
+export function fieldValue(input) {
+  if (input.type === 'checkbox' || input.type === 'radio') return String(input.checked);
+  if (input.multiple && input.selectedOptions)
+    return [...input.selectedOptions].map((option) => option.value).join('\0');
+  return input.value;
+}
 export function setFieldWarning(input, feedback, message) {
   input.setAttribute('aria-invalid', String(Boolean(message)));
   feedback.textContent = message;
   feedback.hidden = !message;
+  if (message) warnedValues.set(input, fieldValue(input));
+  else warnedValues.delete(input);
+}
+export function fieldWarningValueChanged(input) {
+  return warnedValues.has(input) && warnedValues.get(input) !== fieldValue(input);
 }
 
 export function fieldValidationMessage(input) {
   const validity = input.validity;
   if (validity.valid || input.disabled) return '';
   if (validity.customError) return input.validationMessage;
-  if (validity.valueMissing) return '請填寫此欄位。';
+  const label = input.labels?.[0]?.textContent.trim().replace(/\s*[*＊]$/, '');
+  if (validity.valueMissing) {
+    if (input.type === 'checkbox' || input.type === 'radio') return '請勾選此項目。';
+    if (input.tagName === 'SELECT') return label ? `請選擇${label}。` : '請選擇一個項目。';
+    return label ? `請填寫${label}。` : '請填寫此欄位。';
+  }
+  if (validity.typeMismatch) {
+    if (input.type === 'email') return '請輸入有效電子郵件地址。';
+    if (input.type === 'url') return '請輸入有效網址。';
+  }
   if (validity.badInput || validity.typeMismatch) return '請輸入有效數字。';
   if (validity.rangeUnderflow) return `請輸入大於或等於 ${input.min} 的數字。`;
   if (validity.rangeOverflow) return `請輸入小於或等於 ${input.max} 的數字。`;
-  if (validity.stepMismatch) return '請輸入整數。';
+  if (validity.stepMismatch)
+    return input.step && input.step !== '1' ? `請依 ${input.step} 為單位輸入。` : '請輸入整數。';
   if (validity.tooLong) return `最多可輸入 ${input.maxLength} 字。`;
-  return input.validationMessage;
+  if (validity.tooShort) return `至少需輸入 ${input.minLength} 字。`;
+  if (validity.patternMismatch) return '請依照欄位要求的格式填寫。';
+  return '請檢查此欄位。';
 }
