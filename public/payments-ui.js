@@ -113,10 +113,10 @@ export function renderPayments(
   const row = (p) => {
     const payer = players.get(p.payerId),
       payee = players.get(p.payeeId);
-    const canMark = state.admin || p.payerId === me;
+    const canMark = state.admin || mine(p);
     const contactId = `payment-contact-${p.payerId}-${p.payeeId}`;
     return `<article role="listitem" class="payment-row ${mine(p) ? 'payment-mine' : ''}">
-      <div class="payment-row-main"><button type="button" class="payment-transfer-toggle" data-payment-contact-toggle aria-expanded="false" aria-controls="${esc(contactId)}"><span class="payment-parties">${paymentPlayerLink(payer || { id: p.payerId }, true)}<span aria-label="付款給">→</span>${paymentPlayerLink(payee || { id: p.payeeId }, true)}</span><strong class="payment-amount ${directionClass(p.payerId, p.payeeId)}">${paymentMoney(p.amountMicros)}</strong></button><div class="payment-row-main-actions">${p.payeeId === me ? `<button type="button" class="payment-reminder" data-reminder-until="${Number(p.reminderAfter) || 0}" data-reminder-recipient="${esc(payer?.name || '付款人')}" data-action="remind-payment" data-payer="${esc(p.payerId)}" aria-label="${p.reminderAfter > Date.now() ? `${esc(payer?.name || '付款人')}：${paymentReminderLabel(p.reminderAfter)}` : `提醒 ${esc(payer?.name || '付款人')} 結清款項`}" title="${p.reminderAfter > Date.now() ? paymentReminderLabel(p.reminderAfter) : '催款'}" ${p.reminderAfter > Date.now() ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${paymentReminderIcon(p.reminderAfter > Date.now())}</svg><span class="sr-only">${paymentReminderLabel(p.reminderAfter)}</span></button>` : ''}${canMark ? `<button type="button" class="primary payment-row-action" data-action="mark-payment" data-payer="${esc(p.payerId)}" data-payee="${esc(p.payeeId)}" aria-label="${p.payerId === me ? '標記已付款' : '管理員標記已付款'}" title="${p.payerId === me ? '標記已付款' : '管理員標記已付款'}">標記已付</button>` : ''}</div></div>
+      <div class="payment-row-main"><button type="button" class="payment-transfer-toggle" data-payment-contact-toggle aria-expanded="false" aria-controls="${esc(contactId)}"><span class="payment-parties">${paymentPlayerLink(payer || { id: p.payerId }, true)}<span aria-label="付款給">→</span>${paymentPlayerLink(payee || { id: p.payeeId }, true)}</span><strong class="payment-amount ${directionClass(p.payerId, p.payeeId)}">${paymentMoney(p.amountMicros)}</strong></button><div class="payment-row-main-actions">${p.payeeId === me ? `<button type="button" class="payment-reminder" data-reminder-until="${Number(p.reminderAfter) || 0}" data-reminder-recipient="${esc(payer?.name || '付款人')}" data-action="remind-payment" data-payer="${esc(p.payerId)}" aria-label="${p.reminderAfter > Date.now() ? `${esc(payer?.name || '付款人')}：${paymentReminderLabel(p.reminderAfter)}` : `提醒 ${esc(payer?.name || '付款人')} 結清款項`}" title="${p.reminderAfter > Date.now() ? paymentReminderLabel(p.reminderAfter) : '催款'}" ${p.reminderAfter > Date.now() ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${paymentReminderIcon(p.reminderAfter > Date.now())}</svg><span class="sr-only">${paymentReminderLabel(p.reminderAfter)}</span></button>` : ''}${canMark ? `<button type="button" class="primary payment-row-action" data-action="mark-payment" data-payer="${esc(p.payerId)}" data-payee="${esc(p.payeeId)}" aria-label="${mine(p) ? '標記已付款' : '管理員標記已付款'}" title="${mine(p) ? '標記已付款' : '管理員標記已付款'}">結清</button>` : ''}</div></div>
       <div class="payment-row-details">
         <div class="payment-contact" id="${esc(contactId)}" hidden><div class="profile-zelle">${esc(payee?.name || '收款人')} ${zelleMarkup(payee?.zelle, '尚未填寫 Zelle')}</div></div>
 
@@ -146,12 +146,12 @@ export function renderPayments(
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M12 5v14M5 12h14" stroke-linecap="round" />
             </svg>
-            記錄既有付款
+            紀錄付款
           </button>`
           : ''
       }
     </div>
-    <div class="payment-list" role="list" aria-label="付款紀錄">${records
+    <div class="payment-list payment-history-list" role="list" aria-label="付款紀錄">${records
       .map(
         (
           r,
@@ -163,7 +163,7 @@ export function renderPayments(
       <div class="payment-row-details">
         <span class="payment-row-status">已付款</span>
         <span>${esc(new Date(r.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW'))} · ${esc(players.get(r.created_by)?.name || '管理員')} 標記</span>
-        ${state.admin ? `<button class="danger-text payment-row-action" data-action="void-payment" data-payment="${esc(r.id)}">撤銷付款標記</button>` : ''}
+        ${state.admin ? `<button class="danger-text payment-row-action" data-action="void-payment" data-payment="${esc(r.id)}" aria-label="撤銷付款紀錄" title="撤銷付款紀錄">撤銷</button>` : ''}
       </div>
     </article>`,
       )

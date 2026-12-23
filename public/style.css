@@ -4211,7 +4211,7 @@
     border-block-width: 1px;
     border-color: var(--line);
   }
-  .payment-transfer-list {
+  .payment-transfer-list, .payment-history-list {
     overflow: hidden;
     border-radius: var(--radius-2xl);
     border-style: var(--tw-border-style);
@@ -4226,12 +4226,18 @@
       background-color: color-mix(in srgb, var(--lavender) 18%, var(--card));
     }
   }
-  .payment-transfer-list .payment-row {
+  .payment-transfer-list .payment-row, .payment-history-list .payment-row {
     padding-inline: calc(var(--spacing) * 3);
     padding-block: calc(var(--spacing) * 2.5);
   }
-  .payment-transfer-list .payment-mine::before {
+  .payment-transfer-list .payment-mine::before, .payment-history-list .payment-mine::before {
     content: none;
+  }
+  .payment-history-list .payment-mine {
+    background-color: var(--lavender);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in srgb, var(--lavender) 18%, var(--card));
+    }
   }
   .payment-transfer-list .payment-parties {
     column-gap: calc(var(--spacing) * 1.5);
@@ -4283,7 +4289,7 @@
   .payment-contact .profile-zelle {
     column-gap: calc(var(--spacing) * 1.5);
   }
-  .payment-contact .zelle-contact > span {
+  .payment-contact .zelle-contact > :is(span, .zelle-value) {
     --tw-font-weight: var(--font-weight-bold);
     font-weight: var(--font-weight-bold);
     color: var(--ink);
@@ -4338,11 +4344,12 @@
   }
   .payment-row-main-actions .payment-row-action {
     position: relative;
-    min-height: 32px;
+    min-width: 44px;
+    min-height: 36px;
     margin: 0;
-    padding: 4px 8px;
-    font-size: 11px;
-    line-height: 18px;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 20px;
     white-space: nowrap;
   }
   .payment-amount {
@@ -4391,7 +4398,7 @@
     line-height: calc(var(--spacing) * 5);
     color: var(--muted);
   }
-  .payment-row-details .profile-zelle {
+  .payment-row-details .profile-zelle, .payment-contact .profile-zelle {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
@@ -4401,7 +4408,7 @@
   .payment-row-details .zelle-contact {
     vertical-align: middle;
   }
-  .payment-row-details .zelle-copy {
+  .payment-row-details .zelle-copy, .payment-contact .zelle-copy {
     position: relative;
     width: 28px;
     height: 28px;
@@ -4450,11 +4457,31 @@
     gap: var(--spacing);
     vertical-align: middle;
   }
-  .zelle-contact > span {
+  .zelle-contact > :is(span, .zelle-value) {
     min-width: 0px;
     overflow-wrap: anywhere;
   }
+  .zelle-value {
+    margin: 0px;
+    min-height: 0px;
+    border-radius: 0.25rem;
+    border-style: var(--tw-border-style);
+    border-width: 0px;
+    background-color: transparent;
+    padding: 0px;
+    text-align: left;
+    --tw-shadow: 0 0 #0000;
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+    &:hover {
+      @media (hover: hover) {
+        text-decoration-line: underline;
+      }
+    }
+    font: inherit;
+    color: inherit;
+  }
   .zelle-copy {
+    position: relative;
     display: inline-flex;
     width: calc(var(--spacing) * 9);
     height: calc(var(--spacing) * 9);
@@ -4475,6 +4502,99 @@
   .zelle-copy svg {
     width: calc(var(--spacing) * 4);
     height: calc(var(--spacing) * 4);
+  }
+  .zelle-copy-icon, .zelle-check-icon {
+    transition: opacity 140ms ease, transform 180ms ease;
+  }
+  .zelle-copy .zelle-check-icon {
+    position: absolute;
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  .zelle-copy.is-copied .zelle-copy-icon {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  .zelle-copy.is-copied .zelle-check-icon {
+    opacity: 1;
+    transform: scale(1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .zelle-copy-icon, .zelle-check-icon {
+      transition: none;
+    }
+  }
+  .payment-select-field {
+    position: relative;
+  }
+  .payment-select-field select {
+    appearance: none;
+    padding-right: calc(var(--spacing) * 11);
+  }
+  .payment-select-field > svg {
+    pointer-events: none;
+    position: absolute;
+    top: calc(1 / 2 * 100%);
+    right: calc(var(--spacing) * 3.5);
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+    color: var(--muted);
+  }
+  .payment-confirm-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--spacing) * 3);
+  }
+  .payment-confirm-summary > span {
+    min-width: 0px;
+    overflow-wrap: anywhere;
+  }
+  .payment-confirm-summary > strong {
+    margin-left: auto;
+    width: calc(var(--spacing) * 32);
+    flex-shrink: 0;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .balance + #payment-confirm {
+    margin-top: calc(var(--spacing) * 4);
+  }
+  .payment-confirm-actions {
+    margin-top: calc(var(--spacing) * 4);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(var(--spacing) * 2);
+  }
+  #payment-confirm > button {
+    margin: 0px;
+  }
+  .payment-amount-editor:not([hidden]) {
+    margin-block: 0px;
+    margin-left: auto;
+    display: flex;
+    min-height: 0px;
+    width: calc(var(--spacing) * 32);
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--spacing);
+  }
+  .payment-amount-editor input {
+    margin: 0px;
+    height: calc(var(--spacing) * 7);
+    min-height: 0px;
+    width: 0px;
+    min-width: 0px;
+    flex: 1;
+    padding-inline: calc(var(--spacing) * 2);
+    padding-block: 0px;
+    text-align: right;
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+    --tw-leading: calc(var(--spacing) * 6);
+    line-height: calc(var(--spacing) * 6);
   }
   .payment-overview {
     margin-block: calc(var(--spacing) * 5);

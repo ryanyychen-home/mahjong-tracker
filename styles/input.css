@@ -2091,18 +2091,24 @@
   .payment-list {
     @apply border-y border-line;
   }
-  .payment-transfer-list {
+  .payment-transfer-list,
+  .payment-history-list {
     @apply overflow-hidden rounded-2xl border border-line bg-card;
   }
   .payment-related-list {
     @apply border-ranking-strip-line;
     background-color: color-mix(in srgb, var(--lavender) 18%, var(--card));
   }
-  .payment-transfer-list .payment-row {
+  .payment-transfer-list .payment-row,
+  .payment-history-list .payment-row {
     @apply px-3 py-2.5;
   }
-  .payment-transfer-list .payment-mine::before {
+  .payment-transfer-list .payment-mine::before,
+  .payment-history-list .payment-mine::before {
     content: none;
+  }
+  .payment-history-list .payment-mine {
+    background-color: color-mix(in srgb, var(--lavender) 18%, var(--card));
   }
   .payment-transfer-list .payment-parties {
     @apply gap-x-1.5;
@@ -2125,7 +2131,7 @@
   .payment-contact .profile-zelle {
     @apply gap-x-1.5;
   }
-  .payment-contact .zelle-contact > span {
+  .payment-contact .zelle-contact > :is(span, .zelle-value) {
     @apply font-bold text-ink;
   }
   .payment-row-details:empty,
@@ -2156,11 +2162,12 @@
   }
   .payment-row-main-actions .payment-row-action {
     position: relative;
-    min-height: 32px;
+    min-width: 44px;
+    min-height: 36px;
     margin: 0;
-    padding: 4px 8px;
-    font-size: 11px;
-    line-height: 18px;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 20px;
     white-space: nowrap;
   }
   .payment-amount {
@@ -2179,7 +2186,8 @@
   .payment-row-details {
     @apply mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0 text-xs leading-5 text-muted;
   }
-  .payment-row-details .profile-zelle {
+  .payment-row-details .profile-zelle,
+  .payment-contact .profile-zelle {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
@@ -2189,7 +2197,8 @@
   .payment-row-details .zelle-contact {
     vertical-align: middle;
   }
-  .payment-row-details .zelle-copy {
+  .payment-row-details .zelle-copy,
+  .payment-contact .zelle-copy {
     position: relative;
     width: 28px;
     height: 28px;
@@ -2211,14 +2220,77 @@
   .zelle-contact {
     @apply inline-flex max-w-full items-center gap-1 align-middle;
   }
-  .zelle-contact > span {
+  .zelle-contact > :is(span, .zelle-value) {
     @apply min-w-0 wrap-anywhere;
   }
+  .zelle-value {
+    @apply m-0 min-h-0 rounded border-0 bg-transparent p-0 text-left shadow-none hover:underline;
+    font: inherit;
+    color: inherit;
+  }
   .zelle-copy {
-    @apply inline-flex size-9 min-h-9 shrink-0 items-center justify-center border-transparent bg-transparent p-1 text-lavender-ink hover:bg-lavender;
+    @apply relative inline-flex size-9 min-h-9 shrink-0 items-center justify-center border-transparent bg-transparent p-1 text-lavender-ink hover:bg-lavender;
   }
   .zelle-copy svg {
     @apply size-4;
+  }
+  .zelle-copy-icon,
+  .zelle-check-icon {
+    transition:
+      opacity 140ms ease,
+      transform 180ms ease;
+  }
+  .zelle-copy .zelle-check-icon {
+    position: absolute;
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  .zelle-copy.is-copied .zelle-copy-icon {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  .zelle-copy.is-copied .zelle-check-icon {
+    opacity: 1;
+    transform: scale(1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .zelle-copy-icon,
+    .zelle-check-icon {
+      transition: none;
+    }
+  }
+  .payment-select-field {
+    @apply relative;
+  }
+  .payment-select-field select {
+    @apply appearance-none pr-11;
+  }
+  .payment-select-field > svg {
+    @apply pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted;
+  }
+  .payment-confirm-summary {
+    @apply flex items-center justify-between gap-3;
+  }
+  .payment-confirm-summary > span {
+    @apply min-w-0 wrap-anywhere;
+  }
+  .payment-confirm-summary > strong {
+    @apply ml-auto w-32 shrink-0 text-right whitespace-nowrap;
+  }
+  .balance + #payment-confirm {
+    @apply mt-4;
+  }
+  .payment-confirm-actions {
+    @apply mt-4 grid grid-cols-2 gap-2;
+  }
+  #payment-confirm > button {
+    @apply m-0;
+  }
+  .payment-amount-editor:not([hidden]) {
+    @apply my-0 ml-auto flex w-32 min-h-0 shrink-0 items-center gap-1;
+  }
+  .payment-amount-editor input {
+    @apply m-0 h-7 min-h-0 w-0 min-w-0 flex-1 px-2 py-0 text-right text-base leading-6;
   }
   .payment-overview {
     @apply my-5 rounded-2xl border border-ranking-strip-line bg-ranking-strip p-4;

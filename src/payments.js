@@ -122,6 +122,18 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
     if (!actor && !isAdmin) reject(400, '請先選擇玩家。');
     if (typeof body.requestId !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(body.requestId))
       reject(400, '付款確認編號無效。');
+    const actualAmountMicros =
+      !manual && body.actualAmountMicros !== undefined
+        ? body.actualAmountMicros
+        : body.amountMicros;
+    if (
+      !manual &&
+      body.actualAmountMicros !== undefined &&
+      (typeof actualAmountMicros !== 'string' ||
+        !/^[1-9]\d{0,23}$/.test(actualAmountMicros) ||
+        BigInt(actualAmountMicros) % 10000n !== 0n)
+    )
+      reject(400, '請輸入大於零的美元金額（最多兩位小數）。');
     const data = snapshot();
     const transfers = manual ? [] : await planFor(data);
     exec('BEGIN IMMEDIATE');
@@ -131,12 +143,12 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
         if (
           existing.payer_id !== body.payerId ||
           existing.payee_id !== body.payeeId ||
-          existing.amount_micros !== body.amountMicros ||
+          existing.amount_micros !== actualAmountMicros ||
           existing.voided_at
         )
           reject(409, '付款確認已變更，請重新整理。');
-        if (!isAdmin && actor !== existing.payer_id)
-          reject(403, '只有付款人或管理員可以標記為已付款。');
+        if (!isAdmin && actor !== existing.payer_id && actor !== existing.payee_id)
+          reject(403, '只有付款人、收款人或管理員可以標記為已付款。');
         exec('COMMIT');
         return { ok: true, alreadyRecorded: true };
       }
@@ -165,18 +177,18 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
       )
         reject(400, '請選擇不同的付款人與收款人，並輸入大於零的美元金額（最多兩位小數）。');
       if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
-      if (!isAdmin && actor !== transfer.payerId)
-        reject(403, '只有付款人或管理員可以標記為已付款。');
+      if (!isAdmin && actor !== transfer.payerId && actor !== transfer.payeeId)
+        reject(403, '只有付款人、收款人或管理員可以標記為已付款。');
       run(
         'INSERT INTO payments(id,request_id,payer_id,payee_id,amount_micros,created_by) VALUES (?,?,?,?,?,?)',
         randomUUID(),
         body.requestId,
         transfer.payerId,
         transfer.payeeId,
-        transfer.amountMicros,
+        actualAmountMicros,
         actor || null,
       );
-      notify?.(transfer, actor);
+      notify?.({ ...transfer, amountMicros: actualAmountMicros }, actor);
       exec('COMMIT');
       return { ok: true };
     } catch (error) {

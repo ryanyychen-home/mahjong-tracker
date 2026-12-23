@@ -61,7 +61,7 @@ test('payments order outstanding USD balances from positive to negative and sepa
   );
 });
 
-test('payment UI only offers sender/admin actions and hides counters and page headings', () => {
+test('payment UI only offers payer/recipient/admin actions and hides counters and page headings', () => {
   const data = {
     players: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, zelle: '' })),
     records: [],
@@ -81,7 +81,8 @@ test('payment UI only offers sender/admin actions and hides counters and page he
       ) || []
     ).length;
   assert.equal(buttons('a'), 1);
-  assert.equal(buttons('b'), 0);
+  assert.equal(buttons('b'), 1);
+  assert.equal(buttons('unrelated'), 0);
   assert.equal(buttons(null), 0);
   assert.equal(buttons('b', true), 2);
   const html = renderPayments(data, { playerId: 'a', admin: false }, { view: 'plan' });
@@ -213,13 +214,16 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
     body = { ...first, revision: view.revision, requestId: randomUUID() };
   await anonymous('payments/mark', body, 400);
   await clients.get(ids[5])('payments/mark', body, 403);
-  await clients.get(first.payeeId)('payments/mark', body, 403);
+  await clients.get(first.payeeId)('payments/mark', { ...body, amountMicros: '1' }, 409);
   await clients.get(first.payerId)('payments/mark', { ...body, amountMicros: '1' }, 409);
-  // Exact repeated submission is idempotent, even with simultaneous requests.
+  // Recipients can record receipt; either party can safely retry the same request.
+  await clients.get(first.payeeId)('payments/mark', body);
+  assert.equal(db.prepare('SELECT created_by FROM payments').get().created_by, first.payeeId);
   await Promise.all([
     clients.get(first.payerId)('payments/mark', body),
-    clients.get(first.payerId)('payments/mark', body),
+    clients.get(first.payeeId)('payments/mark', body),
   ]);
+  await clients.get(ids[5])('payments/mark', body, 403);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM payments').get().n, 1);
   await admin('payments/mark', body);
   await clients.get(first.payerId)('payments/mark', { ...body, requestId: randomUUID() }, 409);
@@ -247,6 +251,11 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   );
   const record = view.records[0];
   await clients.get(record.payer_id)(
+    'payments/void',
+    { paymentId: record.id, revision: view.revision },
+    403,
+  );
+  await clients.get(record.payee_id)(
     'payments/void',
     { paymentId: record.id, revision: view.revision },
     403,
@@ -301,9 +310,59 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
       BigInt(manualBefore.balances.find((p) => p.id === id).remainingMicros) + adjustment,
     );
   }
+  // Either party may confirm the actual amount against a current suggested transfer.
+  const suggested = manualAfter.transfers[0];
+  const partial = {
+    ...suggested,
+    actualAmountMicros: '500000',
+    revision: manualAfter.revision,
+    requestId: randomUUID(),
+  };
+  await clients.get(ids[5])('payments/mark', partial, 403);
+  for (const actualAmountMicros of ['0', '-1', '1', '1.25', null])
+    await clients.get(suggested.payeeId)('payments/mark', { ...partial, actualAmountMicros }, 400);
+  await clients.get(suggested.payeeId)(
+    'payments/mark',
+    { ...partial, amountMicros: '1000000' },
+    409,
+  );
+  await Promise.all([
+    clients.get(suggested.payeeId)('payments/mark', partial),
+    clients.get(suggested.payerId)('payments/mark', partial),
+  ]);
+  const afterPartial = await admin('payments');
+  assert.equal(
+    afterPartial.records.find((p) => p.request_id === partial.requestId).amount_micros,
+    '500000',
+  );
+  assert.equal(afterPartial.transfers[0].amountMicros, '750000');
+  await clients.get(suggested.payeeId)(
+    'payments/mark',
+    { ...partial, actualAmountMicros: '600000' },
+    409,
+  );
+  const overpaid = {
+    ...afterPartial.transfers[0],
+    actualAmountMicros: '1000000',
+    revision: afterPartial.revision,
+    requestId: randomUUID(),
+  };
+  await clients.get(overpaid.payerId)('payments/mark', overpaid);
+  const afterOverpaid = await admin('payments');
+  assert.equal(afterOverpaid.transfers[0].payerId, suggested.payeeId);
+  assert.equal(afterOverpaid.transfers[0].payeeId, suggested.payerId);
+  assert.equal(afterOverpaid.transfers[0].amountMicros, '250000');
+  for (const requestId of [partial.requestId, overpaid.requestId]) {
+    const latest = await admin('payments');
+    const record = latest.records.find((p) => p.request_id === requestId);
+    await admin('payments/void', { paymentId: record.id, revision: latest.revision });
+  }
   const recorded = manualAfter.records.find((p) => p.request_id === manual.requestId);
   assert.ok(recorded);
-  await admin('payments/void', { paymentId: recorded.id, revision: manualAfter.revision });
+  await admin('payments/void', {
+    paymentId: recorded.id,
+    revision: (await admin('payments')).revision,
+  });
   assert.deepEqual((await admin('payments')).balances, manualBefore.balances);
   assert.equal(
     JSON.stringify(db.prepare('SELECT * FROM results ORDER BY player_id').all()),

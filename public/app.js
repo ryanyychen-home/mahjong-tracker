@@ -1,5 +1,6 @@
 import { createSeasonalGreeting, seasonalGreetingContent } from './seasonal-greeting.js';
 import { createToast } from './toast.js';
+import { enableCentsInput } from './cents-input.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
@@ -69,7 +70,7 @@ import {
   trendValues,
 } from './stats.js';
 import { playerNameKey, comparePlayerNames } from './player-name.js';
-import { formatZelle, zelleMarkup } from './zelle.js';
+import { formatZelle, zelleMarkup, confirmZelleCopy } from './zelle.js';
 import {
   resolveRoute,
   isAppPath,
@@ -163,6 +164,7 @@ function recordSortButton(key) {
 }
 const pillToast = createToast($('#toast'), { activeDialog: () => $('#modal') });
 const toast = pillToast.show;
+const pendingZelleCopies = new WeakSet();
 async function api(path, body) {
   const r = await fetch(
     '/api/' + path,
@@ -2277,16 +2279,21 @@ document.addEventListener('click', async (e) => {
   }
   const copyZelle = e.target.closest('[data-copy-zelle]');
   if (copyZelle) {
-    if (copyZelle.disabled) return;
-    const finishPending = pendingControl(copyZelle);
+    if (copyZelle.matches('.zelle-copy.is-copied')) {
+      confirmZelleCopy(copyZelle);
+      return;
+    }
+    const contact = copyZelle.closest('.zelle-contact') || copyZelle;
+    if (copyZelle.disabled || pendingZelleCopies.has(contact)) return;
+    pendingZelleCopies.add(contact);
     try {
       await navigator.clipboard.writeText(copyZelle.dataset.copyZelle);
       toast(`已複製：${copyZelle.dataset.copyZelle}`);
-      confirmControl(copyZelle);
+      confirmZelleCopy(copyZelle);
     } catch {
       toast('複製失敗，請手動複製 Zelle 資料。');
     } finally {
-      finishPending();
+      pendingZelleCopies.delete(contact);
     }
     return;
   }
@@ -2382,17 +2389,18 @@ document.addEventListener('click', async (e) => {
         .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
         .join('');
       const requestId = crypto.randomUUID();
-      modal(`<h2>記錄既有付款</h2>
-        <p>記錄已實際轉出的款項，可與建議轉帳安排不同。儲存後將重新計算待付款項，不影響牌局成績。</p>
+      modal(`<h2>紀錄付款</h2>
+        <p>記錄已實際轉出的款項。不影響牌局成績。</p>
         <form id="record-payment-form">
           <label for="record-payer">付款人</label>
-          <select id="record-payer" name="payerId" required><option value="">請選擇付款人</option>${options}</select>
+          <div class="payment-select-field"><select id="record-payer" name="payerId" required><option value="">請選擇</option>${options}</select><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <label for="record-payee">收款人</label>
-          <select id="record-payee" name="payeeId" required><option value="">請選擇收款人</option>${options}</select>
+          <div class="payment-select-field"><select id="record-payee" name="payeeId" required><option value="">請選擇</option>${options}</select><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <label for="record-amount">已付金額（USD）</label>
-          <input id="record-amount" name="amount" inputmode="decimal" placeholder="0.00" required />
+          <input id="record-amount" type="text" name="amount" inputmode="numeric" enterkeyhint="done" autocomplete="off" spellcheck="false" value="0.00" required />
           <button type="submit" class="primary">確認記錄已付款</button>
         </form>`);
+      enableCentsInput($('#record-amount'));
       bindForm(
         '#record-payment-form',
         async (data) => {
@@ -2430,23 +2438,67 @@ document.addEventListener('click', async (e) => {
         (p) =>
           p.payerId === paymentAction.dataset.payer && p.payeeId === paymentAction.dataset.payee,
       );
-      if (!transfer || (transfer.payerId !== state.playerId && !state.admin)) return;
+      if (
+        !transfer ||
+        (!state.admin && transfer.payerId !== state.playerId && transfer.payeeId !== state.playerId)
+      )
+        return;
       payload = { ...transfer, revision, requestId: crypto.randomUUID() };
       endpoint = 'payments/mark';
       modal(/* HTML */ `
-        <h2>確認已完成付款？</h2>
-        <p>
-          ${esc(players.get(transfer.payerId)?.name)} → ${esc(players.get(transfer.payeeId)?.name)}
-        </p>
+        <h2>確認結清</h2>
         <div class="balance">
-          <strong>${paymentMoney(transfer.amountMicros)}</strong>
-          <p class="profile-zelle">
-            收款人 Zelle：${zelleMarkup(players.get(transfer.payeeId)?.zelle)}
-          </p>
+          <div class="payment-confirm-summary">
+            <span>
+              ${esc(players.get(transfer.payerId)?.name)} →
+              ${esc(players.get(transfer.payeeId)?.name)}
+            </span>
+            <strong data-payment-confirm-amount>${paymentMoney(transfer.amountMicros)}</strong>
+            <label class="payment-amount-editor" hidden>
+              <span>$</span>
+              <input
+                type="text"
+                name="actualAmount"
+                form="payment-confirm"
+                inputmode="numeric"
+                enterkeyhint="done"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="實際結清金額（USD）"
+                value="${paymentMoney(transfer.amountMicros).replace(/[$,]/g, '')}"
+                disabled
+              />
+            </label>
+          </div>
+          <div class="payment-contact">
+            <div class="profile-zelle">
+              ${esc(players.get(transfer.payeeId)?.name)}
+              ${zelleMarkup(players.get(transfer.payeeId)?.zelle, '尚未填寫 Zelle')}
+            </div>
+          </div>
         </div>
-        <p class="subtle">請確認款項已實際轉出。此操作只標記紀錄，不會執行轉帳。</p>
-        <form id="payment-confirm"><button type="submit" class="primary">確認已付款</button></form>
+        <form id="payment-confirm" class="payment-confirm-actions">
+          <button type="button" data-payment-edit-amount>金額不一樣？</button>
+          <button type="submit" class="primary">確認，結清</button>
+        </form>
       `);
+      const amountEntry = enableCentsInput($('.payment-amount-editor input'));
+      $('[data-payment-edit-amount]').onclick = () => {
+        const editor = $('.payment-amount-editor');
+        const editing = editor.hidden;
+        editor.hidden = !editing;
+        $('[data-payment-confirm-amount]').hidden = editing;
+        $('[data-payment-edit-amount]').textContent = editing ? '取消' : '金額不一樣？';
+        const input = editor.querySelector('input');
+        input.disabled = !editing;
+        if (editing) {
+          amountEntry.reset();
+          input.focus();
+        } else {
+          amountEntry.reset();
+          delete payload.actualAmountMicros;
+        }
+      };
     } else {
       if (!state.admin) return;
       const record = paymentView.records.find((p) => p.id === paymentAction.dataset.payment);
@@ -2455,19 +2507,35 @@ document.addEventListener('click', async (e) => {
       payload = { paymentId: record.id, revision };
       modal(/* HTML */ `
         <h2>撤銷付款標記？</h2>
-        <p>
-          ${esc(players.get(record.payer_id)?.name)} → ${esc(players.get(record.payee_id)?.name)} ·
-          ${paymentMoney(record.amount_micros)}
-        </p>
-        <p>此付款將從紀錄列表移除，款項將重新列為待付款。此操作不會退回已轉出的金額。</p>
+        <div class="balance">
+          <div class="payment-confirm-summary">
+            <span>
+              ${esc(players.get(record.payer_id)?.name)} →
+              ${esc(players.get(record.payee_id)?.name)}
+            </span>
+            <strong>${paymentMoney(record.amount_micros)}</strong>
+          </div>
+        </div>
         <form id="payment-confirm">
-          <button type="submit" class="primary danger">確認撤銷標記</button>
+          <button type="submit" class="primary danger">確認撤銷紀錄</button>
         </form>
       `);
     }
     bindForm(
       '#payment-confirm',
-      async () => {
+      async (data) => {
+        if (action === 'mark-payment' && data.has('actualAmount')) {
+          const amount = data.get('actualAmount').trim();
+          const suggested = paymentMoney(payload.amountMicros).replace(/[$,]/g, '');
+          if (amount !== suggested) {
+            if (!/^(0|[1-9]\d{0,11})(\.\d{1,2})?$/.test(amount))
+              throw new Error('請輸入有效美元金額（最多兩位小數）。');
+            const [whole, fraction = ''] = amount.split('.');
+            const micros = BigInt(whole) * 1000000n + BigInt(fraction.padEnd(2, '0')) * 10000n;
+            if (micros <= 0n) throw new Error('結清金額必須大於零。');
+            payload.actualAmountMicros = micros.toString();
+          } else delete payload.actualAmountMicros;
+        }
         try {
           await api(endpoint, payload);
         } catch (error) {
