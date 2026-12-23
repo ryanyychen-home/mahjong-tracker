@@ -32,7 +32,7 @@ function publicFiles(directory) {
     return entry.isFile() ? ['/' + relative(publicRoot, path).split(sep).join('/')] : [];
   });
 }
-for (const path of ['/api/health', '/api/state', '/api/payments', '/sessions', '/rankings', '/payments', '/install',
+for (const path of ['/api/health', '/api/state', '/api/payments', '/sessions', '/rankings', '/profile', '/payments', '/install',
   ...publicFiles(publicRoot)]) {
   const response = await fetch(origin + path);
   assert.equal(response.status, 200, path);

@@ -1,10 +1,40 @@
 import { notificationPreferencesMarkup } from './notification-options.js';
-import { pendingControl, confirmControl } from './interaction-feedback.js';
+import { pendingControl, confirmControl, enableCollapsible } from './interaction-feedback.js';
+
+export function pushSettingsMarkup() {
+  return `<section class="profile-settings-card notification-settings" id="push-settings">
+    <div class="push-settings-heading">
+      <button type="button" class="notification-disclosure" data-push-disclosure aria-expanded="false" aria-controls="notification-options"><strong>推播通知</strong><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m7 4 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="notification-switch" role="switch" aria-label="此裝置推播通知" aria-checked="false" data-push-toggle disabled></button>
+    </div>
+    <p class="muted" data-push-status role="status">讀取通知設定…</p>
+    <div id="notification-options" data-push-details hidden><div class="notification-options-inner">
+      <button type="button" class="push-test-button" data-push-test aria-label="測試通知" title="測試通知" hidden>測試</button>
+      <p class="install-help-link"><a href="/install" data-install-help>加入主畫面教學 →</a></p>
+      <div data-push-preferences></div>
+      <details class="push-help"><summary>為什麼我收不到通知？</summary><p>請確認此裝置、通知項目及瀏覽器權限均已開啟。iPhone／iPad 請先將本站加入主畫面，再從主畫面開啟。切換玩家後需重新啟用此裝置的通知。</p></details>
+    </div></div>
+  </section>`;
+}
 
 export async function mountPushSettings(container, { api, playerId, toast }) {
+  const disclosure = container.querySelector('[data-push-disclosure]');
+  const details = container.querySelector('[data-push-details]');
+  if (disclosure && details) enableCollapsible(disclosure, details);
   const note = container.querySelector('[data-push-status]');
   const toggle = container.querySelector('[data-push-toggle]');
   const test = container.querySelector('[data-push-test]');
+  toggle.hidden = false;
+  toggle.disabled = true;
+  const installed = Boolean(
+    window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true,
+  );
+  const mobileBrowser =
+    !installed &&
+    (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') ||
+      navigator.userAgentData?.mobile === true ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const installationNote = '加入主畫面以啟用通知。';
   const supported =
     'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   try {
@@ -38,19 +68,18 @@ export async function mountPushSettings(container, { api, playerId, toast }) {
       };
     }
     if (!supported) {
-      note.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent)
-        ? '請先加入主畫面，再從主畫面開啟以啟用通知。'
-        : '此瀏覽器不支援推播通知。';
+      note.textContent = mobileBrowser ? installationNote : '此瀏覽器不支援推播通知。';
       return;
     }
     if (!settings.available) {
-      note.textContent = '推播尚未設定。';
+      note.textContent = mobileBrowser ? installationNote : '推播尚未設定。';
       return;
     }
     function render() {
       note.textContent = enabled ? '在這支裝置接收已開啟的通知。' : '啟用後可在這支裝置接收通知。';
       toggle.setAttribute('aria-checked', String(enabled));
       toggle.hidden = false;
+      toggle.disabled = false;
       test.hidden = !enabled;
       for (const group of preferences?.querySelectorAll('fieldset') || [])
         group.disabled = !enabled;

@@ -424,7 +424,7 @@ export function renderSession(
       })}
       <div class="session-detail-settings">${settings} ${sessionBalanceWarning(s)}</div>
     </section>
-    <div class="ranking-tabs session-views" role="tablist" aria-label="牌局頁面">
+    <div class="ranking-tabs session-views" data-page-subtabs role="tablist" aria-label="牌局頁面">
       ${[
         ['mine', '我的成績'],
         ['overview', '聊天室'],

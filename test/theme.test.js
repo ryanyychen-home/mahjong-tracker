@@ -6,7 +6,13 @@ import { moneyMarkup } from '../public/money.js';
 
 const source = readFileSync(new URL('../public/theme.js', import.meta.url), 'utf8');
 
-function appearance({ saved = null, dark = false, blocked = false } = {}) {
+function appearance({
+  saved = null,
+  dark = false,
+  blocked = false,
+  installed = false,
+  iosStandalone = false,
+} = {}) {
   const root = { dataset: {} };
   const controls = ['light', 'system', 'dark'].map((choice) => ({
     dataset: { themeChoice: choice },
@@ -29,12 +35,20 @@ function appearance({ saved = null, dark = false, blocked = false } = {}) {
     matches: dark,
     addEventListener: (name, fn) => mediaEvents.set(name, fn),
   };
+  let displayChange;
+  const display = {
+    matches: installed,
+    addEventListener: (_, fn) => {
+      displayChange = fn;
+    },
+  };
   runInNewContext(source, {
+    navigator: { standalone: iosStandalone },
     window: {
       getComputedStyle: () => ({
         getPropertyValue: () => (root.dataset.theme === 'dark' ? '#383b4a' : '#dceee4'),
       }),
-      matchMedia: () => system,
+      matchMedia: (query) => (query === '(display-mode: standalone)' ? display : system),
       addEventListener: (name, fn) => windowEvents.set(name, fn),
     },
     document: {
@@ -55,6 +69,10 @@ function appearance({ saved = null, dark = false, blocked = false } = {}) {
   });
   return {
     root,
+    displayMode(value) {
+      display.matches = value;
+      displayChange();
+    },
     metaColors,
     get selected() {
       return controls.find((button) => button.pressed === 'true')?.dataset.themeChoice;
@@ -121,4 +139,16 @@ test('browser chrome color follows the tinted page edge for manual and system ap
   assert.deepEqual(theme.metaColors, ['#dceee4', '#dceee4']);
   theme.select('system');
   assert.deepEqual(theme.metaColors, ['#383b4a', '#383b4a']);
+});
+
+test('navigation chooses browser top placement or Home Screen placement before first paint', () => {
+  const browser = appearance();
+  assert.equal(browser.root.dataset.appDisplay, 'browser');
+  browser.displayMode(true);
+  assert.equal(browser.root.dataset.appDisplay, 'standalone');
+  browser.displayMode(false);
+  assert.equal(browser.root.dataset.appDisplay, 'browser');
+  assert.equal(appearance({ installed: true }).root.dataset.appDisplay, 'standalone');
+  assert.equal(appearance({ iosStandalone: true }).root.dataset.appDisplay, 'standalone');
+  assert.equal(appearance({ dark: true }).root.dataset.appDisplay, 'browser');
 });

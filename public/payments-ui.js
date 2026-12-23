@@ -20,7 +20,7 @@ export function renderPayments(
   view = view === 'plan' ? 'plan' : 'balances';
   const heading =
     '<h1 class="sr-only">付款與收款</h1>' +
-    `<div class="ranking-tabs payment-tabs" role="tablist" aria-label="款項檢視">${[
+    `<div class="ranking-tabs payment-tabs" data-page-subtabs role="tablist" aria-label="款項檢視">${[
       ['balances', '帳本'],
       ['plan', '轉帳安排'],
     ]

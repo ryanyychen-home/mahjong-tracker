@@ -4,6 +4,7 @@ import {
   pendingControl,
   revealResize,
   enableInlineReveals,
+  enableCollapsible,
 } from '../public/interaction-feedback.js';
 
 function control(disabled = false, busy = null) {
@@ -114,4 +115,70 @@ test('restoring open sections does not replay expansion animations', (t) => {
   assert.equal(animations, 1, 'only a user-triggered expansion animates');
   listeners.get('toggle')({ target: details });
   assert.equal(animations, 1);
+});
+
+test('collapsible content masks both directions, reverses from its current height and respects reduced motion', () => {
+  const motion = new EventTarget();
+  motion.matches = false;
+  const animations = [];
+  const attributes = {};
+  const button = {
+    setAttribute: (key, value) => {
+      attributes[key] = value;
+    },
+  };
+  let height = 0;
+  const content = {
+    hidden: true,
+    style: { overflow: '' },
+    scrollHeight: 320,
+    ownerDocument: { defaultView: { matchMedia: () => motion } },
+    getBoundingClientRect: () => ({ height }),
+    animate: (frames, options) => {
+      const animation = {
+        frames,
+        options,
+        cancelled: false,
+        cancel() {
+          this.cancelled = true;
+        },
+      };
+      animations.push(animation);
+      return animation;
+    },
+  };
+  const dispose = enableCollapsible(button, content);
+  button.onclick();
+  assert.equal(attributes['aria-expanded'], 'true');
+  assert.equal(content.hidden, false);
+  assert.equal(content.inert, false);
+  assert.equal(content.style.overflow, 'hidden');
+  assert.equal(animations[0].frames[0].height, '0px');
+  assert.equal(animations[0].frames[1].height, '320px');
+  height = 110;
+  button.onclick();
+  assert.equal(animations[0].cancelled, true);
+  assert.equal(animations[1].frames[0].height, '110px');
+  assert.equal(animations[1].frames[1].height, '0px');
+  assert.equal(content.hidden, false, 'content stays painted until the collapse finishes');
+  assert.equal(content.inert, true);
+  animations[0].onfinish();
+  assert.equal(content.hidden, false, 'an old completion cannot hide a newer transition');
+  animations[1].onfinish();
+  assert.equal(content.hidden, true);
+  assert.equal(content.style.overflow, '');
+  motion.matches = true;
+  button.onclick();
+  assert.equal(content.hidden, false);
+  assert.equal(animations.length, 2, 'reduced motion snaps open');
+  motion.matches = false;
+  height = 320;
+  button.onclick();
+  assert.equal(animations.length, 3);
+  motion.matches = true;
+  motion.dispatchEvent(new Event('change'));
+  assert.equal(content.hidden, true);
+  assert.equal(animations[2].cancelled, true);
+  dispose();
+  assert.equal(button.onclick, null);
 });

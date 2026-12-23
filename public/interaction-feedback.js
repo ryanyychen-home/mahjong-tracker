@@ -84,3 +84,55 @@ export function enableInlineReveals(root) {
     true,
   );
 }
+
+// Reveal the existing content with a height mask; reverse smoothly on rapid taps.
+export function enableCollapsible(button, content, duration = 280) {
+  const view = content.ownerDocument?.defaultView || window;
+  const motion = view.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const initialOverflow = content.style?.overflow || '';
+  let expanded = !content.hidden;
+  let animation;
+  let removeMotionListener = () => {};
+  const settle = () => {
+    content.hidden = !expanded;
+    animation?.cancel();
+    animation = null;
+    if (content.style) content.style.overflow = initialOverflow;
+    removeMotionListener();
+  };
+  const toggle = () => {
+    const from = content.hidden ? 0 : content.getBoundingClientRect?.().height || 0;
+    animation?.cancel();
+    removeMotionListener();
+    expanded = !expanded;
+    button.setAttribute('aria-expanded', String(expanded));
+    content.inert = !expanded;
+    content.hidden = false;
+    if (motion?.matches || !content.animate || !content.getBoundingClientRect) {
+      settle();
+      return;
+    }
+    // Overflow is not reliably applied as an animated property in Safari.
+    // Keep clipping active for every frame rather than putting it in keyframes.
+    if (content.style) content.style.overflow = 'hidden';
+    const to = expanded ? content.scrollHeight : 0;
+    const current = content.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration,
+      easing: 'ease-in-out',
+    });
+    animation = current;
+    current.onfinish = () => {
+      if (animation === current) settle();
+    };
+    const reduce = () => {
+      if (motion.matches) settle();
+    };
+    motion?.addEventListener('change', reduce);
+    removeMotionListener = () => motion?.removeEventListener('change', reduce);
+  };
+  button.onclick = toggle;
+  return () => {
+    if (button.onclick === toggle) button.onclick = null;
+    settle();
+  };
+}

@@ -36,3 +36,13 @@ test('session lobby, session detail and payments each receive shaped loading pla
     assert.doesNotMatch(html, /<button|<a |<input/);
   }
 });
+
+test('page-level loading tabs reserve the same docking row as the loaded tabs', () => {
+  for (const page of ['rankings', 'payments', 'session']) {
+    const html = pageLoadingPlaceholder({ page });
+    assert.match(html, /class="skeleton-tabs" data-page-subtabs/);
+    assert.equal((html.match(/data-page-subtabs/g) || []).length, 1);
+  }
+  for (const page of ['sessions', 'profile', 'player'])
+    assert.doesNotMatch(pageLoadingPlaceholder({ page }), /data-page-subtabs/);
+});

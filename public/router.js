@@ -2,6 +2,7 @@ export function resolveRoute(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/' || path === '/sessions') return { page: 'sessions', section: 'sessions' };
   if (path === '/rankings') return { page: 'rankings', section: 'rankings' };
+  if (path === '/profile') return { page: 'profile', section: 'profile' };
   if (path === '/install') return { page: 'install', section: null };
   if (path === '/payments') return { page: 'payments', section: 'payments' };
   const match = /^\/(sessions|players)\/([a-zA-Z0-9_-]+)$/.exec(path);
@@ -20,7 +21,11 @@ export const isAppPath = (pathname) => resolveRoute(pathname).page !== 'not-foun
 const isProfileUrl = (url) => {
   const [path, hash] = url.split('#');
   const route = resolveRoute(path.split('?')[0]);
-  return route.page === 'player' || (route.page === 'rankings' && hash === 'profile');
+  return (
+    route.page === 'profile' ||
+    route.page === 'player' ||
+    (route.page === 'rankings' && hash === 'profile')
+  );
 };
 export function profileNavigationState(source, destination, previous = {}) {
   const context = previous || {};
@@ -57,6 +62,7 @@ export function profileReturn(source) {
     rankings: '返回排行榜',
     payments: '返回付款與收款',
     player: '返回玩家頁面',
+    profile: '返回個人戰績',
   };
   return labels[page]
     ? { href: source, label: labels[page] }

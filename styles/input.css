@@ -842,13 +842,63 @@
     @apply mt-1 mb-0 leading-5;
   }
   .tabs {
-    @apply relative mt-4 mb-7 flex gap-3 border-b border-line text-[13px] sm:gap-6 sm:text-sm;
+    @apply relative mt-4 mb-7 grid grid-cols-4 border-b border-line text-xs sm:text-sm;
   }
   .tabs a {
-    @apply border-b-2 border-transparent px-0.5 pb-3.5 text-muted;
+    @apply flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 border-b-2 border-transparent px-0.5 pb-3 text-muted;
+    white-space: nowrap;
   }
   .tabs .selected {
     @apply border-lavender-ink text-lavender-ink;
+  }
+  .main-nav-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .tabs .selected .main-nav-icon {
+    fill: currentColor;
+  }
+  .tabs .selected .nav-icon-detail {
+    fill: var(--paper);
+    stroke: var(--paper);
+  }
+  :root[data-app-display='standalone'] {
+    --main-bar-height: 76px;
+    --page-subtab-height: 0px;
+    --main-nav-inset: calc(var(--main-bar-height) + var(--page-subtab-height));
+  }
+  :root[data-app-display='standalone'] .tabs {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    height: calc(var(--main-bar-height) + env(safe-area-inset-bottom, 0px));
+    margin: 0;
+    padding: 8px max(12px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px)
+      max(12px, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+    background: var(--paper);
+  }
+  :root[data-app-display='standalone'] .tabs a {
+    min-height: 60px;
+    padding: 5px 0 8px;
+    border-bottom: 0;
+    border-top: 2px solid transparent;
+  }
+  :root[data-app-display='standalone'] .main-tab-underline {
+    top: 7px;
+    bottom: auto;
+    height: 3px;
+    border-radius: 999px;
+    clip-path: inset(0 calc(50% - 12px) round 999px);
+  }
+  :root[data-app-display='standalone'] main {
+    padding-bottom: calc(var(--main-nav-inset) + 8px + env(safe-area-inset-bottom, 0px));
+    padding-top: 16px;
+  }
+  :root[data-app-display='standalone'].pull-refresh-active .site-shell {
+    transform: none;
   }
   .main-tab-underline {
     position: absolute;
@@ -865,7 +915,7 @@
     @apply my-5 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-paper/60 p-1;
   }
   .ranking-views {
-    @apply grid-cols-3;
+    @apply grid-cols-2;
   }
   .ranking-controls {
     @apply flex items-center gap-2;
@@ -1734,7 +1784,7 @@
   .profile-navigation {
     @apply mb-2 flex min-h-9 items-center gap-3;
   }
-  .profile-navigation:not(:has(a)) {
+  .profile-navigation:not(:has(a, button)) {
     display: none;
   }
   .profile-navigation a {
@@ -1851,7 +1901,10 @@
     inset: auto;
     margin: 0;
     left: var(--toast-center, 50vw);
-    bottom: calc(var(--toast-bottom-inset, 0px) + max(1.5rem, env(safe-area-inset-bottom, 0px)));
+    bottom: calc(
+      var(--toast-bottom-inset, 0px) +
+        max(1.5rem, calc(var(--main-nav-inset, 0px) + env(safe-area-inset-bottom, 0px)))
+    );
     max-width: calc(var(--toast-width, 100vw) - 2rem);
     max-height: calc(
       var(--toast-height, 100dvh) - 3rem - env(safe-area-inset-top, 0px) -
@@ -2862,7 +2915,10 @@
     @apply min-h-0 overflow-y-auto overscroll-contain bg-canvas/35 px-3 py-3 outline-offset-[-3px] sm:px-5;
     height: max(
       10rem,
-      calc(100dvh - var(--chat-top, 25rem) - 26px - env(safe-area-inset-bottom, 0px))
+      calc(
+        100dvh - var(--chat-top, 25rem) - 26px - var(--main-nav-inset, 0px) -
+          env(safe-area-inset-bottom, 0px)
+      )
     );
   }
   .chat-game-group {
@@ -3089,7 +3145,9 @@
       @apply size-11;
     }
     .header-actions {
-      display: contents;
+      display: flex;
+      gap: 4px;
+      align-items: center;
     }
     #identity {
       @apply col-start-2 row-start-1 min-h-10 max-w-[72px] px-2 text-[11px];
@@ -4178,10 +4236,10 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
     @apply mx-auto max-w-2xl pb-6;
   }
   .install-guide > .back-button {
-    @apply inline-flex min-h-11 min-w-11 items-center justify-center border-0 bg-transparent p-0 text-lavender-ink;
+    @apply m-0 inline-flex min-h-11 min-w-11 items-center justify-start border-0 bg-transparent p-0 text-lavender-ink;
   }
   .install-guide > h1 {
-    @apply mt-3 mb-2 text-2xl font-bold;
+    @apply mt-0 mb-2 text-2xl font-bold;
   }
   .install-guide > .subtle {
     @apply mt-0 mb-5;
@@ -4637,7 +4695,8 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
 }
 
 /* Pointer clicks keep their focus target without showing keyboard focus outlines. */
-:root[data-input-modality='pointer'] :is(button, a, summary, [role='button']):focus,
+:root[data-input-modality='pointer']
+  :is(button, a, summary, [role='button'], [role='tabpanel']):focus,
 :root[data-input-modality='pointer'] :is(.session-card, .history-card):has(a:focus-visible) {
   outline: none;
 }
@@ -4673,5 +4732,206 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
 @media (prefers-reduced-motion: reduce) {
   .has-sliding-indicator > button {
     transition: none;
+  }
+}
+
+@layer components {
+  .compact-profile[data-editable-player] {
+    position: relative;
+  }
+  .compact-profile[data-editable-player] .compact-profile-streak {
+    padding-right: 36px;
+  }
+  .profile-edit-button {
+    position: absolute;
+    right: 6px;
+    bottom: 3px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 10px;
+    border: 0;
+    background: transparent;
+    color: var(--lavender-ink);
+  }
+  .profile-edit-button svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@layer components {
+  @media (max-width: 340px) {
+    .tabs {
+      font-size: 11px;
+    }
+  }
+  .settings-content {
+    max-width: 680px;
+    margin-inline: auto;
+  }
+  .settings-content h2 {
+    font-size: 20px;
+    margin-bottom: 16px;
+  }
+  .settings-content .appearance-settings {
+    margin-top: 0;
+  }
+}
+
+@layer components {
+  .header-settings {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 10px;
+    border: 0;
+    background: transparent;
+    border-radius: 50%;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .header-settings:hover,
+  .header-settings[aria-current='page'] {
+    color: var(--lavender-ink);
+  }
+  .header-settings svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@layer components {
+  .notification-settings {
+    margin-top: 16px;
+  }
+  .notification-disclosure {
+    display: flex;
+    flex: 1;
+    min-height: 44px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+  .notification-disclosure svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    transition: transform 220ms ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .notification-disclosure svg {
+      transition: none;
+    }
+  }
+  .notification-disclosure[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+  }
+  .notification-settings > [data-push-status] {
+    margin: 4px 0 0;
+    font-size: 12px;
+  }
+  [data-push-details]:not([hidden]) {
+    display: flow-root;
+  }
+  .notification-options-inner {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@layer components {
+  @media (min-width: 850px) {
+    :root[data-app-display='browser'] .tabs {
+      margin-top: 8px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      line-height: 18px;
+    }
+    :root[data-app-display='browser'] .tabs a {
+      min-height: 48px;
+      gap: 2px;
+      padding-bottom: 6px;
+    }
+    :root[data-app-display='browser'] .main-nav-icon {
+      width: 20px;
+      height: 20px;
+    }
+  }
+}
+
+@layer components {
+  main:has(.install-guide) .tabs {
+    margin-bottom: 8px;
+  }
+}
+
+/* Home Screen mode groups page-level tabs with the primary bottom navigation. */
+:root[data-app-display='standalone']:has([data-page-subtabs]) {
+  --page-subtab-height: 52px;
+}
+:root[data-app-display='standalone'] [data-page-subtabs] {
+  position: fixed;
+  z-index: 31;
+  inset: auto 0 calc(var(--main-bar-height) + env(safe-area-inset-bottom, 0px));
+  height: var(--page-subtab-height);
+  margin: 0;
+  padding: 3px max(12px, env(safe-area-inset-right, 0px)) 4px
+    max(12px, env(safe-area-inset-left, 0px));
+  gap: 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--paper);
+}
+:root[data-app-display='standalone'] [data-page-subtabs] > button {
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+:root[data-app-display='standalone'] .skeleton-tabs[data-page-subtabs] {
+  align-items: center;
+}
+:root[data-app-display='standalone'] .skeleton-tabs[data-page-subtabs] > .skeleton-bar {
+  height: 32px;
+}
+
+/* Keep mobile tap overlays from flashing across a whole tab panel. */
+[role='tabpanel'] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  #modal:has(.settings-content) {
+    height: 70vh;
+    height: 70dvh;
+    scrollbar-width: none;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
+  }
+}
+
+@layer components {
+  #modal:has(.settings-content)::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 }

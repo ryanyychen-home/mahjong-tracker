@@ -1,5 +1,12 @@
 // Apply before styles load so the saved/system appearance is used on first paint.
 (() => {
+  const display = window.matchMedia('(display-mode: standalone)');
+  const updateDisplay = () => {
+    document.documentElement.dataset.appDisplay =
+      display.matches || navigator.standalone === true ? 'standalone' : 'browser';
+  };
+  updateDisplay();
+  display.addEventListener('change', updateDisplay);
   const storageKey = 'mahjong-appearance';
   const system = window.matchMedia('(prefers-color-scheme: dark)');
   const valid = new Set(['system', 'light', 'dark']);

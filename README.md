@@ -9,7 +9,9 @@ A mobile-friendly mahjong tracker in Traditional Chinese for recording results, 
 - **牌局大廳** — Join sessions, enter net points, participation, and optional 心得 notes, and browse settled history.
 - **排行與走勢** — Compare total points, points per game, and cumulative trends.
 - **付款與收款** — View outstanding USD balances and a payment plan that minimizes transfers. Zero balances appear in a separate table.
-- Remembered player profiles with editable photos, names, 稱號 tags (up to 7 characters), and Zelle details, and light/system/dark themes.
+- **個人** — Review your results and history, and edit your photo, name, 稱號 tag (up to 7 characters), and Zelle details from the pencil on your profile card.
+
+Home Screen apps use bottom navigation, with page-level subtabs directly above it. Browsers keep navigation at the top. The header gear opens personal settings; holding it opens admin access. Settings include light/system/dark appearance and a collapsible notifications section whose overall switch stays visible.
 
 Players can remove their own results before settlement and leave a session once they have no result recorded. They can rejoin later.
 
@@ -19,7 +21,7 @@ Admins can add existing players to future or live sessions from **加入其他�
 
 Players select a profile without verification. Profile information is public. Admin access is separate and stays with the browser when switching players.
 
-To add or replace a photo, open **個人設定** and tap the pencil on your profile icon. Photos are stored alongside SQLite in `avatars/<player-id>.webp` and stay attached when players rename themselves.
+To add or replace a photo, open **個人**, tap the bottom-right pencil on your profile card, then tap the pencil on your photo in the editing popup. Photos are stored alongside SQLite in `avatars/<player-id>.webp` and stay attached when players rename themselves.
 
 Small SVG decorations are embedded in the served stylesheet so hats, snowbanks, and other UI art arrive together instead of starting separate late requests. The source SVG files remain editable. The header logo and Huninn font are preloaded; this adds no artificial frontend delay.
 

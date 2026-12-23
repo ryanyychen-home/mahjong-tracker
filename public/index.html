@@ -125,7 +125,28 @@
           </span>
         </div>
         <div class="header-actions">
-          <button id="identity" type="button">個人設定</button>
+          <button
+            type="button"
+            class="header-settings"
+            data-open-settings
+            aria-label="個人設定"
+            title="個人設定"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="m9.5 3-.6 2.2-1.6.9L5 5.5 2.5 9.8l1.7 1.6v1.8l-1.7 1.6L5 19l2.3-.6 1.6.9.6 2.2h5l.6-2.2 1.6-.9 2.3.6 2.5-4.2-1.7-1.6v-1.8l1.7-1.6L19 5.5l-2.3.6-1.6-.9L14.5 3Z"
+              />
+              <circle cx="12" cy="12.2" r="3.3" />
+            </svg>
+          </button>
         </div>
       </header>
       <main id="app"><!--initial-loading--></main>

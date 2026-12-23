@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
 import { runInNewContext } from 'node:vm';
-import { mountPushSettings } from '../public/push-settings.js';
+import { mountPushSettings, pushSettingsMarkup } from '../public/push-settings.js';
 
 test('push opt-in requests permission from the click and binds only the selected player', async (t) => {
   const calls = [],
     elements = Object.fromEntries(
-      ['status', 'toggle', 'test', 'preferences'].map((key) => [
+      ['status', 'toggle', 'test', 'preferences', 'disclosure', 'details'].map((key) => [
         key,
         {
           hidden: true,
@@ -93,6 +94,8 @@ test('push opt-in requests permission from the click and binds only the selected
     false,
   );
   assert.ok(groups.every((group) => group.disabled));
+  assert.equal(elements.details.hidden, true);
+  assert.equal(elements.toggle.hidden, false);
   const click = elements.toggle.onclick();
   assert.equal(calls.at(-1), 'permission');
   await click;
@@ -101,6 +104,13 @@ test('push opt-in requests permission from the click and binds only the selected
     subscription: { endpoint: 'subscription' },
   });
   assert.equal(elements.toggle.attributes['aria-checked'], 'true');
+  assert.equal(elements.details.hidden, true);
+  elements.disclosure.onclick();
+  assert.equal(elements.details.hidden, false);
+  assert.equal(elements.disclosure.attributes['aria-expanded'], 'true');
+  elements.disclosure.onclick();
+  assert.equal(elements.details.hidden, true);
+  assert.equal(elements.disclosure.attributes['aria-expanded'], 'false');
   assert.ok(groups.every((group) => !group.disabled));
   assert.equal(elements.test.hidden, false);
   const description = elements.status.textContent;
@@ -187,7 +197,7 @@ test('category preferences are grayed out and cannot be changed without device s
     }
   });
   const elements = Object.fromEntries(
-    ['status', 'toggle', 'test', 'preferences'].map((key) => [
+    ['status', 'toggle', 'test', 'preferences', 'disclosure', 'details'].map((key) => [
       key,
       { hidden: true, textContent: '', innerHTML: '' },
     ]),
@@ -215,10 +225,64 @@ test('category preferences are grayed out and cannot be changed without device s
   assert.match(elements.status.textContent, /加入主畫面/);
   assert.match(elements.preferences.innerHTML, /data-notification-category="reminders"/);
   assert.doesNotMatch(elements.preferences.innerHTML, /有新牌局/);
-  assert.equal(elements.toggle.hidden, true);
+  assert.equal(elements.toggle.hidden, false);
+  assert.equal(elements.toggle.disabled, true);
   assert.match(elements.preferences.innerHTML, /class="notification-group" disabled/);
   const input = { dataset: { notificationCategory: 'ranking' }, checked: true, disabled: false };
   const before = calls.length;
   await elements.preferences.onchange({ target: input });
   assert.equal(calls.length, before);
+});
+
+test('the overall notification switch stays outside the collapsed category options', () => {
+  const dom = new JSDOM(pushSettingsMarkup());
+  const doc = dom.window.document;
+  const toggle = doc.querySelector('[data-push-toggle]');
+  const options = doc.querySelector('[data-push-details]');
+  assert.equal(toggle.hidden, false);
+  assert.equal(options.hidden, true);
+  assert.equal(options.contains(toggle), false);
+  assert.equal(options.contains(doc.querySelector('[data-push-preferences]')), true);
+  assert.equal(
+    doc.querySelector('[data-push-disclosure]').getAttribute('aria-controls'),
+    options.id,
+  );
+  dom.window.close();
+});
+
+test('phone browser setup copy differs from desktop browsers and installed apps', async (t) => {
+  const previous = Object.fromEntries(
+    ['navigator', 'window'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  t.after(() => {
+    for (const [key, descriptor] of Object.entries(previous)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  for (const [agent, installed, mobileMessage] of [
+    [{ userAgent: 'iPhone Safari' }, false, true],
+    [{ userAgent: 'Android Mobile Chrome' }, false, true],
+    [{ userAgent: 'Macintosh Safari', platform: 'MacIntel', maxTouchPoints: 2 }, false, true],
+    [{ userAgent: 'Macintosh Safari', platform: 'MacIntel', maxTouchPoints: 0 }, false, false],
+    [{ userAgent: 'Windows Chrome' }, false, false],
+    [{ userAgent: 'iPhone Safari' }, true, false],
+    [{ userAgent: 'iPhone Safari', standalone: true }, false, false],
+  ]) {
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { ...agent, serviceWorker: {} },
+    });
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { PushManager: {}, Notification: {}, matchMedia: () => ({ matches: installed }) },
+    });
+    const dom = new JSDOM(pushSettingsMarkup());
+    const container = dom.window.document.querySelector('#push-settings');
+    await mountPushSettings(container, { api: async () => ({ available: false }), playerId: 'me' });
+    const text = container.querySelector('[data-push-status]').textContent;
+    if (mobileMessage) assert.equal(text, '加入主畫面以啟用通知。');
+    else assert.equal(text, '推播尚未設定。');
+    dom.window.close();
+  }
 });

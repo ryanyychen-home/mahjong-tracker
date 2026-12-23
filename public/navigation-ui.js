@@ -1,32 +1,39 @@
-function refreshAppButton(refreshing) {
-  return `<button type="button" class="app-refresh${refreshing ? ' is-refreshing' : ''}" data-refresh-app aria-label="重新整理" title="重新整理" ${refreshing ? 'disabled aria-busy="true"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.8 7.8A8.5 8.5 0 1 0 20.1 15M20 3v5h-5"/></svg></button>`;
-}
+const navigationItems = [
+  [
+    'sessions',
+    '/sessions',
+    '牌局大廳',
+    '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
+  ],
+  [
+    'rankings',
+    '/rankings#total',
+    '排行與走勢',
+    '<rect x="3" y="13" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>',
+  ],
+  [
+    'payments',
+    '/payments',
+    '付款與收款',
+    '<path d="M20 8V5a2 2 0 0 0-2-2L5 6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5"/><path class="nav-icon-detail" d="M21 12h-5v5h5"/>',
+  ],
+  [
+    'profile',
+    '/profile',
+    '個人',
+    '<circle cx="12" cy="6.5" r="4.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2Z"/>',
+  ],
+];
 
-export function mainNavigation(active, { refreshing = false, inert = false } = {}) {
+export function mainNavigation(active, { inert = false } = {}) {
   return /* HTML */ `
     <nav class="tabs" aria-label="主要導覽" ${inert ? 'inert' : ''}>
-      <a
-        href="/sessions"
-        class="${active === 'sessions' ? 'selected' : ''}"
-        ${active === 'sessions' ? 'aria-current="page"' : ''}
-      >
-        牌局大廳
-      </a>
-      <a
-        href="/rankings#total"
-        class="${active === 'rankings' ? 'selected' : ''}"
-        ${active === 'rankings' ? 'aria-current="page"' : ''}
-      >
-        排行與走勢
-      </a>
-      <a
-        href="/payments"
-        class="${active === 'payments' ? 'selected' : ''}"
-        ${active === 'payments' ? 'aria-current="page"' : ''}
-      >
-        付款與收款
-      </a>
-      ${refreshAppButton(refreshing)}
+      ${navigationItems
+        .map(
+          ([key, href, label, icon]) =>
+            `<a href="${href}" class="${active === key ? 'selected' : ''}" ${active === key ? 'aria-current="page"' : ''}><svg class="main-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg><span>${label}</span></a>`,
+        )
+        .join('')}
     </nav>
   `;
 }

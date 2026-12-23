@@ -108,6 +108,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     '/sessions/',
     '/rankings',
     '/payments',
+    '/profile',
     '/install',
     '/sessions/legacy-2026-10-22',
     '/players/player-1',
@@ -117,16 +118,19 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     assert.match(response.headers.get('content-type'), /text\/html/);
     const html = await response.text();
     assert.match(html, /Pei了U來 麻將館/);
+    assert.match(html, /class="header-settings"[\s\S]*?data-open-settings/);
+    assert.doesNotMatch(html, /data-refresh-app/);
     const main = html.split('<main id="app">')[1].split('</main>')[0];
     assert.match(main, /<nav class="tabs" aria-label="主要導覽" inert>/);
-    assert.equal((main.match(/<a\s/g) || []).length, 3);
+    assert.equal((main.match(/<a\s/g) || []).length, 4);
     assert.ok(main.indexOf('</nav>') < main.indexOf('class="page-loading"'));
-    for (const label of ['牌局大廳', '排行與走勢', '付款與收款']) assert.ok(main.includes(label));
+    for (const label of ['牌局大廳', '排行與走勢', '付款與收款', '個人'])
+      assert.ok(main.includes(label));
     assert.match(html, /class="skeleton-bar/);
     assert.match(html, /role="status" aria-busy="true"/);
     assert.doesNotMatch(html, /<!--initial-loading-->|<p>正在載入/);
     if (path === '/payments') assert.match(html, /skeleton-payment-summary/);
-    if (path === '/players/player-1') assert.match(html, /skeleton-profile/);
+    if (path === '/players/player-1' || path === '/profile') assert.match(html, /skeleton-profile/);
   }
   for (const path of ['/missing.js', '/api/missing', '/unknown-page', '/vendor', '/vendor/']) {
     const response = await fetch(origin + path);
@@ -290,4 +294,13 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'image/svg+xml');
   }
+});
+
+test('personal results are a top-level destination and keep contextual back navigation', () => {
+  assert.deepEqual(resolveRoute('/profile'), { page: 'profile', section: 'profile' });
+  assert.equal(isAppPath('/profile'), true);
+  const state = profileNavigationState('/profile', '/players/other');
+  assert.equal(profileReturn(state.profileSource).label, '返回個人戰績');
+  assert.equal(sessionReturn('/profile').href, '/profile');
+  assert.equal(profileNavigationState('/profile', '/sessions/example').sessionSource, '/profile');
 });

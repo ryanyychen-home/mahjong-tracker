@@ -24,16 +24,16 @@ import {
   setFieldWarning,
   fieldValidationMessage,
 } from './ui.js';
-import { mountPushSettings } from './push-settings.js';
+import { mountPushSettings, pushSettingsMarkup } from './push-settings.js';
 import {
   pendingControl,
   confirmControl,
   revealResize,
   enableInlineReveals,
 } from './interaction-feedback.js';
+import { titleColors, titleColor } from './title-colors.js';
 import { prepareProfilePhoto } from './avatar-photo.js';
 import { pageLoadingPlaceholder } from './loading-state.js';
-import { titleColors, titleColor } from './title-colors.js';
 import { enablePlayerTitleSizing } from './title-sizing.js';
 import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
 import {
@@ -372,13 +372,19 @@ function appearanceSettings() {
   `;
 }
 function currentProfileModal() {
+  modal(settingsContent());
+  bindSettingsPopup();
+}
+function settingsContent() {
   const player = state.players.find((p) => p.id === state.playerId);
-  if (!player) return profileModal();
-  modal(/* HTML */ `
-    <h2>個人設定</h2>
-    ${appearanceSettings()}
-    ${['christmas', 'newyear'].includes(document.documentElement.dataset.season)
-      ? `<section class="app-icon-settings" aria-label="App 桌面圖示">
+  if (!player)
+    return `${appearanceSettings()}<div class="empty"><button type="button" data-stats-profile>選擇玩家</button></div>`;
+  return /* HTML */ `
+    <section class="settings-content">
+      <h2>個人設定</h2>
+      ${appearanceSettings()}
+      ${['christmas', 'newyear'].includes(document.documentElement.dataset.season)
+        ? `<section class="app-icon-settings" aria-label="App 桌面圖示">
       <strong>App 桌面圖示</strong>
       <div class="app-icon-options" role="group" aria-label="選擇 App 圖示">
         ${[
@@ -394,11 +400,64 @@ function currentProfileModal() {
           .join('')}
       </div>
       <p class="subtle">
-        變更後，請刪除主畫面圖示並重新加入。
+        重新加入主畫面以套用圖示變更。
         <a href="/install" data-install-help>教學 →</a>
       </p>
     </section>`
-      : ''}
+        : ''}
+      <section class="profile-settings-card">
+        <div class="profile-settings-summary">
+          <div class="profile-photo">
+            <span
+              id="profile-avatar"
+              class="avatar profile-settings-avatar"
+              role="img"
+              aria-label="${esc(player.name)}的玩家圖示"
+            >
+              ${playerAvatarContent(player)}
+            </span>
+          </div>
+          <div class="profile-settings-identity">
+            <div class="profile-settings-name">
+              <div id="profile-name-display">
+                <strong id="profile-current-name">${esc(player.name)}</strong>
+                <span id="profile-current-title">${playerTitle(player)}</span>
+              </div>
+            </div>
+            <button id="switch-profile" class="profile-switch-inline" type="button">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"
+                />
+              </svg>
+              切換玩家
+            </button>
+          </div>
+        </div>
+      </section>
+      ${pushSettingsMarkup()}
+    </section>
+  `;
+}
+function bindSettingsPopup() {
+  const player = state.players.find((p) => p.id === state.playerId);
+  if (!player) return;
+  mountPushSettings($('#push-settings'), { api, playerId: player.id, toast });
+  $('#switch-profile').onclick = () => profileModal();
+}
+function editProfileModal() {
+  const player = state.players.find((p) => p.id === state.playerId);
+  if (!player) return profileModal();
+  modal(/* HTML */ `
+    <h2>編輯個人資料</h2>
     <section class="profile-settings-card">
       <div class="profile-settings-summary">
         <div class="profile-photo">
@@ -454,22 +513,6 @@ function currentProfileModal() {
               <p id="edit-name-feedback" class="field-warning" role="alert" hidden></p>
             </form>
           </div>
-          <button id="switch-profile" class="profile-switch-inline" type="button">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"
-              />
-            </svg>
-            切換玩家
-          </button>
         </div>
       </div>
       <form id="profile-title-form" class="profile-settings-contact">
@@ -524,44 +567,7 @@ function currentProfileModal() {
         <p id="edit-zelle-feedback" class="field-warning" role="alert" hidden></p>
       </form>
     </section>
-    <section class="profile-settings-card" id="push-settings">
-      <div class="push-settings-heading">
-        <strong>推播通知</strong>
-        <div>
-          <button
-            type="button"
-            class="push-test-button"
-            data-push-test
-            aria-label="測試通知"
-            title="測試通知"
-            hidden
-          >
-            測試
-          </button>
-          <button
-            type="button"
-            class="notification-switch"
-            role="switch"
-            aria-label="此裝置推播通知"
-            aria-checked="false"
-            data-push-toggle
-            hidden
-          ></button>
-        </div>
-      </div>
-      <p class="muted" data-push-status role="status">讀取通知設定…</p>
-      <p class="install-help-link"><a href="/install" data-install-help>加入主畫面教學 →</a></p>
-      <div data-push-preferences></div>
-      <details class="push-help">
-        <summary>為什麼我收不到通知？</summary>
-        <p class="subtle">
-          請確認此裝置、通知項目及瀏覽器權限均已開啟。iPhone／iPad
-          請先將本站加入主畫面，再從主畫面開啟。切換玩家後需重新啟用此裝置的通知。
-        </p>
-      </details>
-    </section>
   `);
-  mountPushSettings($('#push-settings'), { api, playerId: player.id, toast });
   const card = $('.profile-settings-card');
   const nameDisplay = $('#profile-name-display');
   const nameText = $('#profile-current-name');
@@ -779,8 +785,8 @@ function currentProfileModal() {
   bindProfileField(nameEditor, 'name');
   bindProfileField($('#profile-title-form'), 'title');
   bindProfileField($('#profile-zelle-form'), 'zelle');
-  $('#switch-profile').onclick = () => profileModal();
 }
+
 function profileModal({ query = '' } = {}) {
   const choices = (players) =>
     players
@@ -869,7 +875,7 @@ function profileModal({ query = '' } = {}) {
   updateChoices();
 }
 function nav(active) {
-  return mainNavigation(active, { refreshing: refreshingApp });
+  return mainNavigation(active === 'rankings' && location.hash === '#profile' ? 'profile' : active);
 }
 
 function sessionCard(s) {
@@ -917,7 +923,7 @@ function home() {
         <h1 class="welcome-heading${seasonalGreeting.isActive() ? ' is-seasonal-greeting' : ''}">
           <span class="welcome-usual-greeting" ${seasonalGreeting.isActive() ? 'inert' : ''}>
             ${me
-              ? `<a class="welcome-profile-link" href="/rankings#profile" aria-label="查看${esc(me.name)}的戰績">${esc(me.name)}</a>，上桌了。`
+              ? `<a class="welcome-profile-link" href="/profile" aria-label="查看${esc(me.name)}的戰績">${esc(me.name)}</a>，上桌了。`
               : '好牌局，慢慢記。'}
           </span>
           <span class="welcome-festive-greeting" aria-hidden="true">
@@ -1061,24 +1067,23 @@ function openRankingPicker() {
 
 function standaloneProfileView(route = resolveRoute(location.pathname)) {
   return (
+    route.page === 'profile' ||
     route.page === 'player' ||
-    (route.page === 'rankings' &&
-      location.hash === '#profile' &&
-      Boolean(window.history.state?.profileSource))
+    (route.page === 'rankings' && location.hash === '#profile')
   );
 }
 function rankings(profileId = null) {
   const views = [
     ['total', '玩家排行'],
     ['trend', '輸贏走勢'],
-    ['profile', '個人戰績'],
   ];
   const requested = location.hash.slice(1);
-  const view = profileId
-    ? 'profile'
-    : views.some(([key]) => key === requested)
-      ? requested
-      : 'total';
+  const view =
+    profileId || standaloneProfileView()
+      ? 'profile'
+      : views.some(([key]) => key === requested)
+        ? requested
+        : 'total';
   const standaloneProfile = standaloneProfileView();
   const { metric, direction } = rankingSortFromHash(location.hash);
   const rows = state.players
@@ -1181,10 +1186,10 @@ function rankings(profileId = null) {
     </div>
   `;
   return /* HTML */ `
-    <h1 class="sr-only">排行與走勢</h1>
+    <h1 class="sr-only">${standaloneProfile ? '個人戰績' : '排行與走勢'}</h1>
     ${standaloneProfile
       ? ''
-      : `    <div class="ranking-tabs ranking-views" role="tablist" aria-label="排行檢視">
+      : `    <div class="ranking-tabs ranking-views" data-page-subtabs role="tablist" aria-label="排行檢視">
       ${views
         .map(
           ([key, label]) => /* HTML */ `
@@ -1286,7 +1291,7 @@ function playerStats(id, rows) {
   if (!p)
     return id
       ? '<div class="empty">找不到玩家。</div>'
-      : '<div class="empty"><p>選擇玩家後查看個人戰績。</p><button type="button" data-stats-profile>選擇玩家</button></div>';
+      : `<div class="empty"><p>選擇玩家後查看個人戰績。</p><button type="button" data-stats-profile>選擇玩家</button></div>`;
   const t = rows.find((row) => row.id === id) || totals(p),
     history = sortedRecords(
       ranked().filter((s) => s.participants.some((r) => r.id === id)),
@@ -1309,10 +1314,14 @@ function playerStats(id, rows) {
         ? `<a href="${esc(back.href)}" class="profile-nav-back" data-profile-back aria-label="${esc(back.label)}" title="${esc(back.label)}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`
         : ''}
       ${state.playerId && state.playerId !== id
-        ? '<a class="profile-nav-self" href="/rankings#profile"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 17v-1a6 6 0 0 1 12 0v1" stroke-linecap="round"/></svg>我的戰績</a>'
+        ? '<a class="profile-nav-self" href="/profile"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 17v-1a6 6 0 0 1 12 0v1" stroke-linecap="round"/></svg>我的戰績</a>'
         : ''}
     </div>
-    <section class="compact-profile" aria-label="${esc(p.name)}的戰績摘要">
+    <section
+      class="compact-profile"
+      ${id === state.playerId ? 'data-editable-player' : ''}
+      aria-label="${esc(p.name)}的戰績摘要"
+    >
       <div class="compact-profile-heading">
         <div class="compact-profile-identity">
           ${p.avatarVersion
@@ -1333,7 +1342,11 @@ function playerStats(id, rows) {
           <strong>${amount(t.points, false)}</strong>
         </div>
       </div>
-      <p class="profile-zelle">Zelle：${zelleMarkup(p.zelle)}</p>
+      <p class="profile-zelle">
+        Zelle：${id === state.playerId
+          ? esc(formatZelle(p.zelle) || '尚未填寫')
+          : zelleMarkup(p.zelle)}
+      </p>
       <dl class="compact-profile-stats">
         <div>
           <dt>將數</dt>
@@ -1355,6 +1368,9 @@ function playerStats(id, rows) {
           ${currentStreakMarkup(playerCurrentStreak(state, id, 'game'))}
         </strong>
       </div>
+      ${id === state.playerId
+        ? `<button type="button" class="profile-edit-button" data-edit-personal-profile aria-label="編輯個人資料" title="編輯個人資料">${pencilIcon}</button>`
+        : ''}
     </section>
     <section class="profile-records" aria-label="最高紀錄">
       <h2>最高紀錄</h2>
@@ -1738,7 +1754,7 @@ function render() {
             expandedAnnouncementId === state.announcement?.id ? null : dismissedAnnouncement.get(),
             { expanded: expandedAnnouncementId === state.announcement?.id },
           ) + home()
-        : route.page === 'rankings'
+        : route.page === 'rankings' || route.page === 'profile'
           ? rankings()
           : route.page === 'payments'
             ? renderPayments(paymentView, state, {
@@ -1756,7 +1772,7 @@ function render() {
   disposeAnnouncementScroll();
   renderMainContent(
     $('#app'),
-    nav(standaloneProfileView(route) ? null : route.section) +
+    nav(route.page === 'player' ? null : route.section) +
       `<div class="page-content${revealContent ? ' is-revealing' : ''}">${content}</div>`,
   );
   for (const selector of expandedProfileSections) if ($(selector)) $(selector).open = true;
@@ -1770,7 +1786,7 @@ function render() {
   document.title =
     route.page === 'install'
       ? '加入主畫面 · Pei了U來 麻將館'
-      : `${route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
+      : `${route.section === 'profile' ? '個人戰績' : route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
 }
 async function visitPage({ focusHeading = false } = {}) {
   const visit = ++pageVisit;
@@ -1790,7 +1806,7 @@ async function visitPage({ focusHeading = false } = {}) {
   disposeAnnouncementScroll = () => {};
   renderMainContent(
     $('#app'),
-    nav(standaloneProfileView(route) ? null : route.section) +
+    nav(route.page === 'player' ? null : route.section) +
       (pageLoadingPlaceholder(
         route,
         location.hash,
@@ -1814,7 +1830,7 @@ async function visitPage({ focusHeading = false } = {}) {
     if (visit !== pageVisit || pageReady || route.page === 'install') return;
     renderMainContent(
       $('#app'),
-      nav(standaloneProfileView(route) ? null : route.section) +
+      nav(route.page === 'player' ? null : route.section) +
         '<div class="empty" role="alert">暫時無法載入資料，請重新整理再試。</div>',
     );
     toast(error.message);
@@ -1826,7 +1842,8 @@ function navigate(destination, replace = false) {
   if (destination === '/rankings') destination = '/rankings#total';
   const source = location.pathname + location.search + location.hash;
   if (destination === source) return visitPage();
-  const navigationState = profileNavigationState(source, destination, history.state);
+  const navigationState =
+    destination === '/profile' ? {} : profileNavigationState(source, destination, history.state);
   history[replace ? 'replaceState' : 'pushState'](navigationState, '', destination);
   return visitPage({ focusHeading: true });
 }
@@ -1885,12 +1902,9 @@ document.addEventListener('keydown', (event) => {
     tabs[next].focus();
   }
 });
-enableLongPress($('#identity'), () => {
+enableLongPress($('.header-settings'), () => {
   if (pageReady) adminAccess();
 });
-$('#identity').onclick = () => {
-  if (pageReady) currentProfileModal();
-};
 $('.close').onclick = dismissModal;
 enableLightDismiss($('#modal'), dismissModal);
 enableLayerEscape($('#modal'), dismissModal);
@@ -2051,6 +2065,14 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-open-settings]')) {
+    if (pageReady) currentProfileModal();
+    return;
+  }
+  if (e.target.closest('[data-edit-personal-profile]')) {
+    if (pageReady) editProfileModal();
+    return;
+  }
   if (e.target.closest('[data-install-settings]')) {
     try {
       if (!state) await refresh();
@@ -2282,7 +2304,7 @@ document.addEventListener('click', async (e) => {
   ) {
     const action = paymentAction.dataset.action;
     if (action === 'payment-profile') {
-      currentProfileModal();
+      editProfileModal();
       return;
     }
     if (action === 'refresh-payments') {
@@ -2968,7 +2990,9 @@ window.addEventListener('focus', resumeSessionPage);
 setInterval(() => {
   if (
     !document.hidden &&
-    ['sessions', 'session', 'rankings', 'player'].includes(resolveRoute(location.pathname).page)
+    ['sessions', 'session', 'rankings', 'profile', 'player'].includes(
+      resolveRoute(location.pathname).page,
+    )
   )
     revalidateSessionPage();
 }, 5000);
@@ -2981,7 +3005,7 @@ twoColumnSessions.addEventListener('change', () => {
   if (!state) return;
   const page = resolveRoute(location.pathname).page;
   if (
-    !['sessions', 'player'].includes(page) &&
+    !['sessions', 'profile', 'player'].includes(page) &&
     !(page === 'rankings' && location.hash === '#profile')
   )
     return;
