@@ -8540,7 +8540,11 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   background: transparent;
 }
 .app-icon-options.has-sliding-indicator > button {
+  border-color: var(--line);
+}
+.app-icon-options > .tab-selection-indicator {
   border-color: transparent;
+  box-shadow: inset 0 0 0 2px var(--lavender-ink);
 }
 :is(.app-icon-options, .chart-range-presets) > .tab-selection-indicator {
   background: var(--lavender);

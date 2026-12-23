@@ -286,3 +286,40 @@ test('phone browser setup copy differs from desktop browsers and installed apps'
     dom.window.close();
   }
 });
+
+test('preloaded notification settings render the saved switch before mounting without another request', async (t) => {
+  const settings = { available: true, deviceEnabled: true, categories: {} };
+  const dom = new JSDOM(pushSettingsMarkup(settings));
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  t.after(() => {
+    dom.window.close();
+    for (const [key, descriptor] of [
+      ['window', savedWindow],
+      ['navigator', savedNavigator],
+    ]) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  dom.window.matchMedia = () => ({ matches: false });
+  dom.window.PushManager = {};
+  dom.window.Notification = {};
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: dom.window });
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { serviceWorker: {} },
+  });
+  const container = dom.window.document.querySelector('#push-settings');
+  const toggle = container.querySelector('[data-push-toggle]');
+  assert.equal(toggle.getAttribute('aria-checked'), 'true', 'first markup has the loaded state');
+  await mountPushSettings(container, {
+    playerId: 'me',
+    settings,
+    api: () => {
+      throw new Error('preloaded settings should be reused');
+    },
+  });
+  assert.equal(toggle.getAttribute('aria-checked'), 'true');
+  assert.equal(toggle.disabled, false);
+});

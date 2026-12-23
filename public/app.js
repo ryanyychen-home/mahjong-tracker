@@ -178,6 +178,7 @@ async function api(path, body) {
   if (!r.ok) throw Object.assign(new Error(data.error), { status: r.status });
   return data;
 }
+let pushSettingsLoad;
 function refreshBlocked() {
   return $('#modal').open || Boolean($('#app form[data-dirty="true"]'));
 }
@@ -206,6 +207,9 @@ async function refresh({ manual = false, resume = false } = {}) {
   }
   const firstLoad = !state;
   state = nextState;
+  pushSettingsLoad = state.playerId
+    ? { playerId: state.playerId, promise: api('notifications').catch(() => null) }
+    : null;
   document.dispatchEvent(
     new CustomEvent('app-icon-profile', { detail: { playerId: state.playerId } }),
   );
@@ -384,11 +388,17 @@ function accentSettings() {
   return `<section class="accent-settings" aria-label="主題色設定"><span>主題色<small data-accent-label>${colors.find(([key]) => key === selected)?.[1] || colors[0][1]}</small></span><div class="accent-options" role="group" aria-label="主題色">${colors.map(([key, label]) => `<button type="button" data-accent-choice="${key}" data-accent-name="${label}" aria-label="${label}" title="${label}" aria-pressed="${key === selected}"><span class="accent-swatch" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m4 10 4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`).join('')}</div></section>`;
 }
 
-function currentProfileModal() {
-  modal(settingsContent());
-  bindSettingsPopup();
+async function currentProfileModal() {
+  const playerId = state.playerId;
+  const settings = await (pushSettingsLoad?.playerId === playerId
+    ? pushSettingsLoad.promise
+    : api('notifications').catch(() => null));
+  if (state.playerId !== playerId) return;
+  pushSettingsLoad = null;
+  modal(settingsContent(settings));
+  bindSettingsPopup(settings);
 }
-function settingsContent() {
+function settingsContent(notificationSettings) {
   const player = state.players.find((p) => p.id === state.playerId);
   if (!player)
     return `${appearanceSettings()}${accentSettings()}<div class="empty"><button type="button" data-stats-profile>選擇玩家</button></div>`;
@@ -456,14 +466,15 @@ function settingsContent() {
           </div>
         </div>
       </section>
-      ${pushSettingsMarkup()}
+      ${pushSettingsMarkup(notificationSettings)}
     </section>
   `;
 }
-function bindSettingsPopup() {
+function bindSettingsPopup(notificationSettings) {
   const player = state.players.find((p) => p.id === state.playerId);
   if (!player) return;
   mountPushSettings($('#push-settings'), {
+    settings: notificationSettings,
     api,
     playerId: player.id,
     playerName: player.name,

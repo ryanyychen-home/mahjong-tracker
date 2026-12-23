@@ -1,11 +1,11 @@
 import { notificationPreferencesMarkup } from './notification-options.js';
 import { pendingControl, confirmControl, enableCollapsible } from './interaction-feedback.js';
 
-export function pushSettingsMarkup() {
+export function pushSettingsMarkup(settings) {
   return `<section class="profile-settings-card notification-settings" id="push-settings">
     <div class="push-settings-heading">
       <button type="button" class="notification-disclosure" data-push-disclosure aria-expanded="false" aria-controls="notification-options"><strong>推播通知</strong><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m7 4 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button type="button" class="notification-switch" role="switch" aria-label="此裝置推播通知" aria-checked="false" data-push-toggle disabled></button>
+      <button type="button" class="notification-switch" role="switch" aria-label="此裝置推播通知" aria-checked="${Boolean(settings?.available && settings?.deviceEnabled)}" data-push-toggle disabled></button>
     </div>
     <p class="muted" data-push-status role="status">讀取通知設定…</p>
     <div id="notification-options" data-push-details hidden><div class="notification-options-inner">
@@ -17,7 +17,10 @@ export function pushSettingsMarkup() {
   </section>`;
 }
 
-export async function mountPushSettings(container, { api, playerId, playerName = '你', toast }) {
+export async function mountPushSettings(
+  container,
+  { api, playerId, playerName = '你', toast, settings: initialSettings },
+) {
   const disclosure = container.querySelector('[data-push-disclosure]');
   const details = container.querySelector('[data-push-details]');
   if (disclosure && details) enableCollapsible(disclosure, details);
@@ -38,7 +41,7 @@ export async function mountPushSettings(container, { api, playerId, playerName =
   const supported =
     'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   try {
-    const settings = await api('notifications');
+    const settings = initialSettings ?? (await api('notifications'));
     if (!container.isConnected) return;
     const preferences = container.querySelector('[data-push-preferences]');
     let enabled = Boolean(supported && settings.available && settings.deviceEnabled);
