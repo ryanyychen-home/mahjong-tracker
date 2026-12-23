@@ -1,3 +1,4 @@
+import { formatMoney } from '../public/money.js';
 import { notificationDefaults } from '../public/notification-options.js';
 import { randomUUID } from 'node:crypto';
 import { createPushSender, validateSubscription, webPushTransport } from './push/sender.js';
@@ -170,7 +171,7 @@ export function createNotifications(db, config) {
       [record.payerId, record.payeeId],
       actor,
       voided ? '付款紀錄已撤銷' : '付款紀錄已更新',
-      '請至付款與收款查看。',
+      '請至帳本查看。',
       '/payments',
       'payments',
     );
@@ -232,8 +233,9 @@ export function createNotifications(db, config) {
       if (rank) run('INSERT INTO notification_ranks VALUES (?,?)', device.player_id, rank.place);
     }
   }
-  function remind(payerId, payeeId) {
-    if (!config) throw Object.assign(new Error('推播尚未設定。'), { status: 503 });
+  function remind(payerId, payeeId, amountMicros) {
+    const payerName = get('SELECT name FROM players WHERE id=?', payerId)?.name || '對方';
+    if (!config) throw Object.assign(new Error(`${payerName}未開啟推播`), { status: 503 });
     if (!categories(payerId).reminders)
       throw Object.assign(new Error('對方已關閉催款通知。'), { status: 409 });
     if (
@@ -243,13 +245,13 @@ export function createNotifications(db, config) {
         Date.now(),
       )
     )
-      throw Object.assign(new Error('對方尚未開啟通知，無法傳送提醒。'), { status: 409 });
+      throw Object.assign(new Error(`${payerName}未開啟推播`), { status: 409 });
     const payee = get('SELECT name FROM players WHERE id=?', payeeId);
     publish(
       [payerId],
       payeeId,
       '付款提醒',
-      `${payee.name} 提醒你結清款項`,
+      `${payee.name} 提醒你結清 ${formatMoney(amountMicros, false).replace(/^\+/, '')}`,
       '/payments#plan',
       'reminders',
     );

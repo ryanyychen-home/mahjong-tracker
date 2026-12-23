@@ -58,7 +58,7 @@ export function revealResize(element, fromHeight) {
 }
 
 export function enableInlineReveals(root) {
-  const clicked = new WeakMap();
+  const transitions = new WeakMap();
   root.addEventListener(
     'click',
     (event) => {
@@ -69,17 +69,55 @@ export function enableInlineReveals(root) {
         details.hasAttribute('data-desktop-open')
       )
         return;
-      clicked.set(details, details.getBoundingClientRect().height);
-    },
-    true,
-  );
-  root.addEventListener(
-    'toggle',
-    (event) => {
-      const details = event.target;
-      const fromHeight = clicked.get(details);
-      clicked.delete(details);
-      if (details.open && fromHeight) revealResize(details, fromHeight);
+      event.preventDefault();
+      const previous = transitions.get(details);
+      const expanded = !(previous?.expanded ?? details.open);
+      const from = details.getBoundingClientRect().height;
+      previous?.cancel();
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      summary.setAttribute('aria-expanded', String(expanded));
+      if (motion.matches || !details.animate) {
+        details.open = expanded;
+        return;
+      }
+      const overflow = details.style.overflow;
+      // Never close details to measure it: shrinking the document even briefly can
+      // move the scroll position. The summary plus its box spacing is the closed height.
+      details.open = true;
+      const box = window.getComputedStyle(details);
+      const heading = window.getComputedStyle(summary);
+      const pixels = (style, key) => parseFloat(style[key]) || 0;
+      const collapsed =
+        summary.getBoundingClientRect().height +
+        pixels(heading, 'marginTop') +
+        pixels(heading, 'marginBottom') +
+        pixels(box, 'paddingTop') +
+        pixels(box, 'paddingBottom') +
+        pixels(box, 'borderTopWidth') +
+        pixels(box, 'borderBottomWidth');
+      const to = expanded ? details.getBoundingClientRect().height : collapsed;
+      details.style.overflow = 'hidden';
+      const animation = details.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+        duration: 180,
+        easing: 'ease-in-out',
+      });
+      const cleanup = () => {
+        motion.removeEventListener('change', reduce);
+        details.style.overflow = overflow;
+        animation.cancel();
+        transitions.delete(details);
+      };
+      const finish = () => {
+        if (transitions.get(details)?.animation !== animation) return;
+        details.open = expanded;
+        cleanup();
+      };
+      const reduce = () => {
+        if (motion.matches) finish();
+      };
+      transitions.set(details, { expanded, animation, cancel: cleanup });
+      animation.onfinish = finish;
+      motion.addEventListener('change', reduce);
     },
     true,
   );

@@ -78,7 +78,7 @@ import {
   profileNavigationState,
   sessionReturn,
 } from './router.js';
-import { renderPayments, paymentMoney } from './payments-ui.js';
+import { renderPayments, paymentMoney, refreshPaymentReminders } from './payments-ui.js';
 import { enableLightDismiss, enableLongPress, enableLayerEscape } from './dialog.js';
 import { createPopupLayers } from './popup-layers.js';
 import { pacificDate, sessionPhase } from './session-time.js';
@@ -371,6 +371,19 @@ function appearanceSettings() {
     </section>
   `;
 }
+function accentSettings() {
+  const selected = document.documentElement.dataset.accent || 'purple';
+  const colors = [
+    ['purple', '薰衣草紫'],
+    ['blue', '天空藍'],
+    ['teal', '湖水青'],
+    ['green', '森林綠'],
+    ['amber', '琥珀橙'],
+    ['rose', '玫瑰粉'],
+  ];
+  return `<section class="accent-settings" aria-label="主題色設定"><span>主題色<small data-accent-label>${colors.find(([key]) => key === selected)?.[1] || colors[0][1]}</small></span><div class="accent-options" role="group" aria-label="主題色">${colors.map(([key, label]) => `<button type="button" data-accent-choice="${key}" data-accent-name="${label}" aria-label="${label}" title="${label}" aria-pressed="${key === selected}"><span class="accent-swatch" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m4 10 4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`).join('')}</div></section>`;
+}
+
 function currentProfileModal() {
   modal(settingsContent());
   bindSettingsPopup();
@@ -378,11 +391,10 @@ function currentProfileModal() {
 function settingsContent() {
   const player = state.players.find((p) => p.id === state.playerId);
   if (!player)
-    return `${appearanceSettings()}<div class="empty"><button type="button" data-stats-profile>選擇玩家</button></div>`;
+    return `${appearanceSettings()}${accentSettings()}<div class="empty"><button type="button" data-stats-profile>選擇玩家</button></div>`;
   return /* HTML */ `
     <section class="settings-content">
       <h2>個人設定</h2>
-      ${appearanceSettings()}
       ${['christmas', 'newyear'].includes(document.documentElement.dataset.season)
         ? `<section class="app-icon-settings" aria-label="App 桌面圖示">
       <strong>App 桌面圖示</strong>
@@ -405,6 +417,7 @@ function settingsContent() {
       </p>
     </section>`
         : ''}
+      ${appearanceSettings()} ${accentSettings()}
       <section class="profile-settings-card">
         <div class="profile-settings-summary">
           <div class="profile-photo">
@@ -450,7 +463,12 @@ function settingsContent() {
 function bindSettingsPopup() {
   const player = state.players.find((p) => p.id === state.playerId);
   if (!player) return;
-  mountPushSettings($('#push-settings'), { api, playerId: player.id, toast });
+  mountPushSettings($('#push-settings'), {
+    api,
+    playerId: player.id,
+    playerName: player.name,
+    toast,
+  });
   $('#switch-profile').onclick = () => profileModal();
 }
 function editProfileModal() {
@@ -1786,7 +1804,7 @@ function render() {
   document.title =
     route.page === 'install'
       ? '加入主畫面 · Pei了U來 麻將館'
-      : `${route.section === 'profile' ? '個人戰績' : route.section === 'payments' ? '付款與收款' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
+      : `${route.section === 'profile' ? '個人戰績' : route.section === 'payments' ? '帳本' : route.section === 'rankings' ? '排行與走勢' : '牌局大廳'} · Pei了U來 麻將館`;
 }
 async function visitPage({ focusHeading = false } = {}) {
   const visit = ++pageVisit;
@@ -2290,6 +2308,21 @@ document.addEventListener('click', async (e) => {
     showChartPoint(chartPoint);
     return;
   }
+  const paymentContactToggle = e.target.closest('[data-payment-contact-toggle]');
+  if (paymentContactToggle) {
+    const contact = document.getElementById(paymentContactToggle.getAttribute('aria-controls'));
+    if (contact) {
+      const opening = contact.hidden;
+      document.querySelectorAll('[data-payment-contact-toggle]').forEach((toggle) => {
+        const other = document.getElementById(toggle.getAttribute('aria-controls'));
+        if (other) other.hidden = true;
+        toggle.setAttribute('aria-expanded', 'false');
+      });
+      contact.hidden = !opening;
+      paymentContactToggle.setAttribute('aria-expanded', String(!contact.hidden));
+    }
+    return;
+  }
   const paymentAction = e.target.closest('[data-action]');
   if (
     paymentAction &&
@@ -2321,7 +2354,7 @@ document.addEventListener('click', async (e) => {
       if (!transfer) return;
       const playerId = state.playerId;
       modal(
-        `<h2>提醒 ${esc(players.get(transfer.payerId)?.name)} 結清款項？</h2><p class="subtle">每位付款人每 24 小時可提醒一次。通知不含金額或 Zelle 資訊。</p><form id="payment-reminder-confirm"><button type="submit" class="primary">確認提醒</button></form>`,
+        `<h2>提醒 ${esc(players.get(transfer.payerId)?.name)} 結清款項？</h2><form id="payment-reminder-confirm"><button type="submit" class="primary">確認提醒</button></form>`,
       );
       bindForm(
         '#payment-reminder-confirm',
@@ -2971,6 +3004,7 @@ function refreshSessionTime() {
   sessionTimeKey = key;
 }
 setInterval(refreshSessionTime, 1000);
+setInterval(refreshPaymentReminders, 30000);
 function resumeSessionPage() {
   if (document.hidden) return;
   refreshSessionTime();

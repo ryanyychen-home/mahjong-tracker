@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { minimumTransfers } from '../src/payment-plan.js';
 import { createApp } from '../src/server.js';
-import { renderPayments } from '../public/payments-ui.js';
+import { renderPayments, paymentReminderLabel } from '../public/payments-ui.js';
+
+test('payment reminder labels count down and become available at expiry', () => {
+  const now = 1000000;
+  assert.equal(paymentReminderLabel(now + 61 * 60000, now), '已提醒 · 剩 2 小時');
+  assert.equal(paymentReminderLabel(now + 59999, now), '已提醒 · 剩 1 分鐘');
+  assert.equal(paymentReminderLabel(now, now), '催款');
+  assert.equal(paymentReminderLabel(undefined, now), '催款');
+});
 
 test('payments order outstanding USD balances from positive to negative and separate the payment plan', () => {
   const data = {

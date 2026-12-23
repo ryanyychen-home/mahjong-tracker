@@ -60,7 +60,7 @@ export function profileReturn(source) {
     sessions: '返回牌局大廳',
     session: '返回牌局',
     rankings: '返回排行榜',
-    payments: '返回付款與收款',
+    payments: '返回帳本',
     player: '返回玩家頁面',
     profile: '返回個人戰績',
   };

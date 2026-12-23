@@ -229,7 +229,7 @@ test('manual payment reminders enforce creditor identity, opt-in, current plans,
   await f.notifications.flush();
   assert.deepEqual(
     f.sent.map((p) => [p.device, p.title, p.body]),
-    [['P1', '付款提醒', 'P0 提醒你結清款項']],
+    [['P1', '付款提醒', 'P0 提醒你結清 $2.50']],
   );
   const updated = await payee.call('payments');
   assert.ok(updated.transfers[0].reminderAfter > Date.now());

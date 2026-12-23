@@ -103,7 +103,7 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
       );
       if (previous && previous.sent_at + 86400000 > now)
         reject(429, '24 小時內已提醒過這位付款人。');
-      sendReminder(body.payerId, actor);
+      sendReminder(body.payerId, actor, transfer.amountMicros);
       run(
         'INSERT INTO payment_reminders VALUES (?,?,?) ON CONFLICT(payer_id,payee_id) DO UPDATE SET sent_at=excluded.sent_at',
         body.payerId,

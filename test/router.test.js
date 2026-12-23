@@ -46,7 +46,7 @@ test('profile and session navigation retraces each view and restores its origina
 test('profile return preserves app pages and selected tabs, with a lobby fallback', () => {
   assert.deepEqual(profileReturn('/payments#plan'), {
     href: '/payments#plan',
-    label: '返回付款與收款',
+    label: '返回帳本',
   });
   assert.deepEqual(profileReturn('/rankings#average'), {
     href: '/rankings#average',
@@ -124,8 +124,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     assert.match(main, /<nav class="tabs" aria-label="主要導覽" inert>/);
     assert.equal((main.match(/<a\s/g) || []).length, 4);
     assert.ok(main.indexOf('</nav>') < main.indexOf('class="page-loading"'));
-    for (const label of ['牌局大廳', '排行與走勢', '付款與收款', '個人'])
-      assert.ok(main.includes(label));
+    for (const label of ['牌局大廳', '排行與走勢', '帳本', '個人']) assert.ok(main.includes(label));
     assert.match(html, /class="skeleton-bar/);
     assert.match(html, /role="status" aria-busy="true"/);
     assert.doesNotMatch(html, /<!--initial-loading-->|<p>正在載入/);

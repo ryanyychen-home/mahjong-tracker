@@ -14,8 +14,8 @@ const navigationItems = [
   [
     'payments',
     '/payments',
-    '付款與收款',
-    '<path d="M20 8V5a2 2 0 0 0-2-2L5 6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5"/><path class="nav-icon-detail" d="M21 12h-5v5h5"/>',
+    '帳本',
+    '<rect x="3" y="2" width="18" height="20" rx="2"/><path class="nav-icon-detail" d="M8 4v16M12 8h5M12 12h5"/>',
   ],
   [
     'profile',

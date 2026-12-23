@@ -1,9 +1,34 @@
-import { escapeHtml as esc, playerLink } from './ui.js';
+import { escapeHtml as esc, playerAvatarContent } from './ui.js';
 import { formatMoney } from './money.js';
 import { comparePlayerNames } from './player-name.js';
 import { zelleMarkup } from './zelle.js';
 
-const paymentPlayerLink = (player) => playerLink(player, { showTitle: false });
+const paymentPlayerLink = (player, avatar = false) =>
+  `<span class="payment-player">${avatar ? `<span class="avatar" aria-hidden="true">${playerAvatarContent({ ...player, name: player.name || '未知玩家' })}</span>` : ''}<span class="payment-player-name">${esc(player.name || '未知玩家')}</span></span>`;
+
+export function paymentReminderLabel(until, now = Date.now()) {
+  const minutes = Math.ceil((Number(until) - now) / 60000);
+  if (!(minutes > 0)) return '催款';
+  return `已提醒 · 剩 ${minutes >= 60 ? `${Math.ceil(minutes / 60)} 小時` : `${minutes} 分鐘`}`;
+}
+
+const paymentReminderIcon = (cooling) =>
+  cooling
+    ? '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round"/>'
+    : '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/>';
+
+export function refreshPaymentReminders() {
+  document.querySelectorAll('[data-reminder-until]').forEach((button) => {
+    const label = paymentReminderLabel(button.dataset.reminderUntil);
+    button.querySelector('span').textContent = label;
+    button.title = label;
+    const cooling = Number(button.dataset.reminderUntil) > Date.now();
+    if (button.disabled !== cooling)
+      button.querySelector('svg').innerHTML = paymentReminderIcon(cooling);
+    button.disabled = cooling;
+    button.setAttribute('aria-label', `${button.dataset.reminderRecipient}：${label}`);
+  });
+}
 
 export const paymentMoney = (value) => formatMoney(BigInt(value), false).replace(/^[+−]/, '');
 const balanceMarkup = (value) => {
@@ -19,10 +44,10 @@ export function renderPayments(
 ) {
   view = view === 'plan' ? 'plan' : 'balances';
   const heading =
-    '<h1 class="sr-only">付款與收款</h1>' +
+    '<h1 class="sr-only">帳本</h1>' +
     `<div class="ranking-tabs payment-tabs" data-page-subtabs role="tablist" aria-label="款項檢視">${[
       ['balances', '帳本'],
-      ['plan', '轉帳安排'],
+      ['plan', '結算'],
     ]
       .map(
         ([key, label]) =>
@@ -89,13 +114,12 @@ export function renderPayments(
     const payer = players.get(p.payerId),
       payee = players.get(p.payeeId);
     const canMark = state.admin || p.payerId === me;
+    const contactId = `payment-contact-${p.payerId}-${p.payeeId}`;
     return `<article role="listitem" class="payment-row ${mine(p) ? 'payment-mine' : ''}">
-      <div class="payment-row-main"><div class="payment-parties">${paymentPlayerLink(payer || { id: p.payerId })}<span aria-label="付款給">→</span>${paymentPlayerLink(payee || { id: p.payeeId })}</div><strong class="payment-amount ${directionClass(p.payerId, p.payeeId)}">${paymentMoney(p.amountMicros)}</strong></div>
+      <div class="payment-row-main"><button type="button" class="payment-transfer-toggle" data-payment-contact-toggle aria-expanded="false" aria-controls="${esc(contactId)}"><span class="payment-parties">${paymentPlayerLink(payer || { id: p.payerId }, true)}<span aria-label="付款給">→</span>${paymentPlayerLink(payee || { id: p.payeeId }, true)}</span><strong class="payment-amount ${directionClass(p.payerId, p.payeeId)}">${paymentMoney(p.amountMicros)}</strong></button><div class="payment-row-main-actions">${p.payeeId === me ? `<button type="button" class="payment-reminder" data-reminder-until="${Number(p.reminderAfter) || 0}" data-reminder-recipient="${esc(payer?.name || '付款人')}" data-action="remind-payment" data-payer="${esc(p.payerId)}" aria-label="${p.reminderAfter > Date.now() ? `${esc(payer?.name || '付款人')}：${paymentReminderLabel(p.reminderAfter)}` : `提醒 ${esc(payer?.name || '付款人')} 結清款項`}" title="${p.reminderAfter > Date.now() ? paymentReminderLabel(p.reminderAfter) : '催款'}" ${p.reminderAfter > Date.now() ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${paymentReminderIcon(p.reminderAfter > Date.now())}</svg><span class="sr-only">${paymentReminderLabel(p.reminderAfter)}</span></button>` : ''}${canMark ? `<button type="button" class="primary payment-row-action" data-action="mark-payment" data-payer="${esc(p.payerId)}" data-payee="${esc(p.payeeId)}" aria-label="${p.payerId === me ? '標記已付款' : '管理員標記已付款'}" title="${p.payerId === me ? '標記已付款' : '管理員標記已付款'}">標記已付</button>` : ''}</div></div>
       <div class="payment-row-details">
-        <span class="payment-row-status">${p.payerId === me ? '你需要付款' : p.payeeId === me ? '你將收到' : '待付款'}</span>
-        <span class="profile-zelle">Zelle：${zelleMarkup(payee?.zelle, '尚未填寫，請與收款人確認')}</span>
-        ${p.payeeId === me ? `<button type="button" class="payment-reminder" data-action="remind-payment" data-payer="${esc(p.payerId)}" aria-label="提醒 ${esc(payer?.name || '付款人')} 結清款項" title="${p.reminderAfter > Date.now() ? '24 小時內已提醒' : '提醒付款'}" ${p.reminderAfter > Date.now() ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}
-        ${canMark ? `<button class="primary payment-row-action" data-action="mark-payment" data-payer="${esc(p.payerId)}" data-payee="${esc(p.payeeId)}">${p.payerId === me ? '標記已付款' : '管理員標記已付款'}</button>` : ''}
+        <div class="payment-contact" id="${esc(contactId)}" hidden><div class="profile-zelle">${esc(payee?.name || '收款人')} ${zelleMarkup(payee?.zelle, '尚未填寫 Zelle')}</div></div>
+
       </div>
     </article>`;
   };
@@ -110,9 +134,9 @@ export function renderPayments(
     overview +
     panel +
     `
-    ${me ? `<div class="section-head"><h2>與我有關</h2></div><div class="payment-list" role="list" aria-label="與我有關的付款">${myTransfers.map(row).join('')}</div>${!myTransfers.length ? '<div class="empty">目前沒有與你相關的待付款項。</div>' : ''}` : '<div class="balance">選擇玩家後，你的付款與收款會置頂顯示。<button data-action="payment-profile">選擇玩家</button></div>'}
+    ${me ? `<div class="section-head"><h2>與我有關</h2></div><div class="payment-list payment-transfer-list payment-related-list" role="list" aria-label="與我有關的付款">${myTransfers.map(row).join('')}</div>${!myTransfers.length ? '<div class="empty">目前沒有與你相關的待付款項。</div>' : ''}` : '<div class="balance">選擇玩家後，你的付款與收款會置頂顯示。<button data-action="payment-profile">選擇玩家</button></div>'}
     <div class="section-head"><h2>${me ? '其他待付款項' : '全體轉帳安排'}</h2></div>
-    <div class="payment-list" role="list" aria-label="其他付款">${others.map(row).join('')}</div>
+    <div class="payment-list payment-transfer-list" role="list" aria-label="其他付款">${others.map(row).join('')}</div>
     ${!data.transfers.length ? '<div class="empty">目前所有款項皆已結清，或尚無已結算牌局。</div>' : !others.length ? '<p class="subtle">沒有其他待付款項。</p>' : ''}
     <div class="section-head">
       <h2>付款紀錄</h2>

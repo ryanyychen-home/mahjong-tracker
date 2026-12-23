@@ -62,7 +62,7 @@ test('payment balances, transfers and history hide custom titles and retain play
     const html = renderPayments(data, { playerId: 'a' }, { view });
     for (const p of players) {
       assert.ok(html.includes(p.name));
-      assert.ok(html.includes(`/players/${p.id}`));
+      assert.ok(!html.includes(`/players/${p.id}`));
       assert.ok(!html.includes(p.title));
     }
     assert.doesNotMatch(html, /class="player-title"/);

@@ -44,7 +44,7 @@ test('pending feedback is immediate and restores the original state after failed
 test('inline reveals respect reduced motion, cancel on preference changes, and release listeners', (t) => {
   const motion = new EventTarget();
   motion.matches = false;
-  globalThis.window = { matchMedia: () => motion };
+  globalThis.window = { matchMedia: () => motion, getComputedStyle: () => ({}) };
   t.after(() => delete globalThis.window);
   const animations = [];
   const element = {
@@ -85,36 +85,65 @@ test('inline reveals respect reduced motion, cancel on preference changes, and r
   );
 });
 
-test('restoring open sections does not replay expansion animations', (t) => {
-  globalThis.window = {
-    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-  };
+test('inline details stay open while closing, reverse smoothly and respect reduced motion', (t) => {
+  const motion = new EventTarget();
+  motion.matches = false;
+  globalThis.window = { matchMedia: () => motion, getComputedStyle: () => ({}) };
   t.after(() => delete globalThis.window);
-  const listeners = new Map();
-  const root = { addEventListener: (type, callback) => listeners.set(type, callback) };
-  let animations = 0;
+  let click;
+  const root = {
+    addEventListener: (type, callback) => {
+      if (type === 'click') click = callback;
+    },
+  };
+  const animations = [];
   const details = {
-    open: true,
-    height: 44,
+    open: false,
+    style: { overflow: '' },
     matches: () => true,
     hasAttribute: () => false,
     getBoundingClientRect() {
-      return { height: this.height };
+      return { height: this.open ? 240 : 44 };
     },
-    animate() {
-      animations++;
-      return new EventTarget();
+    animate(frames) {
+      const animation = {
+        frames,
+        cancel() {
+          this.cancelled = true;
+        },
+      };
+      animations.push(animation);
+      return animation;
     },
   };
+  const summary = {
+    parentElement: details,
+    setAttribute() {},
+    getBoundingClientRect: () => ({ height: 44 }),
+  };
+  const event = { target: { closest: () => summary }, preventDefault() {} };
   enableInlineReveals(root);
-  listeners.get('toggle')({ target: details });
-  assert.equal(animations, 0);
-  listeners.get('click')({ target: { closest: () => ({ parentElement: details }) } });
-  details.height = 240;
-  listeners.get('toggle')({ target: details });
-  assert.equal(animations, 1, 'only a user-triggered expansion animates');
-  listeners.get('toggle')({ target: details });
-  assert.equal(animations, 1);
+  assert.equal(animations.length, 0, 'restored sections do not animate');
+  click(event);
+  assert.deepEqual(animations[0].frames, [{ height: '44px' }, { height: '240px' }]);
+  animations[0].onfinish();
+  assert.equal(details.open, true);
+  click(event);
+  assert.equal(details.open, true, 'content remains painted while closing');
+  assert.deepEqual(animations[1].frames, [{ height: '240px' }, { height: '44px' }]);
+  click(event);
+  assert.equal(animations[1].cancelled, true);
+  animations[1].onfinish();
+  assert.equal(details.open, true, 'stale completion cannot close a reopened section');
+  animations[2].onfinish();
+  click(event);
+  animations[3].onfinish();
+  assert.equal(details.open, false);
+  assert.equal(details.style.overflow, '');
+  motion.matches = true;
+  click(event);
+  assert.equal(details.open, true);
+  assert.equal(animations.length, 4, 'reduced motion skips animation');
 });
 
 test('collapsible content masks both directions, reverses from its current height and respects reduced motion', () => {

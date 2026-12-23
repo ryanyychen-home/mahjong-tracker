@@ -17,7 +17,7 @@ export function pushSettingsMarkup() {
   </section>`;
 }
 
-export async function mountPushSettings(container, { api, playerId, toast }) {
+export async function mountPushSettings(container, { api, playerId, playerName = '你', toast }) {
   const disclosure = container.querySelector('[data-push-disclosure]');
   const details = container.querySelector('[data-push-details]');
   if (disclosure && details) enableCollapsible(disclosure, details);
@@ -57,8 +57,6 @@ export async function mountPushSettings(container, { api, playerId, toast }) {
             category: input.dataset.notificationCategory,
             enabled: categoryEnabled,
           });
-          confirmControl(input.closest('label'));
-          toast('通知設定已儲存。');
         } catch (error) {
           input.checked = !categoryEnabled;
           toast(error.message);
@@ -72,7 +70,7 @@ export async function mountPushSettings(container, { api, playerId, toast }) {
       return;
     }
     if (!settings.available) {
-      note.textContent = mobileBrowser ? installationNote : '推播尚未設定。';
+      note.textContent = mobileBrowser ? installationNote : `${playerName}未開啟推播`;
       return;
     }
     function render() {

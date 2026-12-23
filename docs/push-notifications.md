@@ -32,7 +32,7 @@ Category switches are disabled and grayed out when this device is off or cannot 
 new-session broadcast category. Overlapping personal/all-session preferences
 produce one notification. Self-initiated session/result/payment changes are
 excluded. Automatic ranking alerts are personal and may include the admin who
-settled the session. Lock-screen content excludes amounts, Zelle details, and notes.
+settled the session. Automatic notification content excludes amounts, Zelle details, and notes. Manual payment reminders include the verified amount from the current transfer plan.
 
 Ranking alerts use the overall lifetime **points** ranking, including live reports,
 matching the default rankings page. They are evaluated only on settlement against
@@ -42,7 +42,7 @@ Ties share competition ranks. Messages use `排名上升 3 名，到第 5 名` o
 下降 wording; unchanged ranks, dollar rankings, and other statistics do not notify.
 
 Incoming payment rows have a bell for the selected payee only. A confirmation
-queues a reminder to the payer (`UU 提醒你結清款項`) linking to `/payments#plan`.
+queues a reminder to the payer (`UU 提醒你結清 $2.50`) linking to `/payments#plan`.
 The backend revalidates the current plan and selected payee and requires the
 payer's reminder preference and an enabled device. Reminder delivery is queued,
 not guaranteed. Failed validation consumes no cooldown. A persistent, atomic

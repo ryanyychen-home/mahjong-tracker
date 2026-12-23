@@ -8,6 +8,7 @@ const source = readFileSync(new URL('../public/theme.js', import.meta.url), 'utf
 
 function appearance({
   saved = null,
+  savedAccent = null,
   dark = false,
   blocked = false,
   installed = false,
@@ -21,6 +22,14 @@ function appearance({
       if (name === 'aria-pressed') this.pressed = value;
     },
   }));
+  const accentControls = ['purple', 'blue', 'teal', 'green', 'amber', 'rose'].map((choice) => ({
+    dataset: { accentChoice: choice, accentName: choice },
+    pressed: 'false',
+    setAttribute(name, value) {
+      if (name === 'aria-pressed') this.pressed = value;
+    },
+  }));
+  const accentLabel = { textContent: '' };
   const metaColors = ['', ''];
   const metas = metaColors.map((_, index) => ({
     setAttribute: (name, value) => {
@@ -31,6 +40,7 @@ function appearance({
   const windowEvents = new Map();
   const mediaEvents = new Map();
   const storage = new Map(saved ? [['mahjong-appearance', saved]] : []);
+  if (savedAccent !== null) storage.set('mahjong-accent', savedAccent);
   const system = {
     matches: dark,
     addEventListener: (name, fn) => mediaEvents.set(name, fn),
@@ -53,7 +63,14 @@ function appearance({
     },
     document: {
       documentElement: root,
-      querySelectorAll: (selector) => (selector === '[data-theme-choice]' ? controls : metas),
+      querySelectorAll: (selector) =>
+        selector === '[data-theme-choice]'
+          ? controls
+          : selector === '[data-accent-choice]'
+            ? accentControls
+            : selector === '[data-accent-label]'
+              ? [accentLabel]
+              : metas,
       addEventListener: (name, fn) => documentEvents.set(name, fn),
     },
     localStorage: {
@@ -69,6 +86,23 @@ function appearance({
   });
   return {
     root,
+    accentLabel,
+    get accentSelected() {
+      return accentControls.find((button) => button.pressed === 'true')?.dataset.accentChoice;
+    },
+    selectAccent(value) {
+      const button = accentControls.find((control) => control.dataset.accentChoice === value);
+      documentEvents.get('click')({
+        target: { closest: (selector) => (selector === '[data-accent-choice]' ? button : null) },
+      });
+    },
+    otherAccent(value) {
+      windowEvents.get('storage')({ key: 'mahjong-accent', newValue: value });
+    },
+    clearPreferences() {
+      storage.clear();
+      windowEvents.get('storage')({ key: null, newValue: null });
+    },
     displayMode(value) {
       display.matches = value;
       displayChange();
@@ -151,4 +185,43 @@ test('navigation chooses browser top placement or Home Screen placement before f
   assert.equal(appearance({ installed: true }).root.dataset.appDisplay, 'standalone');
   assert.equal(appearance({ iosStandalone: true }).root.dataset.appDisplay, 'standalone');
   assert.equal(appearance({ dark: true }).root.dataset.appDisplay, 'browser');
+});
+
+test('accent preferences default to purple, persist immediately, and remain independent of appearance', () => {
+  const theme = appearance();
+  assert.equal(theme.root.dataset.accent, 'purple');
+  for (const color of ['blue', 'teal', 'green', 'amber', 'rose', 'purple']) {
+    theme.selectAccent(color);
+    assert.equal(theme.root.dataset.accent, color);
+    assert.equal(theme.storage.get('mahjong-accent'), color);
+    assert.equal(theme.accentSelected, color);
+    assert.equal(theme.accentLabel.textContent, color);
+    assert.equal(theme.root.dataset.appearance, 'system');
+  }
+  theme.selectAccent('teal');
+  theme.select('dark');
+  theme.systemDark(false);
+  assert.equal(theme.root.dataset.accent, 'teal');
+  assert.equal(theme.root.dataset.theme, 'dark');
+  assert.equal(appearance({ savedAccent: 'rose', dark: true }).root.dataset.accent, 'rose');
+});
+
+test('accent storage handles invalid values, blocked storage and other browser tabs', () => {
+  assert.equal(appearance({ savedAccent: 'invalid' }).root.dataset.accent, 'purple');
+  const blocked = appearance({ blocked: true, savedAccent: 'blue' });
+  assert.equal(blocked.root.dataset.accent, 'purple');
+  blocked.selectAccent('amber');
+  assert.equal(blocked.root.dataset.accent, 'amber');
+  const theme = appearance({ saved: 'dark', savedAccent: 'teal' });
+  theme.otherAccent('blue');
+  assert.equal(theme.root.dataset.accent, 'blue');
+  assert.equal(theme.root.dataset.theme, 'dark');
+  theme.otherTab('light');
+  assert.equal(theme.root.dataset.accent, 'blue');
+  theme.otherAccent(null);
+  assert.equal(theme.root.dataset.accent, 'purple');
+  theme.selectAccent('rose');
+  theme.clearPreferences();
+  assert.equal(theme.root.dataset.accent, 'purple');
+  assert.equal(theme.root.dataset.appearance, 'system');
 });

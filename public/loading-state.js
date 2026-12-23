@@ -32,7 +32,7 @@ export function pageLoadingPlaceholder(route, hash = '', standalone = false, sta
     label = '牌局詳情';
     content = `<div class="card skeleton-session-detail">${bar('short')}${bar('long', 'skeleton-heading')}${bar('medium')}</div>${tabs(3, true)}${rows(4)}`;
   } else if (route.page === 'payments') {
-    label = '付款與收款';
+    label = '帳本';
     content =
       tabs(2, true) +
       `<div class="skeleton-payment-summary">${bar('medium')}${bar('score')}</div>` +

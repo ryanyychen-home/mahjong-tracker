@@ -6,6 +6,17 @@
 @custom-variant christmas (&:where([data-season='christmas'], [data-season='christmas'] *));
 @custom-variant newyear (&:where([data-season='newyear'], [data-season='newyear'] *));
 
+/* Hide indicators globally without changing scrolling or touch behavior. */
+* {
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 @font-face {
   font-family: 'Huninn';
   src: url('/Huninn-Regular.e2a95d2a13e0ce0c.woff2?v=1') format('woff2');
@@ -70,16 +81,16 @@
     --line: #bfd6c9;
     --mint: #cee9da;
     --rose: #fce7eb;
-    --lavender: #eee7f8;
-    --lavender-hover: #e2d6f2;
-    --lavender-ink: #624780;
+    --lavender: var(--accent-soft-light, #eee7f8);
+    --lavender-hover: var(--accent-hover-light, #e2d6f2);
+    --lavender-ink: var(--accent-ink-light, #624780);
     --peach: #fff0df;
     --peach-ink: #815b27;
     --win: #17603f;
     --loss: #ab2945;
-    --focus: #8b70b0;
-    --ranking-strip: #e0ecff;
-    --ranking-strip-line: #acc7ef;
+    --focus: var(--accent-focus-light, #8b70b0);
+    --ranking-strip: color-mix(in srgb, var(--lavender) 72%, var(--card));
+    --ranking-strip-line: color-mix(in srgb, var(--focus) 75%, var(--line));
     --tile-pattern: url('/mahjong-tiles-light.svg');
     --page-tint: color-mix(in srgb, var(--paper) 50%, transparent);
     --chart-1: #2563eb;
@@ -106,16 +117,16 @@
     --line: #72798f;
     --mint: #3c5b51;
     --rose: #68464f;
-    --lavender: #49465f;
-    --lavender-hover: #595573;
-    --lavender-ink: #e3d9ff;
+    --lavender: var(--accent-soft-dark, #49465f);
+    --lavender-hover: var(--accent-hover-dark, #595573);
+    --lavender-ink: var(--accent-ink-dark, #e3d9ff);
     --peach: #6b5946;
     --peach-ink: #f1d2ae;
     --win: #a4e8bd;
     --loss: #ffb2c1;
-    --focus: #c9b5f2;
-    --ranking-strip: #3d5475;
-    --ranking-strip-line: #7899c5;
+    --focus: var(--accent-focus-dark, #c9b5f2);
+    --ranking-strip: color-mix(in srgb, var(--lavender) 72%, var(--card));
+    --ranking-strip-line: color-mix(in srgb, var(--focus) 75%, var(--line));
     --tile-pattern: url('/mahjong-tiles-dark.svg');
     --page-tint: color-mix(in srgb, var(--paper) 65%, transparent);
     --chart-1: #87b5ff;
@@ -1244,7 +1255,7 @@
   .companion-roles > summary svg {
     @apply size-4 shrink-0 text-lavender-ink transition-transform;
   }
-  .companion-roles[open] > summary svg {
+  .companion-roles[open] > summary:not([aria-expanded='false']) svg {
     @apply rotate-180;
   }
   .companion-role-row {
@@ -1416,9 +1427,9 @@
     @apply mb-3 bg-card p-3 sm:p-4;
   }
   :root[data-theme='dark'] .card.session-detail-card {
-    background-color: #535d7c;
-    border-color: #919fc9;
-    box-shadow: 0 5px 18px #151b352e;
+    background-color: color-mix(in srgb, var(--lavender-hover) 85%, var(--card));
+    border-color: var(--ranking-strip-line);
+    box-shadow: 0 5px 18px rgb(0 0 0 / 18%);
   }
   .session-detail-card .session-title-row {
     @apply mt-2 mb-0;
@@ -1746,7 +1757,7 @@
     @apply min-w-0 flex-1;
   }
   .ranking-player .player-link-name {
-    @apply max-sm:text-xs max-sm:leading-5;
+    @apply font-bold max-sm:text-xs max-sm:leading-5;
   }
   .ranking-player .player-link svg {
     @apply max-sm:hidden;
@@ -2080,11 +2091,52 @@
   .payment-list {
     @apply border-y border-line;
   }
+  .payment-transfer-list {
+    @apply overflow-hidden rounded-2xl border border-line bg-card;
+  }
+  .payment-related-list {
+    @apply border-ranking-strip-line;
+    background-color: color-mix(in srgb, var(--lavender) 18%, var(--card));
+  }
+  .payment-transfer-list .payment-row {
+    @apply px-3 py-2.5;
+  }
+  .payment-transfer-list .payment-mine::before {
+    content: none;
+  }
+  .payment-transfer-list .payment-parties {
+    @apply gap-x-1.5;
+  }
+  .payment-player {
+    @apply inline-flex min-w-0 items-center gap-1;
+  }
+  .payment-player .avatar {
+    @apply size-6 shrink-0;
+  }
+  .payment-player-name {
+    @apply font-bold wrap-anywhere;
+  }
+  .payment-transfer-toggle {
+    @apply m-0 flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-none border-0 bg-transparent p-0 text-left text-ink shadow-none;
+  }
+  .payment-contact:not([hidden]) {
+    @apply min-w-0 flex-1 text-xs leading-5 text-muted;
+  }
+  .payment-contact .profile-zelle {
+    @apply gap-x-1.5;
+  }
+  .payment-contact .zelle-contact > span {
+    @apply font-bold text-ink;
+  }
+  .payment-row-details:empty,
+  .payment-row-details:has(.payment-contact[hidden]):not(:has(.payment-reminder)) {
+    display: none;
+  }
   .payment-list:empty {
     @apply hidden;
   }
   .payment-row {
-    @apply min-w-0 border-b border-line px-1 py-2.5 last:border-b-0 sm:py-3;
+    @apply min-w-0 border-b border-line px-1 py-2 last:border-b-0;
   }
   .payment-mine {
     @apply relative isolate px-2.5;
@@ -2094,7 +2146,22 @@
     @apply pointer-events-none absolute inset-x-0 inset-y-1 -z-10 rounded-xl border border-ranking-strip-line bg-ranking-strip;
   }
   .payment-row-main {
-    @apply flex items-start justify-between gap-3;
+    @apply flex items-center justify-between gap-2;
+  }
+  .payment-row-main-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+  }
+  .payment-row-main-actions .payment-row-action {
+    position: relative;
+    min-height: 32px;
+    margin: 0;
+    padding: 4px 8px;
+    font-size: 11px;
+    line-height: 18px;
+    white-space: nowrap;
   }
   .payment-amount {
     @apply shrink-0 text-base tabular-nums;
@@ -2102,11 +2169,32 @@
   .payment-parties {
     @apply m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-sm leading-6 wrap-anywhere;
   }
+  .payment-parties .player-link-name,
+  .payment-balances .player-link-name {
+    @apply font-bold;
+  }
   .payment-parties a {
     @apply text-lavender-ink hover:underline;
   }
   .payment-row-details {
-    @apply mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted;
+    @apply mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0 text-xs leading-5 text-muted;
+  }
+  .payment-row-details .profile-zelle {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 0;
+    min-width: 0;
+  }
+  .payment-row-details .zelle-contact {
+    vertical-align: middle;
+  }
+  .payment-row-details .zelle-copy {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px;
   }
   .payment-row-status {
     @apply shrink-0;
@@ -2791,6 +2879,14 @@
   .session-game-navigation button {
     @apply m-0 min-h-11 px-3 py-2 text-xs;
   }
+  .player-note-section,
+  .companion-roles {
+    display: flow-root;
+    overflow-anchor: none;
+  }
+  .player-note-section > summary {
+    display: flow-root;
+  }
   .player-note-section {
     @apply mt-3 mb-2;
   }
@@ -2806,7 +2902,7 @@
   .profile-notes-chevron {
     @apply size-5 shrink-0 text-lavender-ink transition-transform;
   }
-  .player-note-section[open] .profile-notes-chevron {
+  .player-note-section[open] > summary:not([aria-expanded='false']) .profile-notes-chevron {
     @apply rotate-180;
   }
   .player-note-section + .section-head {
@@ -4017,10 +4113,10 @@
   @apply mt-4 border-t border-line pt-3 text-xs text-muted;
 }
 .payment-reminder {
-  @apply ml-auto grid size-9 min-h-9 shrink-0 place-items-center rounded-full p-1.5;
+  @apply relative m-0 inline-flex size-8 min-h-8 shrink-0 items-center justify-center rounded-full p-1.5;
 }
 .payment-reminder svg {
-  @apply size-5;
+  @apply size-4 shrink-0;
 }
 .notification-group:disabled {
   @apply opacity-50;
@@ -4181,6 +4277,7 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
     .profile-name-edit,
     .close,
     .payment-reminder,
+    .payment-row-main-actions .payment-row-action,
     .announcement-dismiss,
     .push-test-button,
     .session-score-action,
@@ -4726,6 +4823,9 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
 :is(.app-icon-options, .chart-range-presets).has-sliding-indicator > button {
   background: transparent;
 }
+.app-icon-options.has-sliding-indicator > button {
+  border-color: transparent;
+}
 :is(.app-icon-options, .chart-range-presets) > .tab-selection-indicator {
   background: var(--lavender);
 }
@@ -4933,5 +5033,138 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
     display: none;
     width: 0;
     height: 0;
+  }
+}
+
+/* User accents replace the primary purple tokens, independently of appearance and season. */
+@layer base {
+  :root[data-accent='purple'],
+  [data-accent-choice='purple'] {
+    --accent-swatch: #8b70b0;
+    --accent-soft-light: #eee7f8;
+    --accent-hover-light: #e2d6f2;
+    --accent-ink-light: #624780;
+    --accent-focus-light: #8b70b0;
+    --accent-soft-dark: #49465f;
+    --accent-hover-dark: #595573;
+    --accent-ink-dark: #e3d9ff;
+    --accent-focus-dark: #c9b5f2;
+  }
+  :root[data-accent='blue'],
+  [data-accent-choice='blue'] {
+    --accent-swatch: #477ab7;
+    --accent-soft-light: #e5efff;
+    --accent-hover-light: #d2e3fa;
+    --accent-ink-light: #245b94;
+    --accent-focus-light: #286caf;
+    --accent-soft-dark: #364c68;
+    --accent-hover-dark: #435e7f;
+    --accent-ink-dark: #bbd9ff;
+    --accent-focus-dark: #9fc6fc;
+  }
+  :root[data-accent='teal'],
+  [data-accent-choice='teal'] {
+    --accent-swatch: #377f75;
+    --accent-soft-light: #dcf1ed;
+    --accent-hover-light: #c8e5df;
+    --accent-ink-light: #1d625b;
+    --accent-focus-light: #317d73;
+    --accent-soft-dark: #345750;
+    --accent-hover-dark: #406c64;
+    --accent-ink-dark: #b4eee2;
+    --accent-focus-dark: #85d2c0;
+  }
+  :root[data-accent='green'],
+  [data-accent-choice='green'] {
+    --accent-swatch: #65834b;
+    --accent-soft-light: #e5f0dd;
+    --accent-hover-light: #d2e4c7;
+    --accent-ink-light: #3f652c;
+    --accent-focus-light: #5d7e47;
+    --accent-soft-dark: #43563b;
+    --accent-hover-dark: #506945;
+    --accent-ink-dark: #cee9b8;
+    --accent-focus-dark: #a8cc8b;
+  }
+  :root[data-accent='amber'],
+  [data-accent-choice='amber'] {
+    --accent-swatch: #a07935;
+    --accent-soft-light: #f8eddb;
+    --accent-hover-light: #f0dfbf;
+    --accent-ink-light: #79551b;
+    --accent-focus-light: #967126;
+    --accent-soft-dark: #5f5037;
+    --accent-hover-dark: #6f5e40;
+    --accent-ink-dark: #f4dbab;
+    --accent-focus-dark: #dfbe7f;
+  }
+  :root[data-accent='rose'],
+  [data-accent-choice='rose'] {
+    --accent-swatch: #b36487;
+    --accent-soft-light: #f8e5ec;
+    --accent-hover-light: #efd1dd;
+    --accent-ink-light: #8c3e5b;
+    --accent-focus-light: #a05272;
+    --accent-soft-dark: #61414f;
+    --accent-hover-dark: #755065;
+    --accent-ink-dark: #f8c7dd;
+    --accent-focus-dark: #eaacc9;
+  }
+}
+
+@layer components {
+  .accent-settings {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .accent-settings > span {
+    flex-shrink: 0;
+  }
+  .accent-settings small {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+  }
+  .accent-options {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+  }
+  .accent-options button {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+  }
+  .accent-swatch {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-swatch);
+    color: #fff;
+  }
+  .accent-swatch svg {
+    width: 16px;
+    height: 16px;
+    visibility: hidden;
+  }
+  .accent-options [aria-pressed='true'] .accent-swatch {
+    outline: 2px solid var(--lavender-ink);
+    outline-offset: 3px;
+  }
+  .accent-options [aria-pressed='true'] svg {
+    visibility: visible;
   }
 }

@@ -8,10 +8,10 @@ A mobile-friendly mahjong tracker in Traditional Chinese for recording results, 
 
 - **牌局大廳** — Join sessions, enter net points, participation, and optional 心得 notes, and browse settled history.
 - **排行與走勢** — Compare total points, points per game, and cumulative trends.
-- **付款與收款** — View outstanding USD balances and a payment plan that minimizes transfers. Zero balances appear in a separate table.
+- **帳本** — View outstanding USD balances and a payment plan that minimizes transfers. Zero balances appear in a separate table.
 - **個人** — Review your results and history, and edit your photo, name, 稱號 tag (up to 7 characters), and Zelle details from the pencil on your profile card.
 
-Home Screen apps use bottom navigation, with page-level subtabs directly above it. Browsers keep navigation at the top. The header gear opens personal settings; holding it opens admin access. Settings include light/system/dark appearance and a collapsible notifications section whose overall switch stays visible.
+Home Screen apps use bottom navigation, with page-level subtabs directly above it. Browsers keep navigation at the top. The header gear opens personal settings; holding it opens admin access. Settings include light/system/dark appearance, six primary accent colors saved on the device, and a collapsible notifications section whose overall switch stays visible.
 
 Players can remove their own results before settlement and leave a session once they have no result recorded. They can rejoin later.
 

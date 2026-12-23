@@ -282,7 +282,7 @@ test('phone browser setup copy differs from desktop browsers and installed apps'
     await mountPushSettings(container, { api: async () => ({ available: false }), playerId: 'me' });
     const text = container.querySelector('[data-push-status]').textContent;
     if (mobileMessage) assert.equal(text, '加入主畫面以啟用通知。');
-    else assert.equal(text, '推播尚未設定。');
+    else assert.equal(text, '你未開啟推播');
     dom.window.close();
   }
 });
