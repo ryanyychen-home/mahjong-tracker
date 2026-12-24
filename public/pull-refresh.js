@@ -88,6 +88,7 @@ export function enablePullToRefresh(
     (event) => {
       if (busy) return;
       if (gesture) reset();
+      if (event.defaultPrevented) return;
       if (event.touches.length === 1) suppressClickUntil = 0;
       if (event.touches.length !== 1 || !atTop() || !canRefresh() || blockedTarget(event.target))
         return;

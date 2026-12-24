@@ -5,6 +5,7 @@ import { enableFieldValidation } from './field-validation.js';
 import { enableHistoryDisclosure, enableFloatingHistoryCollapse } from './history-disclosure.js';
 import { enableDialogScrollLock } from './dialog-scroll-lock.js';
 import { enableScrollSnowDimming } from './scroll-snow.js';
+import { enableEdgeNavigationGuard } from './edge-navigation.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
@@ -192,6 +193,7 @@ async function refresh({ manual = false, resume = false } = {}) {
   if (resume && (!pageReady || refreshingApp || refreshBlocked())) return;
   const previousState = state;
   const request = resume ? stateRequest : ++stateRequest;
+  const requestPath = location.pathname + location.search;
   const onPayments = resolveRoute(location.pathname).page === 'payments';
   const [nextState, payments] = await Promise.all([
     api('state'),
@@ -202,7 +204,14 @@ async function refresh({ manual = false, resume = false } = {}) {
         )
       : null,
   ]);
-  if (request !== stateRequest || (manual && refreshBlocked())) return;
+  // History traversal can change the URL before popstate starts the next visit.
+  // Request order alone cannot identify an obsolete response in that interval.
+  if (
+    request !== stateRequest ||
+    requestPath !== location.pathname + location.search ||
+    (manual && refreshBlocked())
+  )
+    return;
   if (resume && (state !== previousState || document.hidden || refreshBlocked())) return;
   nextState.players.sort(comparePlayerNames);
   if (resume && !payments && JSON.stringify(nextState) === JSON.stringify(previousState))
@@ -352,6 +361,7 @@ async function refreshApp() {
   }
 }
 enablePullToRefresh(document, window, refreshApp);
+enableEdgeNavigationGuard(document, window);
 enablePokerPortal();
 function appearanceSettings() {
   const selected = document.documentElement.dataset.appearance || 'system';
@@ -1832,6 +1842,7 @@ async function visitPage({ focusHeading = false } = {}) {
     history.replaceState(history.state, '', '/rankings#total');
   const route = resolveRoute(location.pathname);
   if (route.page === 'sessions') seasonalGreeting.prepare();
+  const visitPath = location.pathname + location.search;
   const lobbyHistory = $('.session-history');
   if (lobbyHistory)
     lobbyHistoryExpanded =
@@ -1861,14 +1872,25 @@ async function visitPage({ focusHeading = false } = {}) {
   }
   scrollToPage();
   try {
-    if (!(await refresh()) || visit !== pageVisit) return;
+    if (
+      !(await refresh()) ||
+      visit !== pageVisit ||
+      visitPath !== location.pathname + location.search
+    )
+      return;
     const heading = $('#app h1');
     if (focusHeading && heading && !location.hash) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
   } catch (error) {
-    if (visit !== pageVisit || pageReady || route.page === 'install') return;
+    if (
+      visit !== pageVisit ||
+      visitPath !== location.pathname + location.search ||
+      pageReady ||
+      route.page === 'install'
+    )
+      return;
     renderMainContent(
       $('#app'),
       nav(route.page === 'player' ? null : route.section) +
