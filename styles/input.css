@@ -883,12 +883,6 @@
     fill: var(--paper);
     stroke: var(--paper);
   }
-  /* Suppress horizontal boundary navigation where supported by installed WebKit.
-     Keep vertical scrolling, pull-to-refresh and browser navigation unchanged. */
-  :root[data-app-display='standalone'],
-  :root[data-app-display='standalone'] body {
-    overscroll-behavior-x: none;
-  }
   :root[data-app-display='standalone'] {
     --main-bar-height: 76px;
     --page-subtab-height: 0px;

@@ -1620,9 +1620,6 @@
     fill: var(--paper);
     stroke: var(--paper);
   }
-  :root[data-app-display='standalone'], :root[data-app-display='standalone'] body {
-    overscroll-behavior-x: none;
-  }
   :root[data-app-display='standalone'] {
     --main-bar-height: 76px;
     --page-subtab-height: 0px;

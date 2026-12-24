@@ -102,6 +102,10 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
     db.close();
   });
   const origin = `http://127.0.0.1:${server.address().port}`;
+  const robots = await fetch(origin + '/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get('content-type'), /^text\/plain; charset=utf-8$/);
+  assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
   for (const path of [
     '/',
     '/sessions',
