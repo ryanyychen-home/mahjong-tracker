@@ -4997,6 +4997,12 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
 }
 
 @layer components {
+  .header-settings,
+  .header-settings * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
   .header-settings {
     display: grid;
     place-items: center;
