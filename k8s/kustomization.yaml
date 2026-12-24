@@ -7,4 +7,4 @@ resources:
 # Updated by the release workflow only after the image is published and smoke-tested.
 images:
   - name: ghcr.io/ryanyychen-home/mahjong-tracker
-    digest: sha256:4a689868c6aa615821d9c9b3fb7b4e30686c2461b1f930bfd822f342e31ed066
+    digest: sha256:62d180eddc809463bfcb79c5db56e4f43a1357dd55f949ca72a945f851608b56
