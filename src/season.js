@@ -5,7 +5,7 @@ export function seasonConfig(mode = seasonalMode) {
   if (!['default', 'christmas', 'newyear'].includes(mode))
     throw new Error('APP_SEASON must be default, christmas or newyear');
   const suffix =
-    mode === 'christmas' ? '_christmas.png?v=2' : mode === 'newyear' ? '_newyear.png?v=1' : '.png';
+    mode === 'christmas' ? '_christmas.png?v=2' : mode === 'newyear' ? '_newyear.png?v=2' : '.png';
   return Object.freeze({
     mode,
     logo: `/logo${suffix}`,

@@ -129,7 +129,8 @@ test('New Year uses the English greeting and shares the non-blocking lifecycle',
   const f = fixture('newyear');
   f.doc.querySelector('h1').innerHTML = seasonalGreetingContent('newyear');
   assert.equal(f.doc.querySelector('h1').textContent, 'Happy New Year!');
-  assert.ok(f.doc.querySelector('.welcome-greeting-fireworks'));
+  assert.ok(f.doc.querySelector('.welcome-greeting-ornament[aria-hidden="true"]'));
+  assert.equal(f.doc.querySelector('.welcome-greeting-fireworks'), null);
   assert.equal(f.doc.querySelector('.greeting-english').textContent, 'Happy New Year!');
   assert.doesNotMatch(f.doc.body.innerHTML, /聖誕/);
   f.greeting.sync();

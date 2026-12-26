@@ -22,9 +22,14 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import sharp from 'sharp';
+import { seasonConfig } from '/app/src/season.js';
 assert.equal(process.getuid(), 1000);
 const origin = 'http://127.0.0.1:3000';
 const publicRoot = '/app/public';
+const activeSeason = seasonConfig().mode;
+const home = await (await fetch(origin + '/sessions')).text();
+assert.ok(home.includes(`data-season="${activeSeason}"`));
+console.log(`Packaged startup theme: ${activeSeason}`);
 function publicFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);

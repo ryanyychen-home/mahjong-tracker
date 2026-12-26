@@ -1,4 +1,5 @@
 import { titleColor } from './title-colors.js';
+import { textAccentColor } from './avatar-color.js';
 
 export const escapeHtml = (value) =>
   String(value ?? '').replace(
@@ -42,8 +43,9 @@ export function playerLink(player, { avatar = false, showTitle = true } = {}) {
   return `<a class="player-link" href="/players/${escapeHtml(player.id)}" title="查看${escapeHtml(player.name)}的玩家頁面">${icon}<span class="player-link-name">${escapeHtml(player.name)}${showTitle ? playerTitle(player) : ''}</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 4 4 4-4 4"/></svg></a>`;
 }
 
-export function playerAvatarContent({ id, name, avatarVersion }) {
-  if (!avatarVersion) return escapeHtml(name.slice(0, 1));
+export function playerAvatarContent({ id, name = '', avatarVersion }) {
+  if (!avatarVersion)
+    return `<span class="avatar-fallback" data-avatar-accent="${textAccentColor(name)}">${escapeHtml(Array.from(name.trim())[0] || '?')}</span>`;
   return `<img src="/api/avatars/${encodeURIComponent(id)}?v=${encodeURIComponent(avatarVersion)}" alt="" />`;
 }
 

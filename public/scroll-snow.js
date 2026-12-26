@@ -1,4 +1,4 @@
-// Keep weather running, but lower its visual weight while the page is moving.
+// Keep seasonal background effects running, but dim their layers during page movement.
 export function enableScrollSnowDimming(doc = document) {
   const view = doc.defaultView;
   const root = doc.documentElement;

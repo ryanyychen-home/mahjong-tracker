@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1248" height="1352" viewBox="0 0 1248 1352">
-  <title>Winter New Year fireworks, midnight clock and streamers</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="2080" viewBox="0 0 960 2080">
+  <title>Spaced New Year fireworks, midnight clocks and opening confetti balls</title>
   <defs>
     <radialGradient id="core">
       <stop stop-color="#fffdf5" />
@@ -40,53 +40,74 @@
       <use
         href="#rays0"
         fill="none"
-        stroke="var(--burst-color,url(#ray0))"
+        stroke="currentColor"
         stroke-width="1.05"
         stroke-linecap="round"
       />
       <use
         href="#rays1"
         fill="none"
-        stroke="var(--burst-color,url(#ray1))"
+        stroke="currentColor"
         stroke-width="1.05"
         stroke-linecap="round"
       />
       <use
         href="#rays2"
         fill="none"
-        stroke="var(--burst-color,url(#ray2))"
+        stroke="currentColor"
         stroke-width="1.05"
         stroke-linecap="round"
       />
       <circle r="1.8" fill="#fffdf5" />
     </g>
+    <g id="confetti-ball" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Opaque shell halves cover the ribbons before the shared ambient fade. -->
+      <g fill="none" stroke-width="3">
+        <path d="M-6 14C-24 34 15 38-4 57S-13 77-3 91" stroke="#8a39b5" />
+        <path d="M5 14C25 34-13 49 8 69S17 85 10 98" stroke="#92703b" />
+        <path d="M16 12Q34 30 22 45T26 69" stroke="#086aa8" />
+      </g>
+      <path d="M0-47v17" fill="none" stroke="#92703b" stroke-width="2" />
+      <path
+        d="M0-28C-17-29-30-17-30-1c0 13 10 23 23 25C-3 13-1-7 0-28Z"
+        transform="rotate(10 0 -28)"
+        fill="#8a39b5"
+        stroke="#92703b"
+        stroke-width="2"
+      />
+      <path
+        d="M0-28C17-29 30-17 30-1c0 13-10 23-23 25C3 13 1-7 0-28Z"
+        transform="rotate(-10 0 -28)"
+        fill="#086aa8"
+        stroke="#92703b"
+        stroke-width="2"
+      />
+      <path d="m-25 48 4 6m48 0-4 5" fill="none" stroke="#92703b" stroke-width="3" />
+    </g>
+    <g id="midnight-clock" fill="none" stroke="#92703b" stroke-linecap="round">
+      <circle r="40" stroke-width="3" />
+      <path d="M0 0v-22" stroke-width="4" />
+      <path d="M0 0v-29" stroke-width="2.5" />
+      <path d="M0-40v6m40 34h-6M0 40v-6m-40-34h6" stroke-width="2.5" />
+      <circle r="2.5" fill="#92703b" stroke="none" />
+    </g>
   </defs>
-  <g opacity=".2">
-    <use href="#bloom" style="--burst-color: #9b28ca" transform="translate(290 160) scale(1.1)" />
-    <use
-      href="#bloom"
-      style="--burst-color: #086aa8"
-      transform="translate(1030 520) scale(1.1) rotate(22)"
-    />
-    <use
-      href="#bloom"
-      style="--burst-color: #d44b05"
-      transform="translate(700 1130) scale(.85) rotate(-15)"
-    />
-    <g fill="none" stroke="#ad8847" stroke-width="2.5" stroke-linecap="round">
-      <circle cx="165" cy="775" r="35" />
-      <path d="M165 749v26l-2-22M165 740v5m35 30h-5m-30 35v-5m-35-30h5" />
-      <path d="M560 235c-26 20 36 30 10 49s-27 17-9 30M385 650c-27 9 21 27 5 37s-18 23-3 31" />
+  <!-- Two tile rows preserve spacing while alternating the confetti-ball directions. -->
+  <g id="newyear-row">
+    <g opacity=".2">
+      <use href="#bloom" color="#8a39b5" transform="translate(270 165) scale(.8)" />
+      <use href="#bloom" color="#c15b14" transform="translate(260 735) scale(.8) rotate(-15)" />
     </g>
-    <g fill="#9f9587">
-      <path d="m720 170 4 11 12 1-9 8 3 12-10-7-10 7 3-12-9-8 12-1Z" />
-      <path d="m335 905 3 8 9 1-7 6 2 9-7-5-8 5 2-9-6-6 9-1Z" />
+    <g opacity=".28">
+      <use href="#midnight-clock" transform="translate(500 310) rotate(-18)" />
+      <use href="#midnight-clock" transform="translate(650 780) rotate(24)" />
     </g>
-    <g fill="#ad8847">
-      <circle cx="450" cy="85" r="4" />
-      <circle cx="830" cy="880" r="4" />
-      <rect x="90" y="345" width="5" height="14" rx="2" transform="rotate(25 90 345)" />
-      <rect x="540" y="530" width="5" height="13" rx="2" transform="rotate(-24 540 530)" />
-    </g>
+  </g>
+  <use href="#newyear-row" transform="translate(0 1040)" />
+  <g opacity=".28">
+    <use href="#confetti-ball" transform="translate(110 380) rotate(14)" />
+    <use href="#confetti-ball" transform="translate(780 430) rotate(-22)" />
+    <use href="#confetti-ball" transform="translate(110 1420) rotate(-22)" />
+    <use href="#confetti-ball" transform="translate(780 1470) rotate(14)" />
   </g>
 </svg>

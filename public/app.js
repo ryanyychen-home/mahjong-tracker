@@ -5,6 +5,7 @@ import { enableFieldValidation } from './field-validation.js';
 import { enableHistoryDisclosure, enableFloatingHistoryCollapse } from './history-disclosure.js';
 import { enableDialogScrollLock } from './dialog-scroll-lock.js';
 import { enableScrollSnowDimming } from './scroll-snow.js';
+import { enableNewYearFireworksBounds } from './newyear-fireworks.js';
 import { enableEdgeNavigationGuard } from './edge-navigation.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
@@ -428,7 +429,7 @@ function settingsContent(notificationSettings) {
         ${[
           ['default', '預設', '/logo.png'],
           document.documentElement.dataset.season === 'newyear'
-            ? ['theme', '新年', '/logo_newyear.png?v=1']
+            ? ['theme', '新年', '/logo_newyear.png?v=2']
             : ['theme', '聖誕', '/logo_christmas.png?v=2'],
         ]
           .map(
@@ -1977,6 +1978,7 @@ enableHistoryDisclosure(document);
 enableFloatingHistoryCollapse(document);
 enableDialogScrollLock(document);
 enableScrollSnowDimming(document);
+enableNewYearFireworksBounds(document);
 enableTabIndicators(document);
 $('#modal').addEventListener('cancel', (event) => {
   // File inputs bubble their own cancel event through the dialog.

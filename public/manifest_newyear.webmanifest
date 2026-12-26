@@ -10,25 +10,25 @@
   "theme_color": "#d3e7dc",
   "icons": [
     {
-      "src": "/icon-192_newyear.png?v=1",
+      "src": "/icon-192_newyear.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512_newyear.png?v=1",
+      "src": "/icon-512_newyear.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable-192_newyear.png?v=1",
+      "src": "/icon-maskable-192_newyear.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icon-maskable-512_newyear.png?v=1",
+      "src": "/icon-maskable-512_newyear.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

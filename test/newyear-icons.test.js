@@ -55,7 +55,7 @@ test('New Year manifest preserves app identity and references a complete icon se
   assert.equal(seasonal.start_url, original.start_url);
   assert.equal(seasonal.icons.length, 4);
   for (const icon of seasonal.icons) {
-    assert.match(icon.src, /_newyear\.png\?v=1$/);
+    assert.match(icon.src, /_newyear\.png\?v=2$/);
     const meta = await sharp(
       await readFile(new URL(icon.src.slice(1).split('?')[0], root)),
     ).metadata();

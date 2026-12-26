@@ -54,7 +54,7 @@ function boot(saved, season = 'christmas') {
 test('default/theme icon choices persist per player and choose the active season artwork', () => {
   for (const [season, version] of [
     ['christmas', 2],
-    ['newyear', 1],
+    ['newyear', 2],
   ]) {
     const env = boot(undefined, season);
     assert.deepEqual(
@@ -94,7 +94,7 @@ test('legacy seasonal preferences migrate to theme and follow the next seasonal 
     assert.equal(env.storage.get('mahjong-app-icon:a'), 'theme');
     env.document.documentElement.dataset.season = 'newyear';
     env.events.DOMContentLoaded();
-    assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2_newyear.png?v=1');
+    assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2_newyear.png?v=2');
     assert.equal(env.manifest.attrs.href, '/manifest_newyear.webmanifest');
   }
 });
@@ -109,7 +109,7 @@ test('cross-tab preference updates can restore default artwork without stale pat
   env.events.storage({ key: 'mahjong-app-icon:a', newValue: 'default' });
   assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2.png');
   env.events.storage({ key: 'mahjong-app-icon:a', newValue: 'theme' });
-  assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2_newyear.png?v=1');
+  assert.equal(env.icons[0].attrs.href, '/apple-touch-icon-v2_newyear.png?v=2');
   assert.equal(boot('invalid').document.documentElement.dataset.appIcon, 'default');
 });
 

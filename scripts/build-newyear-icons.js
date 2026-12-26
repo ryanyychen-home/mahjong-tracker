@@ -99,7 +99,7 @@ await writeFile(
   ),
 );
 const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', root), 'utf8'));
-for (const icon of manifest.icons) icon.src = icon.src.replace('.png', '_newyear.png?v=1');
+for (const icon of manifest.icons) icon.src = icon.src.replace('.png', '_newyear.png?v=2');
 await writeFile(
   new URL('manifest_newyear.webmanifest', root),
   JSON.stringify(manifest, null, 2) + '\n',

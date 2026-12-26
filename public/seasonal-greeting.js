@@ -76,7 +76,7 @@ export function createSeasonalGreeting(
 
 export function seasonalGreetingContent(mode) {
   if (mode === 'newyear')
-    return '<span class="greeting-english"><span>Happy</span> <span>New Year!</span></span><i class="welcome-greeting-fireworks"></i>';
+    return '<span class="greeting-english"><span>Happy</span> <span>New Year!</span></span><i class="welcome-greeting-ornament" aria-hidden="true"></i>';
   if (mode === 'christmas')
     return '<span class="greeting-english"><span>Merry</span> <span>Xmas</span></span><i>✦</i>';
   return '';

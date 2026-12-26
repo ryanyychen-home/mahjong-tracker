@@ -21,7 +21,7 @@
     const season = document.documentElement.dataset.season;
     const seasonal = ['christmas', 'newyear'].includes(season) && selected === 'theme';
     const effective = seasonal ? 'theme' : 'default';
-    const version = season === 'christmas' ? 2 : 1;
+    const version = 2;
     document.documentElement.dataset.appIcon = effective;
     for (const link of document.querySelectorAll(
       'link[rel="icon"], link[rel="apple-touch-icon"]',
