@@ -1376,6 +1376,9 @@ function playerStats(id, rows) {
           <div class="compact-profile-name">
             <div>
               <h2>${esc(p.name)}</h2>
+              ${id === state.playerId
+                ? `<button type="button" class="profile-edit-button" data-edit-personal-profile aria-label="編輯個人資料" title="編輯個人資料">${pencilIcon}</button>`
+                : ''}
               <span class="profile-rank">${rank ? `#${rank}` : '—'}</span>
             </div>
             ${p.title
@@ -1414,9 +1417,6 @@ function playerStats(id, rows) {
           ${currentStreakMarkup(playerCurrentStreak(state, id, 'game'))}
         </strong>
       </div>
-      ${id === state.playerId
-        ? `<button type="button" class="profile-edit-button" data-edit-personal-profile aria-label="編輯個人資料" title="編輯個人資料">${pencilIcon}</button>`
-        : ''}
     </section>
     <section class="profile-records" aria-label="最高紀錄">
       <h2>最高紀錄</h2>

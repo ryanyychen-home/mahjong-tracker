@@ -60,17 +60,13 @@ export function enablePullToRefresh(
     }, SETTLE_MS);
   };
   const blockedTarget = (target) => {
+    if (target.closest('input,textarea,select,label,form,[contenteditable]')) return true;
+    // Content controls still support vertical pulls. Only claim a downward drag;
+    // ordinary taps work, and claimed gestures suppress the resulting click.
+    // Keep navigation outside page content out of the refresh gesture.
     if (
-      target.closest(
-        'input,textarea,select,label,summary,form,[contenteditable],[data-quote-viewport]',
-      )
-    )
-      return true;
-    // Cards use stretched links across their full surface. Let a vertical pull
-    // start there (including card actions); claimed gestures suppress the tap.
-    if (
-      target.closest('button,a,[role="button"]') &&
-      !target.closest('.session-card,.history-card')
+      target.closest('button,a,summary,[role="button"]') &&
+      !target.closest('#app,.session-card,.history-card')
     )
       return true;
     for (let el = target; el && el !== doc.body && el !== root; el = el.parentElement) {

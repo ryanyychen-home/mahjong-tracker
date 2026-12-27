@@ -227,12 +227,12 @@ test('errors recover and listener cleanup prevents future gesture handling', asy
   assert.equal(f.calls(), 1);
 });
 
-test('pulls can start on stretched session links and card actions without stealing taps', async () => {
+test('pulls can start on cards and profile controls without stealing taps', async () => {
   const dom = new JSDOM(
-    `<article class="session-card"><h3><a href="/sessions/one"><span>Session</span></a></h3><button>Join</button></article><article class="history-card"><a href="/sessions/two">History</a><button class="session-status-action">Settled</button></article>`,
+    `<article class="session-card"><h3><a href="/sessions/one"><span>Session</span></a></h3><button>Join</button></article><article class="history-card"><a href="/sessions/two">History</a><button class="session-status-action">Settled</button></article><main id="app"><section class="compact-profile"><button data-edit-personal-profile><svg><path/></svg></button></section><a class="player-link" href="/players/one">Player</a><details><summary><span>Companions</span></summary></details><section data-quote-viewport><a href="/sessions/quote">Quote</a></section></main>`,
   );
   for (const target of dom.window.document.querySelectorAll(
-    'a span, .session-card button, .history-card a, .history-card button',
+    'a span, .session-card button, .history-card a, .history-card button, #app button path, #app .player-link, #app summary span, [data-quote-viewport] a',
   )) {
     const f = fixture();
     f.event('touchstart', 0, { target });
@@ -249,7 +249,7 @@ test('pulls can start on stretched session links and card actions without steali
     assert.equal(
       f.event('click', 120, { target, detail: 1 }).prevented,
       true,
-      'the pull must not navigate or activate a card action',
+      'the pull must not navigate, open an editor or toggle a disclosure',
     );
     f.event('touchstart', 0, { target });
     f.event('touchend', 0, { target });
@@ -262,9 +262,9 @@ test('pulls can start on stretched session links and card actions without steali
   }
 });
 
-test('card pulls preserve horizontal gestures, form controls and nested scrolling', async () => {
+test('content pulls preserve horizontal gestures, form controls and nested scrolling', async () => {
   const dom = new JSDOM(
-    `<article class="history-card"><a href="/sessions/one">Session</a><form><input value="score"></form><div class="scroll"><span>Scrollable content</span></div></article><a class="outside" href="/rankings">Rankings</a>`,
+    `<main id="app"><article class="history-card"><a href="/sessions/one">Session</a><form><input value="score"><button>Save</button></form><div class="scroll"><span>Scrollable content</span></div><textarea></textarea><select><option>One</option></select><div contenteditable="true">Name</div></article></main><a class="outside" href="/rankings">Rankings</a><summary class="outside">Navigation</summary>`,
   );
   const doc = dom.window.document;
   const f = fixture();
@@ -280,8 +280,12 @@ test('card pulls preserve horizontal gestures, form controls and nested scrollin
   Object.defineProperties(scroller, { scrollHeight: { value: 200 }, clientHeight: { value: 100 } });
   for (const target of [
     doc.querySelector('input'),
+    doc.querySelector('form button'),
+    doc.querySelector('textarea'),
+    doc.querySelector('select'),
+    doc.querySelector('[contenteditable]'),
     doc.querySelector('.scroll span'),
-    doc.querySelector('.outside'),
+    ...doc.querySelectorAll('.outside'),
   ]) {
     f.event('touchstart', 0, { target });
     assert.equal(f.event('touchmove', 120, { target }).prevented, false);

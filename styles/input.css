@@ -5060,22 +5060,16 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
 }
 
 @layer components {
-  .compact-profile[data-editable-player] {
-    position: relative;
-  }
-  .compact-profile[data-editable-player] .compact-profile-streak {
-    padding-right: 36px;
-  }
   .profile-edit-button {
-    position: absolute;
-    right: 6px;
-    bottom: 3px;
-    display: grid;
+    display: inline-grid;
+    align-self: center;
+    flex-shrink: 0;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
-    padding: 10px;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    margin-block: -4px;
+    padding: 6px;
     border: 0;
     background: transparent;
     color: var(--lavender-ink);
