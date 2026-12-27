@@ -12,9 +12,13 @@ export function mountSessionScoreRail(section) {
   let frame = 0;
   let moving = false;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  function setMoving(value) {
+    moving = value;
+    rail.dataset.transitioning = String(value);
+  }
   function position() {
     cancelAnimationFrame(frame);
-    moving = false;
+    setMoving(false);
     const width = rail.clientWidth;
     if (!width) return;
     const player = Math.min(192, width * 0.36);
@@ -48,11 +52,11 @@ export function mountSessionScoreRail(section) {
     const start = rail.scrollLeft;
     const target = next ? offset : 0;
     if (motion.matches) {
-      moving = false;
       rail.scrollLeft = target;
+      setMoving(false);
       return;
     }
-    moving = true;
+    setMoving(true);
     const duration =
       parseFloat(getComputedStyle(rail).getPropertyValue('--score-switch-duration')) || 280;
     const began = performance.now();
@@ -60,7 +64,7 @@ export function mountSessionScoreRail(section) {
       const progress = Math.min(1, (now - began) / duration);
       rail.scrollLeft = start + (target - start) * (1 - (1 - progress) ** 3);
       if (progress < 1) frame = requestAnimationFrame(step);
-      else moving = false;
+      else setMoving(false);
     }
     frame = requestAnimationFrame(step);
   }
@@ -79,6 +83,7 @@ export function mountSessionScoreRail(section) {
     toggle,
     dispose() {
       cancelAnimationFrame(frame);
+      setMoving(false);
       observer.disconnect();
       motion.removeEventListener('change', position);
       rail.removeEventListener('scroll', boundScroll);

@@ -6044,6 +6044,9 @@
   .session-score-table {
     width: var(--rail-total, 100%);
   }
+  .session-score-rail[data-expanded='true']:not([data-transitioning='true']) .session-score-table tr > :nth-child(n + 2):nth-child(-n + 4), .session-score-rail[data-expanded='false']:not([data-transitioning='true']) .session-score-table tr > :nth-child(n + 5) {
+    visibility: hidden;
+  }
   .session-score-table .rail-player {
     width: var(--rail-player);
   }
