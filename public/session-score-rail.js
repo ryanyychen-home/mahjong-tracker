@@ -1,4 +1,5 @@
-// Both sets of columns stay mounted; only the viewport moves past the sticky identity.
+// Columns stay mounted, but only the selected view participates in native scrolling.
+// Temporarily lay out both sets for the selector's controlled slide.
 export function mountSessionScoreRail(section) {
   const rail = section?.querySelector('.session-score-rail');
   if (!rail) return { toggle() {}, dispose() {} };
@@ -31,17 +32,17 @@ export function mountSessionScoreRail(section) {
       money: offset * 0.406,
       game,
       total: width + game * count,
+      summary: width,
+      games: player + game * count,
     }))
       table.style.setProperty(`--rail-${key}`, `${value}px`);
-    rail.scrollLeft = expanded ? offset : 0;
-  }
-  function boundScroll() {
-    if (moving) return;
-    // Gestures can explore games, but cannot cross the summary/detail boundary.
-    if (!expanded) rail.scrollLeft = 0;
-    else if (rail.scrollLeft < offset) rail.scrollLeft = offset;
+    rail.scrollLeft = 0;
   }
   function toggle(next) {
+    if (next === expanded && !moving) return;
+    // The settled game view starts at native zero. Restore its equivalent
+    // position in the combined layout before animating, including any game scroll.
+    const start = rail.scrollLeft + (expanded && !moving ? offset : 0);
     expanded = next;
     rail.dataset.expanded = String(next);
     picker.dataset.expanded = String(next);
@@ -49,14 +50,14 @@ export function mountSessionScoreRail(section) {
       button.setAttribute('aria-pressed', String((button.dataset.scoresMode === 'games') === next));
     navigation.hidden = !next;
     cancelAnimationFrame(frame);
-    const start = rail.scrollLeft;
     const target = next ? offset : 0;
     if (motion.matches) {
-      rail.scrollLeft = target;
       setMoving(false);
+      rail.scrollLeft = 0;
       return;
     }
     setMoving(true);
+    rail.scrollLeft = start;
     const duration =
       parseFloat(getComputedStyle(rail).getPropertyValue('--score-switch-duration')) || 280;
     const began = performance.now();
@@ -64,13 +65,17 @@ export function mountSessionScoreRail(section) {
       const progress = Math.min(1, (now - began) / duration);
       rail.scrollLeft = start + (target - start) * (1 - (1 - progress) ** 3);
       if (progress < 1) frame = requestAnimationFrame(step);
-      else setMoving(false);
+      else {
+        // Remove the other view from layout so rubber-banding hits the real
+        // edge, rather than an artificial scroll offset within a wider table.
+        setMoving(false);
+        rail.scrollLeft = 0;
+      }
     }
     frame = requestAnimationFrame(step);
   }
   const observer = new ResizeObserver(position);
   observer.observe(rail);
-  rail.addEventListener('scroll', boundScroll);
   // Block native gestures during the controlled transition.
   const blockDuringTransition = (event) => {
     if (moving) event.preventDefault();
@@ -86,7 +91,6 @@ export function mountSessionScoreRail(section) {
       setMoving(false);
       observer.disconnect();
       motion.removeEventListener('change', position);
-      rail.removeEventListener('scroll', boundScroll);
       rail.removeEventListener('touchmove', blockDuringTransition);
       rail.removeEventListener('wheel', blockDuringTransition);
     },

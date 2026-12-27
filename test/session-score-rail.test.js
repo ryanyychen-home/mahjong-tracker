@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountSessionScoreRail } from '../public/session-score-rail.js';
 
-test('score rail prepositions, switches without replacing identities, bounds gestures and respects reduced motion', (t) => {
+test('score rail settles each view at native zero and restores combined columns only for selector motion', (t) => {
   const listeners = {};
   const frames = new Map();
   let nextFrame = 0;
@@ -73,24 +73,28 @@ test('score rail prepositions, switches without replacing identities, bounds ges
   const control = mountSessionScoreRail(section);
   assert.equal(rail.scrollLeft, 0);
   assert.equal(rail.dataset.transitioning, 'false');
-  rail.scrollLeft = 100;
-  listeners.scroll();
-  assert.equal(rail.scrollLeft, 0);
+  assert.equal(listeners.scroll, undefined, 'native scrolling needs no corrective snap-back');
+  assert.equal(properties['--rail-summary'], '360px');
   control.toggle(true);
-  assert.equal(rail.dataset.transitioning, 'true', 'unmask columns only during selector motion');
+  assert.equal(
+    rail.dataset.transitioning,
+    'true',
+    'restore both column sets during selector motion',
+  );
   assert.equal(buttons[1].attributes['aria-pressed'], 'true');
   assert.equal(navigation.hidden, false);
   const frame = [...frames.values()].at(-1);
   frame(performance.now() + 300);
-  assert.equal(rail.dataset.transitioning, 'false', 'mask inactive columns after motion ends');
+  assert.equal(rail.dataset.transitioning, 'false', 'remove inactive columns after motion ends');
   const target = 360 * 0.64;
-  assert.equal(rail.scrollLeft, target);
-  rail.scrollLeft = 0;
-  listeners.scroll();
-  assert.equal(rail.scrollLeft, target);
-  rail.scrollLeft = target + 50;
-  listeners.scroll();
-  assert.equal(rail.scrollLeft, target + 50);
+  assert.equal(rail.scrollLeft, 0, 'game columns begin at the actual native scroll boundary');
+  rail.scrollLeft = 50;
+  control.toggle(false);
+  assert.equal(rail.scrollLeft, target + 50, 'closing preserves the visible game position');
+  control.toggle(true);
+  assert.equal(rail.scrollLeft, target + 50, 'reversing mid-slide does not add a second offset');
+  [...frames.values()].at(-1)(performance.now() + 300);
+  assert.equal(rail.scrollLeft, 0);
   reduced = true;
   control.toggle(false);
   assert.equal(rail.scrollLeft, 0);
@@ -99,8 +103,9 @@ test('score rail prepositions, switches without replacing identities, bounds ges
   control.toggle(true);
   rail.clientWidth = 800;
   resize();
-  assert.equal(rail.scrollLeft, 608);
+  assert.equal(rail.scrollLeft, 0);
   assert.equal(properties['--rail-player'], '192px');
+  assert.equal(properties['--rail-games'], '800px');
   reduced = false;
   control.toggle(false);
   assert.equal(rail.dataset.transitioning, 'true');

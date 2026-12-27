@@ -221,9 +221,6 @@
   .fixed {
     position: fixed;
   }
-  .sticky {
-    position: sticky;
-  }
   .block {
     display: block;
   }
@@ -6042,10 +6039,16 @@
     overflow-x: auto;
   }
   .session-score-table {
+    width: var(--rail-summary, 100%);
+  }
+  .session-score-rail[data-expanded='true'] .session-score-table {
+    width: var(--rail-games, 100%);
+  }
+  .session-score-rail[data-transitioning='true'] .session-score-table {
     width: var(--rail-total, 100%);
   }
-  .session-score-rail[data-expanded='true']:not([data-transitioning='true']) .session-score-table tr > :nth-child(n + 2):nth-child(-n + 4), .session-score-rail[data-expanded='false']:not([data-transitioning='true']) .session-score-table tr > :nth-child(n + 5) {
-    visibility: hidden;
+  .session-score-rail[data-expanded='true']:not([data-transitioning='true']) :is(.rail-points, .rail-rounds, .rail-money), .session-score-rail[data-expanded='false']:not([data-transitioning='true']) .rail-game, .session-score-rail[data-expanded='true']:not([data-transitioning='true']) .session-score-table tr > :nth-child(n + 2):nth-child(-n + 4), .session-score-rail[data-expanded='false']:not([data-transitioning='true']) .session-score-table tr > :nth-child(n + 5) {
+    display: none;
   }
   .session-score-table .rail-player {
     width: var(--rail-player);
