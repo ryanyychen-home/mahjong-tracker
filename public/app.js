@@ -1376,10 +1376,10 @@ function playerStats(id, rows) {
           <div class="compact-profile-name">
             <div>
               <h2>${esc(p.name)}</h2>
+              <span class="profile-rank">${rank ? `#${rank}` : '—'}</span>
               ${id === state.playerId
                 ? `<button type="button" class="profile-edit-button" data-edit-personal-profile aria-label="編輯個人資料" title="編輯個人資料">${pencilIcon}</button>`
                 : ''}
-              <span class="profile-rank">${rank ? `#${rank}` : '—'}</span>
             </div>
             ${p.title
               ? `<div class="profile-tag" title="${esc(p.title)}">${playerTitle(p)}</div>`
