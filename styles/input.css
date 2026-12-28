@@ -2327,13 +2327,14 @@
       transition: none;
     }
   }
-  .payment-select-field {
+  .payment-select-field,
+  .game-participation-select {
     @apply relative;
   }
-  .payment-select-field select {
+  :is(.payment-select-field, .game-participation-select) select {
     @apply appearance-none pr-11;
   }
-  .payment-select-field > svg {
+  :is(.payment-select-field, .game-participation-select) > svg {
     @apply pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted;
   }
   .payment-confirm-summary {
@@ -2539,7 +2540,25 @@
     @apply m-0 min-w-0 border-0 p-0;
   }
   .game-selector-heading {
-    @apply mb-1 flex items-center justify-between gap-1 text-sm sm:text-lg;
+    @apply mb-1 flex min-h-10 items-center justify-between gap-1 text-sm;
+  }
+  .game-selector-heading > span {
+    @apply min-w-0 truncate;
+  }
+  .game-selector-actions {
+    @apply flex shrink-0 items-center gap-1;
+  }
+  .game-substitution-actions {
+    @apply mt-2;
+  }
+  .result-entry-grid .result-fields .game-substitution-toggle {
+    @apply m-0 inline-flex min-h-8 cursor-pointer items-center gap-2 py-1 text-xs text-muted has-checked:text-lavender-ink;
+  }
+  .game-substitution-toggle input[type='checkbox'] {
+    @apply m-0 size-3.5 min-h-0 shrink-0 accent-focus;
+  }
+  .game-substitution-feedback {
+    @apply mt-1 mb-0 text-xs leading-5 text-loss;
   }
   .result-entry-grid .result-fields .game-select-all {
     @apply m-0 flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 px-1 text-xs text-lavender-ink sm:text-sm;
@@ -2548,28 +2567,44 @@
     @apply m-0 size-4 min-h-0 shrink-0 accent-lavender-ink;
   }
   .game-choice-grid {
-    @apply grid grid-cols-2 gap-2 sm:grid-cols-4;
+    @apply h-12 w-full overflow-x-auto overscroll-x-contain;
+    overflow-anchor: none;
+  }
+  .game-choice-track {
+    @apply relative h-12 min-w-full;
+  }
+  .game-choice-track > .game-choice {
+    @apply absolute top-0 h-12;
   }
   .result-entry-grid .result-fields .game-choice {
-    @apply m-0 flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-line bg-canvas px-1.5 py-2 text-sm transition-colors has-checked:border-focus has-checked:bg-lavender has-checked:text-lavender-ink has-disabled:cursor-default has-disabled:opacity-45;
+    @apply m-0 flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-xl border border-line bg-canvas px-1 py-1.5 text-[13px] transition-colors has-checked:border-focus has-checked:bg-lavender has-checked:text-lavender-ink has-disabled:cursor-default has-disabled:opacity-45 has-focus-visible:outline-2 has-focus-visible:outline-focus;
   }
   .game-choice span {
-    @apply text-center whitespace-nowrap;
+    @apply max-w-full truncate text-center;
   }
   .game-choice input[type='checkbox'] {
-    @apply m-0 size-4 min-h-0 shrink-0;
+    @apply sr-only;
   }
   .game-choice small {
     @apply block text-[10px];
   }
   .game-choice-summary {
-    @apply mt-3 mb-0 text-xs text-muted;
+    @apply sr-only;
+  }
+  .game-participation {
+    @apply mt-2;
+  }
+  .result-entry-grid .result-fields .game-participation label {
+    @apply m-0 flex items-center justify-between gap-3 text-sm;
+  }
+  .game-participation select {
+    @apply m-0 min-h-10 w-24 py-1.5;
   }
   .game-choice-pages {
-    @apply mt-2 flex items-center justify-between text-xs text-muted;
+    @apply flex items-center text-xs text-muted tabular-nums;
   }
   .game-choice-pages button {
-    @apply min-h-9 px-3 py-1;
+    @apply grid size-10 min-h-10 place-items-center border-0 bg-transparent p-0 text-base;
   }
   .my-score-actions {
     @apply mb-4 rounded-2xl border border-ranking-strip-line bg-ranking-strip p-3 sm:flex sm:items-center sm:gap-4;
@@ -2600,34 +2635,59 @@
   }
   .my-session-results {
     @apply my-4 min-w-0;
+    padding-bottom: 4vh;
   }
   .my-session-totals {
-    @apply m-0 mb-4 grid grid-cols-2 gap-4 rounded-2xl border border-ranking-strip-line bg-ranking-strip px-3 py-2.5 sm:p-4;
+    @apply m-0 mb-2 grid grid-cols-2 gap-3 rounded-xl border border-ranking-strip-line bg-ranking-strip px-3 py-2;
+  }
+  .my-session-totals > div {
+    @apply flex min-w-0 flex-wrap items-baseline gap-x-1.5;
   }
   .my-session-totals dt {
     @apply text-xs text-muted;
   }
   .my-session-totals dd {
-    @apply m-0 mt-1 text-lg;
+    @apply m-0 text-base font-semibold tabular-nums;
+  }
+  .my-session-results [hidden] {
+    display: none !important;
   }
   .inline-score-editor {
-    @apply my-4 rounded-2xl border border-line bg-paper/80 p-3 sm:p-4;
+    @apply relative my-4 rounded-2xl border border-line bg-paper/80 p-3 sm:p-4;
   }
   .my-session-results .range-ledger-entry,
   .my-session-results .my-result-note {
     @apply rounded-xl border border-line bg-paper/80 px-3 py-2.5 sm:px-4;
   }
+  .my-session-results .range-ledger-entry {
+    @apply py-1;
+  }
   .my-session-results .range-ledger-entry:last-child {
     @apply border-b;
   }
   .inline-score-heading {
-    @apply flex items-center justify-between gap-3;
+    @apply mb-2 flex items-center justify-between gap-3;
   }
   .inline-score-heading h3 {
     @apply m-0;
   }
-  .inline-score-heading button {
-    @apply min-h-9 px-3 py-1;
+  .inline-score-editor[data-editing-record='true'] {
+    @apply my-0 px-3 py-1 sm:px-4 sm:py-1;
+  }
+  .inline-score-editor[data-editing-record='true'] .inline-score-heading {
+    @apply min-h-11 items-center;
+  }
+  .inline-score-editor[data-editing-record='true'] .inline-score-heading h3 {
+    @apply text-base;
+  }
+  .inline-score-heading [data-cancel-score]:not(.score-discard) {
+    @apply min-h-8 shrink-0 px-3 py-1 text-sm;
+  }
+  .inline-score-heading .score-discard {
+    @apply grid size-10 min-h-10 shrink-0 place-items-center border-0 bg-transparent p-0 text-loss hover:bg-rose/40;
+  }
+  .score-discard svg {
+    @apply size-5;
   }
   .my-result-note {
     @apply whitespace-pre-wrap;
@@ -2711,13 +2771,16 @@
     @apply m-0 inline-flex min-h-9 items-center gap-2;
   }
   .range-ledger-entry {
-    @apply flex items-start justify-between gap-3 border-b border-line py-3 last:border-b-0;
+    @apply grid grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-3 border-b border-line py-1 last:border-b-0;
+  }
+  .range-result-heading {
+    @apply flex min-h-11 min-w-0 flex-wrap items-baseline content-center gap-x-3;
   }
   .range-ledger-entry strong {
-    @apply mr-3 text-base;
+    @apply text-base;
   }
   .range-ledger-entry p {
-    @apply mb-0 text-sm whitespace-pre-wrap wrap-anywhere;
+    @apply col-span-2 mt-0 mb-1 text-sm whitespace-pre-wrap wrap-anywhere;
   }
   .range-add {
     @apply mt-2 w-full;
@@ -2826,10 +2889,10 @@
     width: 36%;
   }
   .session-summary-points-column {
-    width: 22%;
+    width: 23%;
   }
   .session-summary-rounds-column {
-    width: 16%;
+    width: 17%;
   }
   .session-summary-table th,
   .session-summary-table td {
@@ -2840,6 +2903,12 @@
   }
   .session-summary-table thead th {
     @apply bg-paper text-xs font-bold text-ink;
+  }
+  .session-summary-table thead tr > :first-child {
+    @apply pl-3 sm:pl-5;
+  }
+  .session-summary-table tr > :nth-child(2) {
+    @apply text-center;
   }
   .session-summary-table tr > :nth-child(3) {
     @apply text-center;
@@ -2985,6 +3054,50 @@
   }
   .session-score-rail[data-expanded='true'] {
     overflow-x: auto;
+  }
+  .session-score-rail[data-expanded='true']:not([data-transitioning='true'])
+    tr
+    > :nth-child(n + 5) {
+    transform: translateX(var(--rail-game-bounce, 0px));
+  }
+  .session-score-rail[data-bounce-returning='true'] tr > :nth-child(n + 5) {
+    transition: transform 340ms cubic-bezier(0.22, 0.75, 0.25, 1);
+  }
+  /* Continue the edge cells into the elastic gap without adding scroll width. */
+  .session-score-rail[data-expanded='true']:not([data-transitioning='true'])
+    tr
+    > :is(:nth-child(5), :last-child) {
+    position: relative;
+  }
+  .session-score-rail[data-expanded='true']:not([data-transitioning='true'])
+    tr
+    > :nth-child(5)::before,
+  .session-score-rail[data-expanded='true']:not([data-transitioning='true'])
+    tr
+    > :last-child::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    background: inherit;
+    border-bottom: inherit;
+    pointer-events: none;
+  }
+  .session-score-rail[data-expanded='true']:not([data-transitioning='true'])
+    tr
+    > :nth-child(5)::before {
+    right: 100%;
+    width: max(0px, var(--rail-game-bounce, 0px));
+  }
+  .session-score-rail[data-expanded='true']:not([data-transitioning='true'])
+    tr
+    > :last-child::after {
+    left: 100%;
+    width: max(0px, calc(-1 * var(--rail-game-bounce, 0px)));
+  }
+  .session-score-rail[data-bounce-returning='true'] tr > :nth-child(5)::before,
+  .session-score-rail[data-bounce-returning='true'] tr > :last-child::after {
+    transition: width 340ms cubic-bezier(0.22, 0.75, 0.25, 1);
   }
   .session-score-table {
     width: var(--rail-summary, 100%);
@@ -3256,53 +3369,64 @@
     @apply border-ranking-strip-line bg-ranking-strip/60;
   }
   .result-entry-grid {
-    @apply grid min-w-0 gap-x-6;
+    @apply grid min-w-0 gap-2;
   }
   .result-score-fields,
   .result-notes {
     @apply min-w-0;
   }
+  .result-score-fields {
+    @apply grid grid-cols-1 items-start gap-2;
+  }
+  .result-score-fields > .result-fields {
+    display: contents;
+  }
+  .result-points {
+    @apply col-span-full row-start-1 min-w-0;
+  }
+  .result-points > label {
+    @apply sr-only;
+  }
+  .signed-score-input {
+    @apply relative text-win;
+  }
+  .signed-score-input[data-outcome='loss'] {
+    @apply text-loss;
+  }
+  .signed-score-input[data-zero='true'] {
+    @apply text-ink;
+  }
+  .signed-score-input input[name='magnitude'] {
+    @apply m-0 min-h-11 py-2 pl-14 font-bold text-current;
+    /* A focus outline must never transition from the green/red text color. */
+    outline-color: var(--focus);
+    transition-property: color, background-color, border-color;
+  }
+  .signed-score-input input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .signed-score-input .score-sign-toggle {
+    @apply absolute inset-y-0 left-0 z-1 m-0 grid w-11 min-h-11 place-items-center rounded-none rounded-l-xl border-0 border-r border-line/60 bg-transparent p-0 text-xl font-bold text-current hover:bg-canvas/40;
+  }
+  .result-score-fields > .result-fields > .game-selector {
+    @apply col-span-full;
+  }
+  .result-entry-grid .result-notes > label {
+    @apply mt-1 mb-1 text-sm;
+  }
+  .result-notes > textarea {
+    @apply mt-1 resize-none overflow-hidden py-2;
+  }
+  [data-result-form] > .entry-actions {
+    @apply mt-2;
+  }
   .participant h3 {
     @apply wrap-anywhere;
   }
-  .outcome {
-    @apply mt-4 flex gap-2 border-0 p-0;
-  }
-  .outcome legend {
-    @apply mb-2 text-xs text-muted;
-  }
   .result-entry-grid .result-fields label,
-  .result-entry-grid .result-notes label,
-  .result-entry-grid .outcome legend,
-  .result-entry-grid .outcome label {
+  .result-entry-grid .result-notes label {
     @apply text-base sm:text-lg;
-  }
-  .outcome label {
-    @apply relative m-0 flex-1;
-  }
-  .outcome input {
-    @apply absolute size-px min-h-0 opacity-0;
-  }
-  .outcome span {
-    @apply block rounded-xl border border-line bg-canvas p-3 text-center font-normal text-muted transition-colors;
-  }
-  .outcome input[value='win']:checked + span {
-    @apply border-win/40 bg-mint text-win;
-  }
-  .outcome input[value='loss']:checked + span {
-    @apply border-loss/40 bg-rose text-loss;
-  }
-  .outcome input[value='zero']:checked + span {
-    @apply border-focus/40 bg-lavender text-lavender-ink;
-  }
-  .outcome input:focus-visible + span {
-    @apply outline-2 outline-offset-2 outline-focus;
-  }
-  form:has(input[value='win']:checked) input[name='magnitude'] {
-    @apply font-bold text-win;
-  }
-  form:has(input[value='loss']:checked) input[name='magnitude'] {
-    @apply font-bold text-loss;
   }
   .result-fields,
   .result-summary {

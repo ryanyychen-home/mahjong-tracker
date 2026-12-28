@@ -17,6 +17,8 @@ Players can remove their own results before settlement and leave a session once 
 
 New sessions offer **按將分段記錄**: report one game or a consecutive range, such as 第 1 將 and 第 3–4 將 after a break. Points and participation add up automatically; overlapping entries are rejected. Each entry can include a 心得. Existing sessions retain their original whole-session reporting.
 
+Each 將 has four 圈 per seat. **參與圈數** defaults to four; substitutes can report one to three 圈 for a single 將, allowing more than four reporters. A game closes to new entries at 16 reported 圈. Editing or deleting participation can reopen it. Combined reports require four 圈 in every selected 將. Participation and averages use four 圈 as one equivalent 將; win rates weight the reported outcome by 圈, while any partial 將 counts once toward streaks. Partial entries cannot set best/worst single-將 records. Actual points and settlement balances are never extrapolated.
+
 Admins can add existing players to future or live sessions from **加入其他玩家**, without switching their own profile. Added players start without results and must have complete results before settlement. Settled sessions must be reopened before adding players.
 
 Players select a profile without verification. Profile information is public. Admin access is separate and stays with the browser when switching players.

@@ -122,8 +122,9 @@ test('four reporters complete each game atomically, reject additional players, a
   );
   const s = await session();
   const blank = gameSelector(s, { ...(await member(other)), start_game: '', end_game: '' });
-  assert.match(blank, /value="1"[^>]*disabled/);
-  assert.match(blank, /已完成/);
+  assert.doesNotMatch(blank, /value="1"\s+data-game-choice/);
+  assert.doesNotMatch(blank, /value="2"\s+data-game-choice/);
+  assert.match(blank, /value="3"\s+data-game-choice/);
   assert.doesNotMatch(blank, /\bchecked\b/);
   const original = (await member(winner)).entries[0];
   const editing = gameSelector(s, {

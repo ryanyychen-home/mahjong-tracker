@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import {
   gameSelector,
   toggleGame,
@@ -38,9 +39,15 @@ test('new reports select no games; saved games are disabled and editing preserve
   assert.doesNotMatch(html, /請選擇要記錄的將數/);
   assert.doesNotMatch(html, /value="5"/);
   assert.match(html, /type="checkbox" data-game-all/);
-  assert.match(html, /class="game-selector-heading">\s*<span>這次記錄哪幾將？<\/span>\s*<label/);
+  assert.equal(
+    new JSDOM(html).window.document.querySelector('[data-game-selection-label]').textContent,
+    '記錄將數',
+  );
   const editing = gameSelector(s, { ...p, start_game: 1, end_game: 2, entry_id: 'saved' });
-  assert.doesNotMatch(editing, /disabled/);
+  assert.equal(
+    new JSDOM(editing).window.document.querySelector('[data-game-choice]:disabled'),
+    null,
+  );
   assert.match(editing, /value="1"[^>]*checked/);
   assert.match(editing, /共 2 將/);
   assert.equal(
@@ -49,64 +56,28 @@ test('new reports select no games; saved games are disabled and editing preserve
         /\bdata-game-choice\b/g,
       ) || []
     ).length,
-    8,
+    12,
   );
   assert.match(gameSelector({}, {}), /第 1 將/);
-  assert.doesNotMatch(gameSelector({}, {}), /value="2"/);
+  assert.doesNotMatch(gameSelector({}, {}), /value="2"\s+data-game-choice/);
 });
 
-test('changing pages preserves selections and checkbox edits produce the API range', () => {
-  const container = { innerHTML: '' };
-  const form = { dataset: {} };
-  const fieldset = {
-    dataset: {
-      limit: '16',
-      page: '0',
-      selected: '[[8,8]]',
-      occupied: '[]',
-      available: '[[1,16]]',
-    },
-    closest: () => form,
-    querySelector: () => container,
+test('checkbox edits preserve offscreen selections and produce the API range', () => {
+  const dom = new JSDOM(`<form>${gameSelector({ total_rounds: 16 }, { id: 'p' })}</form>`);
+  const form = dom.window.document.querySelector('form');
+  const change = (selector, checked) => {
+    const target = form.querySelector(selector);
+    target.checked = checked;
+    handleGameSelection({ type: 'change', target });
   };
-  form.querySelector = () => fieldset;
-  const dispatch = (type, target) =>
-    handleGameSelection({
-      type,
-      target: {
-        closest: (selector) => (selector === target.selector ? target : null),
-      },
-    });
-  dispatch('click', {
-    selector: '[data-game-page]',
-    dataset: { gamePage: '1' },
-    closest: () => fieldset,
-  });
-  assert.equal(fieldset.dataset.selected, '[[8,8]]');
-  assert.match(container.innerHTML, /第 9 將/);
-  fieldset.querySelector = (selector) =>
-    selector === '[data-game-choices]' ? container : { focus() {} };
-  dispatch('change', {
-    selector: '[data-game-choice]',
-    value: '9',
-    checked: true,
-    closest: () => fieldset,
-  });
-  assert.deepEqual(gameRangeFromForm(form), { startGame: 8, endGame: 9 });
+  change('[data-game-choice][value="8"]', true);
+  change('[data-game-choice][value="9"]', true);
+  assert.deepEqual(gameRangeFromForm(form), { startGame: 8, endGame: 9, roundsPlayed: 4 });
   assert.equal(form.dataset.dirty, 'true');
-
-  dispatch('change', {
-    selector: '[data-game-all]',
-    checked: true,
-    closest: () => fieldset,
-  });
-  assert.deepEqual(gameRangeFromForm(form), { startGame: 1, endGame: 16 });
-  assert.match(container.innerHTML, /data-game-all checked/);
-  dispatch('change', {
-    selector: '[data-game-all]',
-    checked: false,
-    closest: () => fieldset,
-  });
+  change('[data-game-all]', true);
+  assert.deepEqual(gameRangeFromForm(form), { startGame: 1, endGame: 16, roundsPlayed: 4 });
+  assert.equal(form.querySelector('[data-game-all]').checked, true);
+  change('[data-game-all]', false);
   assert.throws(() => gameRangeFromForm(form), /點選/);
 });
 
@@ -124,4 +95,46 @@ test('select all excludes saved and completed games and keeps the continuity che
     [4, 6],
   ]);
   assert.throws(() => selectedGameRange(available), /連續/);
+});
+
+test('completed games disappear from the scrollable choices and editing keeps the current game', () => {
+  const entries = [
+    { start_game: 1, end_game: 15 },
+    { start_game: 18, end_game: 20 },
+  ];
+  const session = {
+    total_rounds: 28,
+    participants: Array.from({ length: 4 }, (_, i) => ({ id: String(i), entries })),
+  };
+  const dom = new JSDOM(`<form>${gameSelector(session, { id: 'new' })}</form>`);
+  const fieldset = dom.window.document.querySelector('[data-game-selector]');
+  const visible = () =>
+    [...fieldset.querySelectorAll('[data-game-choice]')].map((el) => Number(el.value));
+  assert.deepEqual(visible(), [16, 17, 21, 22, 23, 24, 25, 26, 27, 28]);
+  assert.ok(fieldset.querySelector('.game-selector-heading [data-game-scroll]'));
+  const editing = new JSDOM(
+    gameSelector(session, { id: 'p', entry_id: 'edit', start_game: 10, end_game: 10 }),
+  );
+  assert.ok(editing.window.document.querySelector('[data-game-choice][value="10"]:checked'));
+  assert.equal(editing.window.document.querySelector('[data-game-choice][value="11"]'), null);
+  const last = new JSDOM(
+    gameSelector(
+      {
+        ...session,
+        total_rounds: 1000000,
+        participants: Array.from({ length: 4 }, (_, i) => ({
+          id: String(i),
+          entries: [{ start_game: 1, end_game: 999999 }],
+        })),
+      },
+      {},
+    ),
+  );
+  assert.equal(last.window.document.querySelectorAll('[data-game-choice]').length, 1);
+  assert.equal(last.window.document.querySelector('[data-game-choice]').value, '1000000');
+  assert.equal(last.window.document.querySelector('[data-game-scroll]'), null);
+  const finished = new JSDOM(gameSelector({ ...session, total_rounds: 15 }, {}));
+  assert.equal(finished.window.document.querySelector('[data-game-choice]'), null);
+  assert.match(finished.window.document.body.textContent, /皆已完成/);
+  assert.equal(finished.window.document.querySelector('[data-game-participation]').hidden, true);
 });

@@ -1,6 +1,18 @@
+import {
+  openScoreEditor,
+  closeScoreEditor,
+  captureScoreEditor,
+  finishScoreEditor,
+  prepareScoreEditorCollapse,
+  removeScoreRow,
+  expandInitialScoreEditor,
+} from './score-editor.js';
+import { gameWeight } from './game-participation.js';
 import { createSeasonalGreeting, seasonalGreetingContent } from './seasonal-greeting.js';
 import { createToast } from './toast.js';
 import { enableCentsInput } from './cents-input.js';
+import { enableScoreSignControls, syncScoreSign } from './score-sign.js';
+import { enableAutoGrowResultNotes, growResultNote } from './result-notes.js';
 import { enableFieldValidation } from './field-validation.js';
 import { enableHistoryDisclosure, enableFloatingHistoryCollapse } from './history-disclosure.js';
 import { enableDialogScrollLock } from './dialog-scroll-lock.js';
@@ -30,6 +42,7 @@ import {
   playerAvatars,
   setFieldWarning,
   fieldValidationMessage,
+  fieldWarningValueChanged,
 } from './ui.js';
 import { mountPushSettings, pushSettingsMarkup } from './push-settings.js';
 import {
@@ -92,7 +105,12 @@ import { pacificDate, sessionPhase } from './session-time.js';
 import { playerNoteCloud } from './player-notes.js';
 import { enableQuoteCanvas } from './quote-canvas.js';
 import { gameResultLedger, nextGameEntry, gameRangeLabel } from './game-ranges.js';
-import { handleGameSelection, gameRangeFromForm } from './game-selector.js';
+import {
+  handleGameSelection,
+  gameRangeFromForm,
+  enableGameSelectorScrolling,
+  setSubstitutionVisibility,
+} from './game-selector.js';
 import { enablePullToRefresh } from './pull-refresh.js';
 import { enablePokerPortal } from './poker-portal.js';
 import { selectSessionView } from './session-tabs.js';
@@ -1057,8 +1075,8 @@ const rankingStreak = (player, metric) =>
   ];
 function rankingValue(player, metric) {
   if (metric === 'average-money') {
-    const divisor = BigInt(player.rounds) * 10000n;
-    const absolute = player.money < 0n ? -player.money : player.money;
+    const divisor = gameWeight(player.rounds) * 10000n;
+    const absolute = (player.money < 0n ? -player.money : player.money) * 4n;
     const rounded = ((absolute + divisor / 2n) / divisor) * 10000n;
     return moneyMarkup(player.money < 0n ? -rounded : rounded, false);
   }
@@ -1069,12 +1087,12 @@ function rankingValue(player, metric) {
       : `<span class="muted">0 ${metric.startsWith('game-') ? '將' : '場'}</span>`;
   }
   if (metric === 'total-money') return moneyMarkup(player.money, false);
-  if (metric === 'rounds') return `${number(player.rounds, 0)} 將`;
+  if (metric === 'rounds') return `${number(player.rounds)} 將`;
   if (metric === 'win-rate') return winPercentage(player);
   if (metric.includes('max-win') || metric.includes('max-loss')) {
     const record = rankingRecord(player, metric);
     return record
-      ? `<a class="ranking-record-link" href="/sessions/${encodeURIComponent(record.session.id)}" title="${esc(record.session.title || '日常牌局')}">${amount(metric.startsWith('game-') ? record.points / record.rounds : record.points, false)}<small>${esc(record.session.date)} · ${number(record.rounds, 0)} 將${metric.startsWith('game-') && record.rounds > 1 ? '均分' : ''}</small></a>`
+      ? `<a class="ranking-record-link" href="/sessions/${encodeURIComponent(record.session.id)}" title="${esc(record.session.title || '日常牌局')}">${amount(metric.startsWith('game-') ? record.points / record.rounds : record.points, false)}<small>${esc(record.session.date)} · ${number(record.rounds)} 將${metric.startsWith('game-') && record.rounds > 1 ? '均分' : ''}</small></a>`
       : '<span class="muted">0</span>';
   }
   return amount(metric === 'average' ? player.points / player.rounds : player.points, false);
@@ -1210,7 +1228,7 @@ function rankings(profileId = null) {
                               ${playerLink(p, { avatar: true })}
                               <small>
                                 ${[
-                                  metric !== 'rounds' ? `${number(p.rounds, 0)} 將` : '',
+                                  metric !== 'rounds' ? `${number(p.rounds)} 將` : '',
                                   metric !== 'win-rate' ? `勝率 ${winPercentage(p)}` : '',
                                   metric !== 'total' ? `${amount(p.points, false)} 點` : '',
                                 ]
@@ -1399,7 +1417,7 @@ function playerStats(id, rows) {
       <dl class="compact-profile-stats">
         <div>
           <dt>將數</dt>
-          <dd>${number(t.rounds, 0)}</dd>
+          <dd>${number(t.rounds)}</dd>
         </div>
         <div>
           <dt>勝率</dt>
@@ -1973,6 +1991,9 @@ $('.close').onclick = dismissModal;
 enableLightDismiss($('#modal'), dismissModal);
 enableLayerEscape($('#modal'), dismissModal);
 enableInlineReveals(document);
+enableScoreSignControls(document);
+enableAutoGrowResultNotes(document);
+enableGameSelectorScrolling(document);
 enableFieldValidation(document);
 enableHistoryDisclosure(document);
 enableFloatingHistoryCollapse(document);
@@ -2305,9 +2326,7 @@ document.addEventListener('click', async (e) => {
   const cancelScore = e.target.closest('[data-cancel-score]');
   if (cancelScore) {
     const editor = $('#my-score-editor');
-    editor.innerHTML = '';
-    editor.hidden = true;
-    $('[data-action="range-edit"].range-add')?.focus({ preventScroll: true });
+    closeScoreEditor(editor);
     return;
   }
   const refreshButton = e.target.closest('[data-refresh-app]');
@@ -2724,18 +2743,12 @@ document.addEventListener('click', async (e) => {
         player === state.playerId && !$('#modal').open ? $('#my-score-editor') : null;
       if (inlineEditor) {
         if (
+          entry &&
           inlineEditor.querySelector('form[data-dirty="true"]') &&
           !window.confirm('尚有未儲存的內容，確定要放棄並切換紀錄？')
         )
           return;
-        inlineEditor.innerHTML = inlineScoreForm(s, draft, { entry });
-        inlineEditor.hidden = false;
-        inlineEditor.scrollIntoView({
-          block: 'nearest',
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'instant'
-            : 'smooth',
-        });
+        openScoreEditor(inlineEditor, b, inlineScoreForm(s, draft, { entry }));
         return;
       }
       modal(
@@ -2747,15 +2760,29 @@ document.addEventListener('click', async (e) => {
       if (!participant || (!state.admin && participant.id !== state.playerId)) return;
       const entry = participant.entries?.find((entry) => entry.id === b.dataset.entry);
       if (!entry) return;
+      const resultRow = b.closest('[data-result-row]');
       modal(
         `<h2>刪除${gameRangeLabel(entry)}成績？</h2><p>${esc(participant.name)}的這筆成績與心得會移除，其他分段紀錄會保留。</p><form id="delete-range-form"><button class="primary danger" type="submit">確認刪除</button></form>`,
       );
-      bindForm('#delete-range-form', () =>
-        api(`sessions/${id}/delete-range-result`, {
-          playerId: player,
-          entryId: entry.id,
-          version: participant.result_version,
-        }),
+      bindForm(
+        '#delete-range-form',
+        async () => {
+          await api(`sessions/${id}/delete-range-result`, {
+            playerId: player,
+            entryId: entry.id,
+            version: participant.result_version,
+          });
+          close();
+          // Restore the page's scroll position after closing the confirmation
+          // before animating the saved row in the page underneath it.
+          await new Promise(requestAnimationFrame);
+          await removeScoreRow(resultRow);
+        },
+        '已儲存。',
+        () => {
+          if (player === state.playerId && participant.entries.length === 1)
+            expandInitialScoreEditor(document);
+        },
       );
     }
     if (action === 'create') {
@@ -2958,7 +2985,7 @@ document.addEventListener('submit', async (e) => {
         ? `[data-result-form="${other.dataset.resultForm}"][data-player="${other.dataset.player}"]`
         : `[data-settings-form="${other.dataset.settingsForm}"]`,
       version: other.dataset.version,
-      fields: [...other.querySelectorAll('input,textarea')].map((input) => ({
+      fields: [...other.querySelectorAll('input,textarea,select')].map((input) => ({
         name: input.name,
         value: input.value,
         checked: input.checked,
@@ -2967,6 +2994,7 @@ document.addEventListener('submit', async (e) => {
     }));
   try {
     const data = new FormData(form);
+    const scoreTransition = captureScoreEditor(form);
     if (form.dataset.resultForm) {
       await api(`sessions/${form.dataset.resultForm}/result`, {
         playerId: form.dataset.player,
@@ -2997,8 +3025,10 @@ document.addEventListener('submit', async (e) => {
           : {}),
       });
     }
+    if (scoreTransition) prepareScoreEditorCollapse(form);
     if (form.closest('dialog')) close();
     await refresh();
+    finishScoreEditor(document, scoreTransition);
     for (const draft of drafts) {
       const restored = document.querySelector(draft.selector);
       if (!restored) continue;
@@ -3006,7 +3036,7 @@ document.addEventListener('submit', async (e) => {
       restored.dataset.version = draft.version;
       restored.dataset.dirty = 'true';
       for (const field of draft.fields) {
-        const input = [...restored.querySelectorAll('input,textarea')].find(
+        const input = [...restored.querySelectorAll('input,textarea,select')].find(
           (candidate) =>
             candidate.name === field.name &&
             (field.type !== 'radio' || candidate.value === field.value),
@@ -3014,6 +3044,7 @@ document.addEventListener('submit', async (e) => {
         if (!input) continue;
         if (field.type === 'radio' || field.type === 'checkbox') input.checked = field.checked;
         else input.value = field.value;
+        if (input.matches('[data-autogrow-note]')) growResultNote(input);
       }
       if (restored.dataset.resultForm) updateResultPreview({ target: restored.elements.magnitude });
     }
@@ -3026,15 +3057,19 @@ document.addEventListener('submit', async (e) => {
     confirmControl(savedForm);
   } catch (error) {
     if (form.dataset.resultForm && (!error.status || error.status === 400)) {
-      const name = error.message.includes('參與將數')
-        ? 'rounds'
-        : error.message.includes('心得')
-          ? 'note'
-          : error.message.includes('點數')
-            ? 'magnitude'
-            : null;
+      const name = error.message.includes('參與圈數')
+        ? 'roundsPlayed'
+        : error.message.includes('參與將數')
+          ? 'rounds'
+          : error.message.includes('心得')
+            ? 'note'
+            : error.message.includes('點數')
+              ? 'magnitude'
+              : null;
       if (name) {
         const input = form.elements[name];
+        if (name === 'roundsPlayed')
+          setSubstitutionVisibility(input.closest('[data-game-selector]'), true);
         setFieldWarning(input, form.querySelector(`[data-field-warning="${name}"]`), error.message);
         input.focus();
       } else {
@@ -3052,33 +3087,18 @@ document.addEventListener('click', handleGameSelection);
 document.addEventListener('change', handleGameSelection);
 document.addEventListener('change', updateResultPreview);
 function updateResultPreview(e) {
+  if (e.target.closest('[data-game-substitution]')) return;
   const editable = e.target.closest('[data-result-form],[data-settings-form]');
   if (editable) editable.dataset.dirty = 'true';
   const form = e.target.closest('[data-result-form]');
   if (!form) return;
-  const zero = form.elements.outcome.value === 'zero';
-  if (zero) form.elements.magnitude.value = '0';
-  else if (form.elements.magnitude.disabled) form.elements.magnitude.value = '';
-  form.elements.magnitude.disabled = zero;
-  form.elements.magnitude.required = !zero;
+  syncScoreSign(form);
   for (const input of form.querySelectorAll('[aria-invalid="true"]')) {
     const feedback = form.querySelector(`[data-field-warning="${input.name}"]`);
-    if (feedback) setFieldWarning(input, feedback, fieldValidationMessage(input));
+    if (feedback && fieldWarningValueChanged(input))
+      setFieldWarning(input, feedback, fieldValidationMessage(input));
   }
   form.querySelector('[data-result-warning]').hidden = true;
-  const data = new FormData(form),
-    display = form.querySelector('.conversion');
-  try {
-    const raw = pointsFromForm(data),
-      units = Math.round(Number(raw) * 100);
-    display.textContent =
-      '預計金額：' + formatMoney(moneyMicros(units, Number(form.dataset.multiplier)));
-    display.classList.toggle('positive', units > 0);
-    display.classList.toggle('negative', units < 0);
-  } catch {
-    display.textContent = '選擇輸贏並輸入點數，即可預覽實際金額。';
-    display.classList.remove('positive', 'negative');
-  }
 }
 let sessionTimeKey;
 function refreshSessionTime() {

@@ -404,7 +404,7 @@ export function createApp({
               ...(s.recording_mode === 'ranges'
                 ? {
                     entries: all(
-                      'SELECT id,start_game,end_game,points,note,participation_rounds FROM game_results WHERE session_id=? AND player_id=? AND deleted=0 ORDER BY start_game,id',
+                      'SELECT id,start_game,end_game,points,note,participation_rounds,rounds_played FROM game_results WHERE session_id=? AND player_id=? AND deleted=0 ORDER BY start_game,id',
                       s.id,
                       p.id,
                     ),

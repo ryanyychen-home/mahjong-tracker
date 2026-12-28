@@ -1,11 +1,12 @@
 import { escapeHtml as esc, pencilIcon } from './ui.js';
+import { entryEquivalentGames } from './game-participation.js';
 
 export const gameRangeLabel = (entry) =>
-  entry.start_game === entry.end_game
+  (entry.start_game === entry.end_game
     ? `第 ${entry.start_game} 將`
-    : `第 ${entry.start_game}–${entry.end_game} 將`;
-export const entryRounds = (entry) =>
-  entry.participation_rounds ?? entry.end_game - entry.start_game + 1;
+    : `第 ${entry.start_game}–${entry.end_game} 將`) +
+  ((entry.rounds_played ?? 4) < 4 ? ` · ${entry.rounds_played} 圈` : '');
+export const entryRounds = entryEquivalentGames;
 
 export function nextGameEntry(s, p) {
   return {
@@ -15,6 +16,7 @@ export function nextGameEntry(s, p) {
     note: '',
     start_game: '',
     end_game: '',
+    rounds_played: 4,
   };
 }
 
@@ -25,11 +27,11 @@ export function gameResultLedger(s, p, { amount, editable = true, editor = '' })
       : ''}
     ${editor}
     <div class="range-ledger">
-      ${(p.entries || [])
+      ${[...(p.entries || [])]
+        .sort((a, b) => b.start_game - a.start_game || b.end_game - a.end_game)
         .map(
-          (entry) => `<div class="range-ledger-entry">
-        <div><strong>${gameRangeLabel(entry)}</strong><span>${amount(entry.points)} 點</span>
-        ${entry.note ? `<p>${esc(entry.note)}</p>` : ''}</div>
+          (entry) => `<div class="range-ledger-entry" data-result-row="${esc(entry.id)}">
+        <div class="range-result-heading"><strong>${gameRangeLabel(entry)}</strong><span>${amount(entry.points)} 點</span></div>
         ${
           editable
             ? `<div class="participant-result-actions">
@@ -38,6 +40,7 @@ export function gameResultLedger(s, p, { amount, editable = true, editor = '' })
         </div>`
             : ''
         }
+        ${entry.note ? `<p>${esc(entry.note)}</p>` : ''}
       </div>`,
         )
         .join('')}

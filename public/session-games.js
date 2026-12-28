@@ -52,6 +52,7 @@ export function sessionGameCells(player, window, { amount }) {
     const combined = entry.end_game > entry.start_game;
     cells.push(`<td data-game-start="${game}" colspan="${end - game + 1}" class="${combined ? 'session-game-combined' : ''}">
       ${combined ? `<small>${gameRangeLabel(entry)} 合計</small>` : ''}
+      ${(entry.rounds_played ?? 4) < 4 ? `<small>${entry.rounds_played} 圈</small>` : ''}
       ${amount(entry.points, false)}
     </td>`);
     game = end + 1;

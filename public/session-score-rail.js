@@ -1,3 +1,5 @@
+import { mountGameColumnRubberband } from './table-rubberband.js';
+
 // Columns stay mounted, but only the selected view participates in native scrolling.
 // Temporarily lay out both sets for the selector's controlled slide.
 export function mountSessionScoreRail(section) {
@@ -13,6 +15,11 @@ export function mountSessionScoreRail(section) {
   let frame = 0;
   let moving = false;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const rubberband = mountGameColumnRubberband(
+    rail,
+    () => expanded && !moving,
+    () => motion.matches,
+  );
   function setMoving(value) {
     moving = value;
     rail.dataset.transitioning = String(value);
@@ -27,9 +34,9 @@ export function mountSessionScoreRail(section) {
     const game = Math.max(width < 640 ? 48 : 104, offset / count);
     for (const [key, value] of Object.entries({
       player,
-      points: offset * 0.344,
-      rounds: offset * 0.25,
-      money: offset * 0.406,
+      points: offset * (23 / 64),
+      rounds: offset * (17 / 64),
+      money: offset * (24 / 64),
       game,
       total: width + game * count,
       summary: width,
@@ -40,6 +47,7 @@ export function mountSessionScoreRail(section) {
   }
   function toggle(next) {
     if (next === expanded && !moving) return;
+    rubberband.reset();
     // The settled game view starts at native zero. Restore its equivalent
     // position in the combined layout before animating, including any game scroll.
     const start = rail.scrollLeft + (expanded && !moving ? offset : 0);
@@ -87,6 +95,7 @@ export function mountSessionScoreRail(section) {
   return {
     toggle,
     dispose() {
+      rubberband.dispose();
       cancelAnimationFrame(frame);
       setMoving(false);
       observer.disconnect();

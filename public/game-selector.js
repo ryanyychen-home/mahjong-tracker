@@ -1,6 +1,8 @@
 import { sessionCompletedGames } from './game-progress.js';
+import { escapeHtml as esc } from './ui.js';
+import { enableGameChoiceScrolling, scrollGameChoices } from './game-choice-scroll.js';
 
-const pageSize = 8;
+const pageSize = 4;
 const gameQuestion = '這次記錄哪幾將？';
 
 // Intervals keep long combined reports compact without rendering every game.
@@ -49,77 +51,97 @@ function availableGames(occupied, completed, editing, limit) {
   return available;
 }
 
-function choices(ranges, occupied, available, limit, page) {
-  const start = page * pageSize + 1;
-  const end = Math.min(limit, start + pageSize - 1);
+const rangeCount = (ranges) => ranges.reduce((n, [a, b]) => n + b - a + 1, 0);
+function gamesFromIndex(visible, first, count) {
+  const games = [];
+  let skip = first;
+  for (const [start, end] of visible) {
+    const size = end - start + 1;
+    if (skip >= size) {
+      skip -= size;
+      continue;
+    }
+    for (let game = start + skip; game <= end && games.length < count; game++) games.push(game);
+    skip = 0;
+    if (games.length === count) break;
+  }
+  return games;
+}
+function indexOfGame(visible, game) {
+  let before = 0;
+  for (const [start, end] of visible) {
+    if (game <= end) return before + Math.max(0, game - start);
+    before += end - start + 1;
+  }
+  return Math.max(0, before - 1);
+}
+function choiceItems(ranges, occupied, available, visible, first, count) {
+  return gamesFromIndex(visible, first, count)
+    .map((game, offset) => {
+      const disabled = !available.some(([a, b]) => a <= game && game <= b);
+      const checked = ranges.some(([a, b]) => a <= game && game <= b);
+      return `<label class="game-choice" data-game-index="${first + offset}" title="第 ${game} 將">
+      <input type="checkbox" name="selectedGame" value="${game}" data-game-choice aria-label="第 ${game} 將" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}/>
+      <span>${game} 將${disabled ? '<small>已記錄</small>' : ''}</span>
+    </label>`;
+    })
+    .join('');
+}
+function liveChoiceItems(fieldset, first, count) {
+  return choiceItems(
+    JSON.parse(fieldset.dataset.selected),
+    JSON.parse(fieldset.dataset.occupied),
+    JSON.parse(fieldset.dataset.available),
+    JSON.parse(fieldset.dataset.visible),
+    first,
+    count,
+  );
+}
+export function enableGameSelectorScrolling(root = document) {
+  return enableGameChoiceScrolling(root, liveChoiceItems);
+}
+function selectionFeedback(ranges, available) {
+  const count = rangeCount(ranges);
   const label = ranges.map(([a, b]) => (a === b ? `第 ${a} 將` : `第 ${a}–${b} 將`)).join('、');
-  const count = ranges.reduce((sum, [a, b]) => sum + b - a + 1, 0);
   const allSelected =
     ranges.length === available.length &&
     ranges.every(([a, b], i) => a === available[i][0] && b === available[i][1]);
-  return /* HTML */ `
-    <div class="game-selector-heading">
-      <span>${gameQuestion}</span>
-      ${available.length
-        ? `<label class="game-select-all">
-            <input type="checkbox" data-game-all ${allSelected ? 'checked' : ''} />
-            <span>全選</span>
-          </label>`
-        : ''}
+  return { count, label, allSelected };
+}
+function choices(ranges, occupied, available, visible, first, circlesId, expanded) {
+  const total = rangeCount(visible);
+  const { count, label, allSelected } = selectionFeedback(ranges, available);
+  return `<div class="game-selector-heading">
+    <span data-game-selection-label>${count ? `已選 ${count} 將` : '記錄將數'}</span>
+    <div class="game-selector-actions">
+      ${
+        total > pageSize
+          ? `<div class="game-choice-pages">
+        <button type="button" data-game-scroll="-1" aria-label="前四將" ${first === 0 ? 'disabled' : ''}>←</button>
+        <button type="button" data-game-scroll="1" aria-label="後四將">→</button>
+      </div>`
+          : ''
+      }
+      ${available.length ? `<label class="game-select-all"><input type="checkbox" data-game-all ${allSelected ? 'checked' : ''}/><span>全選</span></label>` : ''}
     </div>
-    <div class="game-choice-grid">
-      ${Array.from({ length: end - start + 1 }, (_, offset) => {
-        const game = start + offset;
-        const disabled = !available.some(([a, b]) => a <= game && game <= b);
-        const checked = ranges.some(([a, b]) => a <= game && game <= b);
-        const recorded = occupied.some(([a, b]) => a <= game && game <= b);
-        return /* HTML */ `
-          <label class="game-choice">
-            <input
-              type="checkbox"
-              name="selectedGame"
-              value="${game}"
-              data-game-choice
-              ${checked ? 'checked' : ''}
-              ${disabled ? 'disabled' : ''}
-            />
-            <span>
-              第 ${game} 將${disabled ? `<small>${recorded ? '已記錄' : '已完成'}</small>` : ''}
-            </span>
-          </label>
-        `;
-      }).join('')}
-    </div>
-    ${limit > pageSize
-      ? /* HTML */ `
-          <div class="game-choice-pages">
-            <button
-              type="button"
-              data-game-page="${page - 1}"
-              aria-label="前八將"
-              ${page === 0 ? 'disabled' : ''}
-            >
-              ←
-            </button>
-            <span>${start}–${end} 將</span>
-            <button
-              type="button"
-              data-game-page="${page + 1}"
-              aria-label="後八將"
-              ${end === limit ? 'disabled' : ''}
-            >
-              →
-            </button>
-          </div>
-        `
-      : ''}
-    <p class="game-choice-summary" aria-live="polite" ${count ? '' : 'hidden'}>
-      ${count ? `已選 ${label} · 共 ${count} 將` : ''}
-    </p>
-    <p class="field-warning" role="alert" ${ranges.length > 1 ? '' : 'hidden'}>
-      請選擇連續的將數；休息前後的成績請分開記錄。
-    </p>
-  `;
+  </div>
+  <div class="game-choice-grid" data-game-viewport role="region" aria-label="將數選擇，左右滑動查看更多" tabindex="0" ${total ? '' : 'hidden'}>
+    <div class="game-choice-track" data-game-track>${choiceItems(ranges, occupied, available, visible, Math.max(0, first - 4), 12)}</div>
+  </div>
+  ${
+    available.length
+      ? `<div class="game-substitution-actions">
+    <label class="game-substitution-toggle" data-game-substitution>
+      合打一將？
+      <input type="checkbox" data-game-substitution-checkbox aria-controls="${circlesId}" aria-expanded="${expanded}" aria-disabled="${count > 1}" aria-describedby="${circlesId}-feedback" ${expanded ? 'checked' : ''}/>
+    </label>
+    <p id="${circlesId}-feedback" class="game-substitution-feedback" data-game-substitution-feedback role="status" aria-live="polite" hidden></p>
+  </div>`
+      : ''
+  }
+  ${!total ? '<p class="subtle game-choice-empty">所有將數皆已完成。需更正時請編輯原紀錄。</p>' : ''}
+  <p class="game-choice-summary" aria-live="polite" ${count ? '' : 'hidden'}>${count ? `已選 ${label} · 共 ${count} 將` : ''}</p>
+  <p class="field-warning" data-game-continuity role="alert" ${ranges.length > 1 ? '' : 'hidden'}>請選擇連續的將數；休息前後的成績請分開記錄。</p>`;
 }
 
 export function gameSelector(session, participant) {
@@ -134,51 +156,160 @@ export function gameSelector(session, participant) {
   const completed = sessionCompletedGames(session);
   const editing = ranges[0] || null;
   const available = availableGames(occupied, completed, editing, limit);
-  const page = Math.floor((Math.min(limit, participant.start_game || 1) - 1) / pageSize);
+  const visible = availableGames([], completed, editing, limit);
+  const first = indexOfGame(
+    visible,
+    participant.entry_id ? participant.start_game : (available[0]?.[0] ?? 1),
+  );
+  const combined = ranges.length === 1 && ranges[0][1] > ranges[0][0];
+  const expanded = Boolean(participant.entry_id && (participant.rounds_played ?? 4) < 4);
+  const circlesId = `${esc(participant.id || 'result')}-circles`;
   return /* HTML */ `
     <fieldset
       class="game-selector"
       aria-label="${gameQuestion}"
       data-game-selector
       data-limit="${limit}"
-      data-page="${page}"
+      data-game-first="${first}"
+      data-game-count="${rangeCount(visible)}"
+      data-substitution-open="${expanded}"
       data-selected="${JSON.stringify(ranges)}"
       data-occupied="${JSON.stringify(occupied)}"
       data-available="${JSON.stringify(available)}"
+      data-visible="${JSON.stringify(visible)}"
     >
-      <div data-game-choices>${choices(ranges, occupied, available, limit, page)}</div>
+      <div data-game-choices>
+        ${choices(ranges, occupied, available, visible, first, circlesId, expanded)}
+      </div>
+      <div
+        id="${circlesId}"
+        class="game-participation"
+        data-game-participation
+        ${!expanded || !available.length ? 'hidden' : ''}
+      >
+        <label>
+          參與圈數
+          <span class="game-participation-select">
+            <select
+              name="roundsPlayed"
+              ${combined ? 'disabled' : ''}
+              required
+              aria-describedby="${esc(participant.id || 'result')}-circles-warning"
+            >
+              ${[1, 2, 3, 4]
+                .map(
+                  (n) =>
+                    `<option value="${n}" ${n === (combined ? 4 : (participant.rounds_played ?? 4)) ? 'selected' : ''}>${n} 圈</option>`,
+                )
+                .join('')}
+            </select>
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </label>
+        <p
+          id="${esc(participant.id || 'result')}-circles-warning"
+          class="field-warning"
+          data-field-warning="roundsPlayed"
+          role="alert"
+          hidden
+        ></p>
+      </div>
     </fieldset>
   `;
 }
 
+export function setSubstitutionVisibility(fieldset, expanded) {
+  fieldset.dataset.substitutionOpen = String(expanded);
+  fieldset.querySelector('[data-game-participation]').hidden = !expanded;
+  const checkbox = fieldset.querySelector('[data-game-substitution-checkbox]');
+  if (checkbox) {
+    checkbox.checked = expanded;
+    checkbox.setAttribute('aria-expanded', String(expanded));
+  }
+}
+
 export function handleGameSelection(event) {
   const choice = event.type === 'change' && event.target.closest('[data-game-choice]');
-  const pager = event.type === 'click' && event.target.closest('[data-game-page]');
+  const arrow = event.type === 'click' && event.target.closest('[data-game-scroll]');
   const selectAll = event.type === 'change' && event.target.closest('[data-game-all]');
-  if (!choice && !pager && !selectAll) return;
-  const fieldset = (choice || pager || selectAll).closest('[data-game-selector]');
-  if (choice || selectAll) fieldset.closest('form').dataset.dirty = 'true';
+  const substitution =
+    ['click', 'change'].includes(event.type) && event.target.closest('[data-game-substitution]');
+  if (!choice && !arrow && !selectAll && !substitution) return;
+  const fieldset = (choice || arrow || selectAll || substitution).closest('[data-game-selector]');
+  if (substitution) {
+    const feedback = fieldset.querySelector('[data-game-substitution-feedback]');
+    const checkbox = fieldset.querySelector('[data-game-substitution-checkbox]');
+    const multiple = rangeCount(JSON.parse(fieldset.dataset.selected)) > 1;
+    const expanded = fieldset.dataset.substitutionOpen === 'true';
+    if (multiple && !expanded) {
+      if (event.type === 'click') event.preventDefault();
+      else checkbox.checked = false;
+      feedback.textContent = '請先只選一將，再設定合打圈數。';
+      feedback.hidden = false;
+      return;
+    }
+    if (event.type === 'change') {
+      feedback.hidden = true;
+      setSubstitutionVisibility(fieldset, checkbox.checked);
+    }
+    return;
+  }
+  if (arrow) {
+    scrollGameChoices(fieldset, Number(arrow.dataset.gameScroll));
+    return;
+  }
+  const form = fieldset.closest('form');
+  form.dataset.dirty = 'true';
   const available = JSON.parse(fieldset.dataset.available);
   let ranges = JSON.parse(fieldset.dataset.selected);
-  const limit = Number(fieldset.dataset.limit);
-  const page = pager
-    ? Math.max(0, Math.min(Math.ceil(limit / pageSize) - 1, Number(pager.dataset.gamePage)))
-    : Number(fieldset.dataset.page);
   if (choice) ranges = toggleGame(ranges, Number(choice.value), choice.checked);
   if (selectAll) ranges = selectAll.checked ? available : [];
   fieldset.dataset.selected = JSON.stringify(ranges);
-  fieldset.dataset.page = String(page);
-  fieldset.querySelector('[data-game-choices]').innerHTML = choices(
-    ranges,
-    JSON.parse(fieldset.dataset.occupied),
-    available,
-    limit,
-    page,
-  );
-  if (choice) fieldset.querySelector(`[data-game-choice][value="${choice.value}"]`)?.focus();
-  if (selectAll) fieldset.querySelector('[data-game-all]')?.focus();
+  const { count, label, allSelected } = selectionFeedback(ranges, available);
+  fieldset
+    .querySelector('[data-game-substitution-checkbox]')
+    ?.setAttribute('aria-disabled', String(count > 1));
+  const feedback = fieldset.querySelector('[data-game-substitution-feedback]');
+  if (feedback) feedback.hidden = true;
+  fieldset.querySelector('[data-game-selection-label]').textContent = count
+    ? `已選 ${count} 將`
+    : '記錄將數';
+  for (const input of fieldset.querySelectorAll('[data-game-choice]'))
+    input.checked = ranges.some(([a, b]) => a <= Number(input.value) && Number(input.value) <= b);
+  const all = fieldset.querySelector('[data-game-all]');
+  if (all) all.checked = allSelected;
+  const summary = fieldset.querySelector('.game-choice-summary');
+  summary.hidden = !count;
+  summary.textContent = count ? `已選 ${label} · 共 ${count} 將` : '';
+  fieldset.querySelector('[data-game-continuity]').hidden = ranges.length <= 1;
+  const combined = count > 1;
+  fieldset.querySelector('[data-game-participation]').hidden =
+    !available.length || fieldset.dataset.substitutionOpen !== 'true';
+  const circles = form.elements?.roundsPlayed;
+  if (circles) {
+    if (combined) circles.value = '4';
+    circles.disabled = combined;
+  }
 }
 
 export function gameRangeFromForm(form) {
-  return selectedGameRange(JSON.parse(form.querySelector('[data-game-selector]').dataset.selected));
+  const range = selectedGameRange(
+    JSON.parse(form.querySelector('[data-game-selector]').dataset.selected),
+  );
+  const field = form.elements?.roundsPlayed;
+  if (!field) return range;
+  const roundsPlayed = Number(field.value);
+  if (!Number.isSafeInteger(roundsPlayed) || roundsPlayed < 1 || roundsPlayed > 4)
+    throw new Error('參與圈數必須為 1 至 4 圈。');
+  if (range.startGame !== range.endGame && roundsPlayed !== 4)
+    throw new Error('未滿 4 圈的成績請單獨記錄一將；多將合併紀錄須每將參與 4 圈。');
+  return { ...range, roundsPlayed };
 }

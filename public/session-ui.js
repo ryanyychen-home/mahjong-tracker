@@ -66,48 +66,44 @@ export function scoringFields(s = {}, prefix = 'settings') {
   `;
 }
 export function resultFields(s, p, prefix = 'entry') {
-  const selected = p.points === 0 ? 'zero' : p.points < 0 ? 'loss' : 'win';
+  const selected = p.points < 0 ? 'loss' : 'win';
   return /* HTML */ `
     <div class="result-entry-grid">
       <div class="result-score-fields">
-        <fieldset class="outcome">
-          <legend>輸贏</legend>
-          ${[
-            ['win', '贏'],
-            ['loss', '輸'],
-            ['zero', '持平'],
-          ]
-            .map(
-              ([value, label]) => /* HTML */ `
-                <label>
-                  <input
-                    type="radio"
-                    name="outcome"
-                    value="${value}"
-                    ${selected === value ? 'checked' : ''}
-                  />
-                  <span>${label}</span>
-                </label>
-              `,
-            )
-            .join('')}
-        </fieldset>
         <div class="result-fields">
-          <div>
+          <div class="result-points">
             <label for="${prefix}-points">淨輸贏</label>
-            <input
-              id="${prefix}-points"
-              name="magnitude"
-              type="number"
-              inputmode="numeric"
-              min="0"
-              max="999999999"
-              step="1"
-              ${selected === 'zero' ? 'disabled' : 'required'}
-              placeholder="輸入點數"
-              aria-describedby="${prefix}-points-warning"
-              value="${p.points === null ? '' : Math.abs(p.points) / 100}"
-            />
+            <div
+              class="signed-score-input"
+              data-score-sign-field
+              data-outcome="${selected}"
+              data-zero="${p.points === 0}"
+            >
+              <input type="hidden" name="outcome" value="${selected}" />
+              <button
+                type="button"
+                class="score-sign-toggle"
+                data-score-sign
+                aria-label="${selected === 'loss' ? '改為正分' : '改為負分'}"
+                aria-pressed="${selected === 'loss'}"
+                title="切換正負分"
+              >
+                ${selected === 'loss' ? '−' : '＋'}
+              </button>
+              <input
+                id="${prefix}-points"
+                name="magnitude"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                maxlength="9"
+                autocomplete="off"
+                required
+                placeholder="輸入點數"
+                aria-describedby="${prefix}-points-warning"
+                value="${p.points == null ? '' : Math.abs(p.points) / 100}"
+              />
+            </div>
             <p
               id="${prefix}-points-warning"
               class="field-warning"
@@ -142,16 +138,14 @@ export function resultFields(s, p, prefix = 'entry') {
             ></p>
           </div>`}
         </div>
-        <p class="subtle conversion" aria-live="polite">
-          金額 = 淨輸贏 × ${s.multiplier_units / 10000}（美元）
-        </p>
       </div>
       <div class="result-notes">
-        <label for="${prefix}-note">心得（選填）</label>
+        <label for="${prefix}-note">心得</label>
         <textarea
           id="${prefix}-note"
           name="note"
-          rows="3"
+          rows="1"
+          data-autogrow-note
           maxlength="500"
           placeholder="這一局，有什麼想說的？"
           aria-describedby="${prefix}-note-warning"
@@ -174,6 +168,7 @@ export function pointsFromForm(form) {
   const value = form.get('magnitude');
   if (typeof value !== 'string' || !/^\d{1,9}$/.test(value))
     throw new Error('請輸入不含正負號的整數點數。');
+  if (/^0+$/.test(value)) return '0';
   if (!['win', 'loss'].includes(form.get('outcome'))) throw new Error('請選擇輸、贏或持平。');
   return (form.get('outcome') === 'loss' ? '-' : '') + value;
 }
@@ -215,7 +210,6 @@ export function resultForm(s, p) {
       data-result-form="${esc(s.id)}"
       data-player="${esc(p.id)}"
       data-version="${p.result_version || 0}"
-      data-multiplier="${s.multiplier_units}"
       ${s.recording_mode === 'ranges'
         ? `data-ranges="true" data-entry="${esc(p.entry_id || '')}"`
         : ''}
@@ -336,10 +330,10 @@ export function sessionHistory(sessions, state, { amount }) {
 }
 
 export function inlineScoreForm(session, draft, { entry, dismissible = true } = {}) {
-  const heading = entry ? `編輯${gameRangeLabel(entry)}` : '新增成績';
+  const heading = entry ? gameRangeLabel(entry) : '新增成績';
   return `<div class="inline-score-heading">
     <h3>${heading}</h3>
-    ${dismissible ? '<button type="button" data-cancel-score>取消</button>' : ''}
+    ${dismissible ? (entry ? '<button type="button" data-cancel-score>取消</button>' : '<button type="button" class="score-discard" data-cancel-score aria-label="放棄編輯" title="放棄編輯"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>') : ''}
   </div>${resultForm(session, draft)}`;
 }
 
@@ -352,7 +346,7 @@ export function mySessionResults(s, state, { amount }) {
   if (sessionPhase(s) === 'future')
     return '<div class="empty">你已報名此牌局，開始後即可在這裡填寫成績。</div>';
   const editable = s.status === 'active';
-  const summary = `<dl class="my-session-totals"><div><dt>淨輸贏</dt><dd>${participant.points === null ? '尚未填寫' : amount(participant.points)}</dd></div><div><dt>參與將數</dt><dd>${participant.rounds === null ? '—' : `${participant.rounds} 將`}</dd></div></dl>`;
+  const summary = `<dl class="my-session-totals"><div><dt>淨輸贏</dt><dd>${participant.points === null ? '—' : amount(participant.points)}</dd></div><div><dt>參與將數</dt><dd>${participant.rounds === null ? '—' : `${participant.rounds} 將`}</dd></div></dl>`;
   const hasEntries = Boolean(participant.entries?.length);
   const editor = (content = '') =>
     `<div id="my-score-editor" class="inline-score-editor" ${content ? '' : 'hidden'}>${content}</div>`;

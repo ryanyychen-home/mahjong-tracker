@@ -1,10 +1,13 @@
 import { moneyMicros } from './money.js';
 import { entryRounds } from './game-ranges.js';
+import { entryGames, gameWeight } from './game-participation.js';
 export const settledSessions = (state) =>
   state.sessions.filter((s) => s.status === 'settled' && !s.deleted_at);
 
 const hasResult = (result) =>
-  Number.isSafeInteger(result?.points) && Number.isSafeInteger(result?.rounds) && result.rounds > 0;
+  Number.isSafeInteger(result?.points) &&
+  Number.isSafeInteger(result?.rounds * 4) &&
+  result.rounds > 0;
 const sessionOrderKey = (session) =>
   `${session.date || ''}\0${session.created_at || ''}\0${session.id}`;
 const chronologicalSessions = (state, direction = 1) =>
@@ -22,8 +25,8 @@ const playerReports = (result) =>
             a.end_game - b.end_game ||
             String(a.id || '').localeCompare(String(b.id || '')),
         )
-        .map((entry) => ({ ...entry, rounds: entryRounds(entry) }))
-    : [result];
+        .map((entry) => ({ ...entry, rounds: entryRounds(entry), games: entryGames(entry) }))
+    : [{ ...result, games: Math.ceil(result.rounds) }];
 
 export function playerGameStreaks(state, playerId) {
   const longest = { win: 0, loss: 0 };
@@ -34,8 +37,8 @@ export function playerGameStreaks(state, playerId) {
     if (!hasResult(result)) continue;
     for (const report of playerReports(result)) {
       if (!hasResult(report)) continue;
-      current.win = report.points > 0 ? current.win + report.rounds : 0;
-      current.loss = report.points < 0 ? current.loss + report.rounds : 0;
+      current.win = report.points > 0 ? current.win + report.games : 0;
+      current.loss = report.points < 0 ? current.loss + report.games : 0;
       longest.win = Math.max(longest.win, current.win);
       longest.loss = Math.max(longest.loss, current.loss);
     }
@@ -49,7 +52,13 @@ export function playerGameRecords(state, playerId) {
     const result = session.participants.find((player) => player.id === playerId);
     if (!hasResult(result)) continue;
     for (const report of playerReports(result)) {
-      if (!hasResult(report) || report.points === 0) continue;
+      if (
+        !hasResult(report) ||
+        report.points === 0 ||
+        (report.rounds_played ?? 4) !== 4 ||
+        !Number.isSafeInteger(report.rounds)
+      )
+        continue;
       const key = report.points > 0 ? 'win' : 'loss';
       const previous = records[key];
       const difference = previous
@@ -101,7 +110,7 @@ export function playerCurrentStreak(state, playerId, unit = 'session') {
       if (!hasResult(report)) continue;
       const direction = Math.sign(report.points);
       if (!direction || (streak && Math.sign(streak) !== direction)) return streak;
-      streak += direction * (unit === 'game' ? report.rounds : 1);
+      streak += direction * (unit === 'game' ? report.games : 1);
     }
   }
   return streak;
@@ -129,8 +138,9 @@ function sharedGameResults(own, peer) {
           Math.max(report.start_game, other.start_game) +
           1,
       );
-      games += overlap;
-      points += (report.points * overlap) / report.rounds;
+      const shared = (overlap * Math.min(report.rounds_played ?? 4, other.rounds_played ?? 4)) / 4;
+      games += shared;
+      points += (report.points * shared) / report.rounds;
     }
   }
   return { games, points };
@@ -356,16 +366,16 @@ function rankingStatFraction(player, metric) {
   }
   switch (metric) {
     case 'average':
-      return [BigInt(player.points), BigInt(player.rounds)];
+      return [BigInt(player.points), gameWeight(player.rounds)];
     case 'average-money':
-      return [player.money, BigInt(player.rounds)];
+      return [player.money, gameWeight(player.rounds)];
     case 'total-money':
       return [player.money, 1n];
     case 'rounds':
-      return [BigInt(player.rounds || 0), 1n];
+      return [gameWeight(player.rounds || 0), 1n];
     case 'win-rate':
       return player.wins + player.losses
-        ? [BigInt(player.wins), BigInt(player.wins + player.losses)]
+        ? [gameWeight(player.wins), gameWeight(player.wins + player.losses)]
         : null;
     default:
       return [BigInt(player.points || 0), 1n];
@@ -393,7 +403,7 @@ export function comparePlayers(metric = 'total', direction = 'descending') {
     let difference;
     switch (metric) {
       case 'average-money':
-        difference = b.money * BigInt(a.rounds) - a.money * BigInt(b.rounds);
+        difference = b.money * gameWeight(a.rounds) - a.money * gameWeight(b.rounds);
         break;
       case 'win-streak':
       case 'loss-streak':
@@ -429,16 +439,18 @@ export function comparePlayers(metric = 'total', direction = 'descending') {
         break;
       }
       case 'average':
-        difference = BigInt(b.points) * BigInt(a.rounds) - BigInt(a.points) * BigInt(b.rounds);
+        difference =
+          BigInt(b.points) * gameWeight(a.rounds) - BigInt(a.points) * gameWeight(b.rounds);
         break;
       case 'rounds':
-        difference = BigInt(b.rounds) - BigInt(a.rounds);
+        difference = gameWeight(b.rounds) - gameWeight(a.rounds);
         break;
       case 'win-rate': {
         const aDecided = a.wins + a.losses;
         const bDecided = b.wins + b.losses;
         if ((aDecided === 0) !== (bDecided === 0)) return aDecided ? -1 : 1;
-        difference = BigInt(b.wins) * BigInt(aDecided) - BigInt(a.wins) * BigInt(bDecided);
+        difference =
+          gameWeight(b.wins) * gameWeight(aDecided) - gameWeight(a.wins) * gameWeight(bDecided);
         break;
       }
       default:

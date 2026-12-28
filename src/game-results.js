@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { completedGameRanges } from '../public/game-progress.js';
+import { gameParticipationRanges } from '../public/game-progress.js';
+import { entryEquivalentGames, TABLE_ROUNDS_PER_GAME } from '../public/game-participation.js';
 import { sqliteQueries } from './sqlite-queries.js';
 
 const fail = (status, message) => {
@@ -44,10 +45,7 @@ export function gameResultService(db, parsePoints, onSqliteError) {
     if (exactPoints > 100000000000n || exactPoints < -100000000000n)
       fail(400, '累計點數超出範圍。');
     const points = Number(exactPoints);
-    const rounds = entries.reduce(
-      (sum, entry) => sum + (entry.participation_rounds ?? entry.end_game - entry.start_game + 1),
-      0,
-    );
+    const rounds = entries.reduce((sum, entry) => sum + entryEquivalentGames(entry), 0);
     const note = entries
       .map((entry) => entry.note)
       .filter(Boolean)
@@ -79,7 +77,7 @@ export function gameResultService(db, parsePoints, onSqliteError) {
     const entryId = body.entryId || randomUUID();
     const original = body.entryId
       ? get(
-          'SELECT start_game,end_game FROM game_results WHERE id=? AND session_id=? AND player_id=? AND deleted=0',
+          'SELECT start_game,end_game,rounds_played FROM game_results WHERE id=? AND session_id=? AND player_id=? AND deleted=0',
           entryId,
           session.id,
           playerId,
@@ -97,26 +95,42 @@ export function gameResultService(db, parsePoints, onSqliteError) {
       )
     )
       fail(400, '這些將數已有成績，請編輯原紀錄，避免重複計算。');
-    const completed = completedGameRanges(
+    const roundsPlayed =
+      body.roundsPlayed === undefined ? (original?.rounds_played ?? 4) : body.roundsPlayed;
+    if (!Number.isSafeInteger(roundsPlayed) || roundsPlayed < 1 || roundsPlayed > 4)
+      fail(400, '參與圈數必須為 1 至 4 圈。');
+    if (startGame !== endGame && roundsPlayed !== 4)
+      fail(400, '未滿 4 圈的成績請單獨記錄一將；多將合併紀錄須每將參與 4 圈。');
+    const participation = gameParticipationRanges(
       all(
-        'SELECT g.player_id,g.start_game,g.end_game FROM game_results g JOIN participation p ON p.session_id=g.session_id AND p.player_id=g.player_id WHERE g.session_id=? AND g.player_id<>? AND g.deleted=0 AND p.left_at IS NULL AND g.start_game<=? AND g.end_game>=?',
+        'SELECT g.player_id,g.start_game,g.end_game,g.rounds_played FROM game_results g JOIN participation p ON p.session_id=g.session_id AND p.player_id=g.player_id WHERE g.session_id=? AND g.id<>? AND g.deleted=0 AND p.left_at IS NULL AND g.start_game<=? AND g.end_game>=?',
         session.id,
-        playerId,
+        entryId,
         endGame,
         startGame,
       ),
     );
-    for (const [start, end] of completed) {
-      const first = Math.max(start, startGame),
-        last = Math.min(end, endGame);
-      if (!original || first < original.start_game || last > original.end_game)
-        fail(409, `第 ${first} 將已有四位玩家填寫，已完成，不能再新增玩家成績。請重新整理。`);
+    for (const range of participation) {
+      if (range.rounds + roundsPlayed <= TABLE_ROUNDS_PER_GAME) continue;
+      let game = Math.max(startGame, range.start_game);
+      // Historical whole-session reports may overlap despite rotating attendance.
+      // Corrections may retain/reduce that recorded footprint, but never extend it.
+      if (original && roundsPlayed <= original.rounds_played && game >= original.start_game) {
+        if (Math.min(endGame, range.end_game) <= original.end_game) continue;
+        game = Math.max(game, original.end_game + 1);
+      }
+      if (range.rounds >= TABLE_ROUNDS_PER_GAME)
+        fail(409, `第 ${game} 將已填滿 16 圈，已完成，不能再新增玩家成績。請重新整理。`);
+      fail(
+        400,
+        `第 ${game} 將僅剩 ${TABLE_ROUNDS_PER_GAME - range.rounds} 圈可填寫，請調整參與圈數。`,
+      );
     }
     const points = parsePoints(body.points);
     const note = body.note ?? '';
     if (typeof note !== 'string' || note.length > 500) fail(400, '心得最多 500 字。');
     run(
-      'INSERT INTO game_results(id,session_id,player_id,start_game,end_game,points,note) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET participation_rounds=CASE WHEN game_results.start_game=excluded.start_game AND game_results.end_game=excluded.end_game THEN game_results.participation_rounds ELSE NULL END,start_game=excluded.start_game,end_game=excluded.end_game,points=excluded.points,note=excluded.note',
+      'INSERT INTO game_results(id,session_id,player_id,start_game,end_game,points,note,rounds_played) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET participation_rounds=CASE WHEN game_results.start_game=excluded.start_game AND game_results.end_game=excluded.end_game THEN game_results.participation_rounds ELSE NULL END,start_game=excluded.start_game,end_game=excluded.end_game,points=excluded.points,note=excluded.note,rounds_played=excluded.rounds_played',
       entryId,
       session.id,
       playerId,
@@ -124,6 +138,7 @@ export function gameResultService(db, parsePoints, onSqliteError) {
       endGame,
       points,
       note.trim(),
+      roundsPlayed,
     );
     sync(session.id, playerId);
   }

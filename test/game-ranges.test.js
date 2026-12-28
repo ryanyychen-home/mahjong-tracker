@@ -237,6 +237,11 @@ test('range forms, ledgers and notes distinguish per-range results from session 
   assert.doesNotMatch(form, /data-game-choice checked/);
   assert.doesNotMatch(gameResultLedger(s, p, { amount: String }), /要更正已填寫的成績/);
   assert.match(gameResultLedger(s, p, { amount: String }), /第 3–4 將/);
+  const newestFirst = gameResultLedger(s, p, { amount: String });
+  assert.ok(
+    newestFirst.indexOf('data-result-row="b"') < newestFirst.indexOf('data-result-row="a"'),
+  );
+  assert.equal(p.entries[0].id, 'a');
   s.participants = [p];
   const chat = sessionChatShell(s, { playerId: 'p' });
   assert.match(chat, /First/);
