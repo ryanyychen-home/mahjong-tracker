@@ -20,10 +20,7 @@ function fixture(blocked = false) {
     pageLoading: false,
     refreshBlocked: () => blocked,
     toast: () => calls.push('blocked'),
-    christmasGreeting: { show },
     seasonalGreeting: { show },
-    $: () => null,
-    document: { activeElement: null, body: {} },
     refresh: (options) => {
       calls.push(options.manual ? 'refresh' : 'wrong refresh');
       return backend;

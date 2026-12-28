@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
-import { addPlayerForm, renderSession } from '../public/session-ui.js';
+import { renderSession } from '../public/session-ui.js';
+import { sessionAdminPlayerPicker } from '../public/session-games.js';
 
 test('only admins add existing players to future and live sessions, preserving profiles and results', async (t) => {
   const password = 'add-player-test-password';
@@ -144,14 +145,14 @@ test('add-player controls are admin-only for open sessions and exclude current p
       /data-action="add-player"|data-action="add-game"/,
     );
   }
-  const html = addPlayerForm(s, [
+  state.players = [
     { id: 'a', name: 'Alice' },
     { id: 'b', name: '<Bob & friends>' },
-  ]);
-  assert.doesNotMatch(html, /value="a"/);
-  assert.match(html, /value="b"/);
+  ];
+  const html = sessionAdminPlayerPicker(s, state, 'add-player');
+  assert.doesNotMatch(html, /data-player="a"/);
+  assert.match(html, /data-player="b"/);
   assert.match(html, /&lt;Bob &amp; friends&gt;/);
-  assert.doesNotMatch(addPlayerForm(s, [{ id: 'a' }]), /<form/);
   s.status = 'settled';
   assert.doesNotMatch(
     renderSession(s, state, { amount: String }),

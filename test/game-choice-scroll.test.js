@@ -5,7 +5,7 @@ import {
   gameChoiceGeometry,
   gameChoiceScrollTarget,
   mountGameChoiceScroll,
-} from '../public/game-choice-scroll.js';
+} from '../public/game-selector.js';
 
 test('arrows advance four from the first fully visible choice and retain peeks on both edges', () => {
   for (const width of [244, 344, 800]) {

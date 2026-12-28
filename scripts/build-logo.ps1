@@ -62,3 +62,7 @@ finally {
     $tile.Dispose()
     $source.Dispose()
 }
+
+# Keep the default ICO synchronized with the PNG favicon sizes.
+& node (Join-Path $PSScriptRoot "build-favicon.js")
+if ($LASTEXITCODE -ne 0) { throw "Favicon packaging failed" }

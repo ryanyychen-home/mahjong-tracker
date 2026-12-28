@@ -1,7 +1,7 @@
+import { buildFavicon } from './build-favicon.js';
 // Rebuild New Year artwork using each default icon as its geometry/base template.
 import { readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { format } from 'prettier';
 import { fileURLToPath } from 'node:url';
 const source = new URL('../assets/seasonal/newyear-2027/source/logo_newyear.png', import.meta.url);
 const root = new URL('../public/', import.meta.url);
@@ -71,37 +71,11 @@ for (const name of names) {
   if (!metadata.hasAlpha) output = output.flatten({ background: cream }).removeAlpha();
   await output.png().toFile(fileURLToPath(new URL(name.replace('.png', '_newyear.png'), root)));
 }
-const sizes = [16, 32, 64];
-const pngs = await Promise.all(
-  sizes.map((size) => readFile(new URL(`favicon-${size}_newyear.png`, root))),
-);
-const header = Buffer.alloc(6 + sizes.length * 16);
-header.writeUInt16LE(1, 2);
-header.writeUInt16LE(sizes.length, 4);
-let offset = header.length;
-sizes.forEach((size, i) => {
-  const p = 6 + i * 16;
-  header[p] = size;
-  header[p + 1] = size;
-  header.writeUInt16LE(1, p + 4);
-  header.writeUInt16LE(32, p + 6);
-  header.writeUInt32LE(pngs[i].length, p + 8);
-  header.writeUInt32LE(offset, p + 12);
-  offset += pngs[i].length;
-});
-await writeFile(new URL('favicon_newyear.ico', root), Buffer.concat([header, ...pngs]));
-const logo = await readFile(new URL('logo_newyear.png', root));
-await writeFile(
-  new URL('favicon_newyear.svg', root),
-  await format(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><image width="256" height="256" href="data:image/png;base64,${logo.toString('base64')}"/></svg>`,
-    { parser: 'html' },
-  ),
-);
+await buildFavicon('_newyear');
 const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', root), 'utf8'));
 for (const icon of manifest.icons) icon.src = icon.src.replace('.png', '_newyear.png?v=2');
 await writeFile(
   new URL('manifest_newyear.webmanifest', root),
   JSON.stringify(manifest, null, 2) + '\n',
 );
-console.log('Built 12 New Year icon files and manifest using default icon templates.');
+console.log('Built 11 New Year icon files and manifest using default icon templates.');

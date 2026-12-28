@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { enableDialogScrollLock } from '../public/dialog-scroll-lock.js';
+import { enableDialogScrollLock } from '../public/dialog.js';
 
 test('popups lock background scroll through nested layers and restore the original position after the last dialog closes', async (t) => {
   const dom = new JSDOM(

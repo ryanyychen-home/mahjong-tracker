@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createApp, parsePoints } from '../src/server.js';
 import { gameResultService } from '../src/game-results.js';
-import { sessionCompletedGames, gameParticipationRanges } from '../public/game-progress.js';
-import { entryEquivalentGames } from '../public/game-participation.js';
+import {
+  sessionCompletedGames,
+  gameParticipationRanges,
+  entryEquivalentGames,
+} from '../public/game-progress.js';
 import { gameSelector, handleGameSelection, gameRangeFromForm } from '../public/game-selector.js';
 import { sessionGameCells } from '../public/session-games.js';
 import { resultForm, pointsFromForm, mySessionResults } from '../public/session-ui.js';

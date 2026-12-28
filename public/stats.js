@@ -1,6 +1,6 @@
 import { moneyMicros } from './money.js';
-import { entryRounds } from './game-ranges.js';
-import { entryGames, gameWeight } from './game-participation.js';
+import { entryEquivalentGames, entryGames, gameWeight } from './game-progress.js';
+
 export const settledSessions = (state) =>
   state.sessions.filter((s) => s.status === 'settled' && !s.deleted_at);
 
@@ -25,7 +25,11 @@ const playerReports = (result) =>
             a.end_game - b.end_game ||
             String(a.id || '').localeCompare(String(b.id || '')),
         )
-        .map((entry) => ({ ...entry, rounds: entryRounds(entry), games: entryGames(entry) }))
+        .map((entry) => ({
+          ...entry,
+          rounds: entryEquivalentGames(entry),
+          games: entryGames(entry),
+        }))
     : [{ ...result, games: Math.ceil(result.rounds) }];
 
 export function playerGameStreaks(state, playerId) {
@@ -338,7 +342,7 @@ export function playerTotals(state, player) {
   );
   const reports = entries.flatMap((r) =>
     r.entries?.length
-      ? r.entries.map((entry) => ({ points: entry.points, rounds: entryRounds(entry) }))
+      ? r.entries.map((entry) => ({ points: entry.points, rounds: entryEquivalentGames(entry) }))
       : [r],
   );
   const wins = reports.reduce((sum, r) => sum + (r.points > 0 ? r.rounds : 0), 0);

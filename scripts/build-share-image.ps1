@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $fonts = [System.Drawing.Text.PrivateFontCollection]::new()
-$fonts.AddFontFile((Join-Path $projectRoot 'public/Huninn-Regular.ttf'))
+$fonts.AddFontFile((Join-Path $projectRoot 'assets/fonts/Huninn-Regular.ttf'))
 $image = [System.Drawing.Bitmap]::new(1200, 630)
 $canvas = [System.Drawing.Graphics]::FromImage($image)
 $canvas.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias

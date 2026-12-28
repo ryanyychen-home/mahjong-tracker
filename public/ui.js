@@ -64,7 +64,7 @@ export function playerAvatars(participants, currentPlayerId) {
 }
 
 const warnedValues = new WeakMap();
-export function fieldValue(input) {
+function fieldValue(input) {
   if (input.type === 'checkbox' || input.type === 'radio') return String(input.checked);
   if (input.multiple && input.selectedOptions)
     return [...input.selectedOptions].map((option) => option.value).join('\0');

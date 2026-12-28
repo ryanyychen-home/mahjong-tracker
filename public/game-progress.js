@@ -1,4 +1,20 @@
-import { TABLE_ROUNDS_PER_GAME } from './game-participation.js';
+const ROUNDS_PER_GAME = 4;
+export const TABLE_ROUNDS_PER_GAME = 16;
+
+// Legacy participation_rounds stores attended whole games within a combined report.
+export const entryGames = (entry) =>
+  entry.participation_rounds ?? entry.end_game - entry.start_game + 1;
+const entryPlayedRounds = (entry) => entryGames(entry) * (entry.rounds_played ?? 4);
+export const entryEquivalentGames = (entry) => entryPlayedRounds(entry) / ROUNDS_PER_GAME;
+
+// Quarter-games are exactly representable; use integer circles for precise ranking ratios.
+export const gameWeight = (games) => BigInt(games * ROUNDS_PER_GAME);
+
+export const gameRangeLabel = (entry) =>
+  (entry.start_game === entry.end_game
+    ? `第 ${entry.start_game} 將`
+    : `第 ${entry.start_game}–${entry.end_game} 將`) +
+  ((entry.rounds_played ?? 4) < 4 ? ` · ${entry.rounds_played} 圈` : '');
 
 // Sweep intervals rather than expanding potentially million-game reports.
 // Duplicate/overlapping reports from one player contribute only their maximum weight.
@@ -52,14 +68,6 @@ export function completedGameRanges(entries) {
     else completed.push([range.start_game, range.end_game]);
   }
   return completed;
-}
-
-export function sessionParticipationRanges(session) {
-  return gameParticipationRanges(
-    (session.participants || []).flatMap((p) =>
-      (p.entries || []).map((entry) => ({ ...entry, player_id: p.id })),
-    ),
-  );
 }
 
 export function sessionCompletedGames(session) {

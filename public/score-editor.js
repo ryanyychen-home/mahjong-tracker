@@ -1,3 +1,7 @@
+const ROW_MOTION_MS = 340;
+const ROW_COLLAPSE_EASING = 'cubic-bezier(.3333333333,0,.6666666667,1)';
+const ROW_EXPAND_EASING = 'cubic-bezier(.22,.75,.25,1)';
+
 // Animate the actual layout height so nearby records move with the editor.
 const origins = new WeakMap();
 const running = new WeakMap();
@@ -97,10 +101,8 @@ function crossfadeScoreSurface(target, surface, collapsing) {
   const children = [...target.children];
   target.append(ghost);
   const options = {
-    duration: 340,
-    easing: collapsing
-      ? 'cubic-bezier(.3333333333,0,.6666666667,1)'
-      : 'cubic-bezier(.22,.75,.25,1)',
+    duration: ROW_MOTION_MS,
+    easing: collapsing ? ROW_COLLAPSE_EASING : ROW_EXPAND_EASING,
   };
   target.animate(
     [{ backgroundColor: surface.background }, { backgroundColor: background }],
@@ -119,7 +121,7 @@ function crossfadeScoreSurface(target, surface, collapsing) {
 export function expandInitialScoreEditor(root) {
   const editor = root.querySelector('#my-score-editor:not([hidden])');
   if (!editor) return;
-  revealScoreEditor(editor, { duration: 340 });
+  revealScoreEditor(editor, { duration: ROW_MOTION_MS });
   return morphScoreRow(editor, 0);
 }
 
@@ -213,7 +215,7 @@ export function prepareScoreEditorCollapse(form) {
         return;
       }
       began ??= now;
-      const progress = Math.min(1, (now - began) / 340);
+      const progress = Math.min(1, (now - began) / ROW_MOTION_MS);
       const eased = progress * progress * (3 - 2 * progress);
       win.scrollTo({ top: start + (target - start) * eased, behavior: 'instant' });
       if (progress < 1) win.requestAnimationFrame(step);
@@ -269,7 +271,7 @@ export function revealScoreEditor(editor, { duration = 0 } = {}) {
     });
 }
 
-export function morphScoreRow(element, fromHeight, options = {}) {
+function morphScoreRow(element, fromHeight, options = {}) {
   running.get(element)?.cancel();
   const win = element.ownerDocument.defaultView;
   if (!element.animate || win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -282,12 +284,8 @@ export function morphScoreRow(element, fromHeight, options = {}) {
     Object.assign(to, { marginTop: style.marginTop, marginBottom: style.marginBottom });
   }
   const animation = element.animate([from, to], {
-    duration: 340,
-    easing:
-      options.easing ||
-      (fromHeight > height
-        ? 'cubic-bezier(.3333333333,0,.6666666667,1)'
-        : 'cubic-bezier(.22,.75,.25,1)'),
+    duration: ROW_MOTION_MS,
+    easing: options.easing || (fromHeight > height ? ROW_COLLAPSE_EASING : ROW_EXPAND_EASING),
   });
   if (options.startTime != null) animation.startTime = options.startTime;
   element.style.overflow = 'clip';
@@ -371,7 +369,7 @@ function animateScoreSwitch(editor, motions, release) {
   const delta = scoreEditorScrollDelta(editor);
   const target = Number.isFinite(delta) ? Math.min(max, start + delta) : start;
   const began = doc.timeline?.currentTime ?? win.performance.now();
-  const easing = 'cubic-bezier(.3333333333,0,.6666666667,1)';
+  const easing = ROW_COLLAPSE_EASING;
   const animations = motions.map(({ element, from }) =>
     morphScoreRow(element, from.height, { margins: from.margins, easing, startTime: began }),
   );
@@ -397,7 +395,7 @@ function animateScoreSwitch(editor, motions, release) {
       job.cancel();
       return;
     }
-    const progress = Math.min(1, Math.max(0, (now - began) / 340));
+    const progress = Math.min(1, Math.max(0, (now - began) / ROW_MOTION_MS));
     const eased = progress * progress * (3 - 2 * progress);
     if (Number.isFinite(start) && Math.abs(target - start) > 1)
       win.scrollTo({ top: start + (target - start) * eased, behavior: 'instant' });
@@ -456,7 +454,7 @@ export function openScoreEditor(editor, trigger, content) {
     if (outgoing.surface) crossfadeScoreSurface(outgoing.element, outgoing.surface, true);
     else fadeResultValue(outgoing.element);
   } else {
-    revealScoreEditor(editor, { duration: 340 });
+    revealScoreEditor(editor, { duration: ROW_MOTION_MS });
     morphScoreRow(editor, incoming.height);
   }
   fadeEditingValue(editor, resultValue);
@@ -508,7 +506,7 @@ export async function finishScoreEditor(root, snapshot) {
     ],
     {
       duration: 280,
-      easing: 'cubic-bezier(.22,.75,.25,1)',
+      easing: ROW_EXPAND_EASING,
     },
   );
   try {

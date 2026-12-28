@@ -181,6 +181,15 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 630);
   assert.match(html, /rel="apple-touch-icon"\s+sizes="180x180"\s+href="\/apple-touch-icon-v2.png"/);
+  for (const [, href] of html.matchAll(/<link rel="icon"[^>]*href="([^"]+)"/g)) {
+    const favicon = await fetch(origin + href);
+    assert.equal(favicon.status, 200, href);
+    if (href.endsWith('.ico')) {
+      const bytes = Buffer.from(await favicon.arrayBuffer());
+      assert.equal(bytes.readUInt16LE(2), 1);
+      assert.equal(bytes.readUInt16LE(4), 3);
+    }
+  }
   const icon = await fetch(origin + '/apple-touch-icon-v2_christmas.png');
   assert.equal(icon.status, 200);
   assert.equal(icon.headers.get('content-type'), 'image/png');

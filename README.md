@@ -29,7 +29,7 @@ Small SVG decorations are embedded in the served stylesheet so hats, snowbanks, 
 
 ## Seasonal appearance
 
-Set `APP_SEASON=default`, `APP_SEASON=christmas`, or `APP_SEASON=newyear`, then restart the server. Christmas is active when unset. This one setting controls decorations, the welcome greeting, header logo, seasonal installation choices, and push-notification artwork. It is independent of users' Light/Dark/System appearance preference. Both versions share the same app functionality and database; no files need to be restored or copied. New Year mode is a developer preview with the explicit “Happy New Year!” greeting; it does not activate automatically by date. See [New Year notes](assets/seasonal/newyear-2027/README.md) and [seasonal documentation](assets/seasonal/christmas-2026/README.md).
+Set `APP_SEASON=default`, `APP_SEASON=christmas`, or `APP_SEASON=newyear`, then restart the server. Christmas is active when unset. This one setting controls decorations, the welcome greeting, header logo, seasonal installation choices, and push-notification artwork. It is independent of users' Light/Dark/System appearance preference. Both versions share the same app functionality and database; no files need to be restored or copied. New Year mode is a developer preview with the explicit “Happy New Year!” greeting; it does not activate automatically by date.
 
 ## Results and payments
 
@@ -40,6 +40,31 @@ Rankings, player statistics, and trends include reported scores immediately, inc
 Admins settle sessions after all results are complete and points balance to zero. Only settled sessions count toward payment balances. Admins can reopen sessions for corrections, edit names and dates, and remove records. Three-player games and uneven rotation are supported.
 
 Senders mark their payments complete; admins can manage any payment and record transfers already made outside the suggested plan. Cancelled records disappear from payment history and restore outstanding balances. Recording payments does not transfer money or change rankings.
+
+## Code and assets
+
+| Responsibility                                                                   | Owner                          |
+| -------------------------------------------------------------------------------- | ------------------------------ |
+| Session forms, saved result rows, settings markup, and session-panel selection   | `public/session-ui.js`         |
+| Participation accounting, completed-game ranges, balance checks, and game labels | `public/game-progress.js`      |
+| Game choice state, interval selection, and the virtualized horizontal choice row | `public/game-selector.js`      |
+| Integer score entry, sign controls, and growing notes fields                     | `public/score-input.js`        |
+| Session summary/game tables, pagination, and admin player controls               | `public/session-games.js`      |
+| Summary/game table transitions and elastic game-column scrolling                 | `public/session-score-rail.js` |
+| Coordinated result-form expansion, collapse, crossfades, and scroll positioning  | `public/score-editor.js`       |
+| Dialog dismissal, held presses, popup layers, and background scroll locking      | `public/dialog.js`             |
+| Browser history entries, bounded page snapshots, and scroll restoration          | `public/page-history.js`       |
+| Route resolution and contextual return destinations                              | `public/router.js`             |
+| Page composition, request ownership, and application event handling              | `public/app.js`                |
+
+Shared accounting in `game-progress.js` stays independent of UI rendering. Keep the payment-planning worker, push sender service, database helpers, and early startup scripts separate: they have distinct runtime roles.
+
+- Icon masters: `assets/brand/tile-source.png` and `assets/seasonal/{christmas-2026,newyear-2027}/source/`. Seasonal filenames append `_christmas` or `_newyear` to the default basename. Preserve the default size, silhouette, cream padding and blue base; Apple applies its own mask.
+- Rebuild New Year icons with `node scripts/build-newyear-icons.js`; rebuild its layered greeting ornament with `node scripts/build-newyear-greeting.js`. Use `node scripts/build-favicon.js` to package the existing default PNG favicons into their ICO container.
+- `scripts/build-share-image.ps1` uses `assets/fonts/Huninn-Regular.ttf`. The website loads only the compressed WOFF2 font. Keep the bundled font and vendor licenses.
+- Installation screenshots in `public/install/` are cropped Safari controls and the icon selector. The guide draws tap highlights with CSS; full private screenshots are not stored.
+- Edit `styles/input.css`, then run `npm run build:css`. Loading, install-guide and poker-portal classes include dynamic names.
+- Historical migrations remain required for existing databases. Change `APP_SEASON` to switch themes; old HTML and service-worker copies are not deployment templates.
 
 ## Local development
 

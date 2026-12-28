@@ -1,6 +1,6 @@
 // The return trip for Poker House's hidden Mahjong portal.
 export const POKER_URL = 'https://poker.playfuni.net';
-export const DOUBLE_TAP_WINDOW_MS = 350;
+const DOUBLE_TAP_WINDOW_MS = 350;
 export const PORTAL_DURATION_MS = 3600;
 export const REDUCED_MOTION_DURATION_MS = 450;
 

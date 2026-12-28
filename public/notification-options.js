@@ -1,4 +1,4 @@
-export const notificationGroups = [
+const notificationGroups = [
   ['公告', [['announcements', '管理員公告', '管理員選擇發送推播時', true]]],
   [
     '牌局',

@@ -1,5 +1,5 @@
 // One deployment setting. Restart the app after changing APP_SEASON.
-export const seasonalMode = process.env.APP_SEASON || 'christmas';
+const seasonalMode = process.env.APP_SEASON || 'christmas';
 
 export function seasonConfig(mode = seasonalMode) {
   if (!['default', 'christmas', 'newyear'].includes(mode))

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, parsePoints } from '../src/server.js';
 import { gameResultService } from '../src/game-results.js';
-import { entryRounds } from '../public/game-ranges.js';
+import { entryEquivalentGames } from '../public/game-progress.js';
 
 test('all old sessions become whole-session reports without changing money, notes, status or rotating attendance', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'mahjong-unified-'));
@@ -67,7 +67,7 @@ test('all old sessions become whole-session reports without changing money, note
     .get();
   assert.equal(entry.start_game, 1);
   assert.equal(entry.end_game, 2);
-  assert.equal(entryRounds(entry), 1);
+  assert.equal(entryEquivalentGames(entry), 1);
   assert.equal(entry.points, 1400);
   assert.equal(entry.note, '只打一將🀄');
   assert.equal(db.prepare('SELECT COUNT(*) n FROM game_results').get().n, 3);

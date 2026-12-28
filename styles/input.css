@@ -822,8 +822,7 @@
     :root:is([data-season='christmas'], [data-season='newyear']) .welcome-festive-greeting {
       transition: none;
     }
-    .welcome-festive-greeting > span,
-    :root[data-season='newyear'] .greeting-year > span {
+    .welcome-festive-greeting > span {
       transform: none;
     }
   }
@@ -1352,9 +1351,7 @@
   .payment-balances a {
     @apply text-lavender-ink hover:underline;
   }
-  .streak-label {
-    @apply whitespace-nowrap;
-  }
+
   .ranking-tabs button {
     @apply border-transparent bg-transparent px-2 text-ranking-control text-muted;
   }
@@ -1380,12 +1377,7 @@
   .section-head h2 {
     @apply m-0;
   }
-  .session-players-heading {
-    @apply flex-wrap;
-  }
-  .session-players-heading h2 {
-    @apply grow;
-  }
+
   .card {
     @apply my-4 rounded-3xl border border-line bg-card p-5 shadow-xs sm:p-6;
   }
@@ -1651,12 +1643,7 @@
   .current-player-row > :last-child::before {
     @apply -right-2 rounded-r-xl border-r;
   }
-  .actions {
-    @apply my-5 flex flex-wrap gap-3;
-  }
-  .actions button {
-    @apply max-sm:flex-1;
-  }
+
   button.primary {
     @apply border-lavender-hover bg-lavender text-lavender-ink hover:bg-lavender-hover;
   }
@@ -1696,9 +1683,7 @@
   .profile-back {
     @apply mx-auto mt-3 block w-2/3 max-w-52 border-transparent bg-transparent px-3 py-2 text-center text-xs text-muted;
   }
-  .profile-switch {
-    @apply text-center text-lavender-ink;
-  }
+
   .profile-settings-card {
     @apply min-w-0 rounded-2xl border border-line bg-card p-3;
   }
@@ -2486,53 +2471,14 @@
   .scoring-fields input {
     @apply px-2.5;
   }
-  .participant-grid {
-    @apply grid gap-5 min-[650px]:grid-cols-2;
-  }
-  .participant-results {
-    @apply overflow-hidden rounded-2xl border border-line bg-card;
-  }
-  .participant-results:empty {
-    @apply hidden;
-  }
-  .participant-result-row {
-    @apply grid gap-x-6 gap-y-2 border-b border-line px-3 py-3 last:border-b-0 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)] sm:px-4;
-  }
-  .participant-result-heading {
-    @apply flex min-w-0 items-center justify-between gap-2;
-  }
-  .participant-result-heading h3 {
-    @apply m-0 min-w-0 text-base wrap-anywhere;
-  }
-  .participant-result-heading .player-link-avatar,
-  .participant-future .player-link-avatar,
-  .session-game-matrix .player-link-avatar {
-    @apply mr-2 size-10 text-base;
-  }
-  .participant-result-heading h3 a {
-    @apply hover:underline;
-  }
-  .participant-result-heading small {
-    @apply text-xs font-normal;
-  }
+
   .participant-result-actions {
     @apply flex shrink-0 items-center;
   }
   .participant-result-actions button {
     @apply size-11 min-h-11;
   }
-  .participant-result-values {
-    @apply m-0 grid min-w-0 grid-cols-[1.2fr_0.8fr_1.2fr] items-start gap-2 text-sm tabular-nums;
-  }
-  .participant-result-values > div {
-    @apply min-w-0;
-  }
-  .participant-result-values dt {
-    @apply text-xs text-muted;
-  }
-  .participant-result-values dd {
-    @apply mt-1 mb-0 wrap-anywhere;
-  }
+
   .card.session-chat {
     @apply mt-5 mb-0 overflow-hidden p-0;
   }
@@ -2606,27 +2552,11 @@
   .game-choice-pages button {
     @apply grid size-10 min-h-10 place-items-center border-0 bg-transparent p-0 text-base;
   }
-  .my-score-actions {
-    @apply mb-4 rounded-2xl border border-ranking-strip-line bg-ranking-strip p-3 sm:flex sm:items-center sm:gap-4;
-  }
+
   .session-add-game {
     @apply ml-1 inline-flex min-h-8 items-center rounded-lg border-focus/30 bg-lavender px-2 py-1 align-middle text-xs font-bold text-lavender-ink hover:bg-lavender/70;
   }
-  .my-score-actions button {
-    @apply shrink-0 max-sm:w-full;
-  }
-  .my-score-actions p {
-    @apply mb-0 text-xs sm:m-0;
-  }
-  .app-refresh {
-    @apply -mt-1 mb-1 ml-auto grid size-10 min-h-10 shrink-0 place-items-center rounded-full border-transparent bg-transparent p-0 text-muted hover:bg-lavender hover:text-lavender-ink;
-  }
-  .app-refresh svg {
-    @apply size-5;
-  }
-  .app-refresh.is-refreshing svg {
-    @apply origin-center motion-safe:animate-spin motion-safe:[animation-duration:450ms];
-  }
+
   .range-ledger {
     @apply my-4 flex flex-col gap-3;
   }
@@ -2692,9 +2622,7 @@
   .my-result-note {
     @apply whitespace-pre-wrap;
   }
-  .legend-name {
-    @apply min-w-0;
-  }
+
   .chart-player-selector {
     @apply mb-3;
   }
@@ -2791,34 +2719,14 @@
   .ranking-tabs.session-views {
     @apply grid-cols-3;
   }
-  .session-game-table {
-    @apply w-max table-fixed border-separate border-spacing-0;
-  }
-  .session-game-column {
-    @apply w-26;
-  }
-  .session-game-player-column {
-    @apply w-48;
-  }
-  .session-game-table th,
-  .session-game-table td {
-    @apply min-w-26 border-r border-b border-line px-3 py-2 text-center align-middle text-sm tabular-nums;
-  }
-  .session-game-table thead th {
-    @apply bg-paper text-xs;
-  }
-  .session-game-table td small {
-    @apply mb-1 block text-xs text-muted;
-  }
+
   .session-game-empty {
     @apply text-muted;
   }
   .session-game-combined {
     @apply bg-lavender/30;
   }
-  .session-game-matrix {
-    @apply w-full table-auto bg-card;
-  }
+
   .session-game-overview {
     @apply mt-5;
   }
@@ -2953,97 +2861,29 @@
   .session-game-matrix-scroll::-webkit-scrollbar {
     display: none;
   }
-  .session-game-matrix td,
-  .session-game-matrix th {
-    @apply border-r-0 border-b border-line/60 px-4 py-4;
-  }
-  .session-game-matrix thead th {
-    @apply border-b border-line py-3 text-xs font-bold text-ink;
-  }
-  .session-game-matrix tbody tr:last-child > * {
-    @apply border-b-0;
-  }
-  .session-game-matrix tbody tr:nth-child(even) > * {
-    background-color: color-mix(in srgb, var(--paper) 40%, var(--card));
-  }
-  .session-game-matrix tbody tr:hover > * {
-    background-color: color-mix(in srgb, var(--lavender) 55%, var(--card));
-  }
-  .session-game-matrix tr > th:first-child {
-    @apply sticky left-0 z-20 min-w-48 max-w-48 border-r border-line/60 bg-card text-left;
-  }
-  .session-game-matrix thead tr > th:first-child {
-    @apply bg-paper;
-  }
-  .session-game-matrix .session-game-empty {
-    @apply text-muted/50;
-  }
-  .session-game-matrix .session-game-combined {
-    background-color: color-mix(in srgb, var(--lavender) 35%, var(--card));
-  }
-  .session-game-matrix .session-game-self > td,
-  .session-game-matrix .session-game-self > th:first-child {
-    @apply bg-ranking-strip;
-  }
+
   @media (width < 40rem) {
-    .session-game-matrix {
-      @apply w-max min-w-full table-fixed;
-    }
-    .session-game-matrix .session-game-column {
-      @apply w-12;
-    }
-    .session-game-matrix .session-game-player-column {
-      @apply w-32;
-    }
-    .session-game-matrix th,
-    .session-game-matrix td {
-      @apply w-12 min-w-12 px-1 py-1.5 text-[11px] leading-4;
-    }
-    .session-game-matrix tr > th:first-child {
-      @apply w-32 min-w-32 max-w-32 px-2;
-    }
-    .session-game-matrix .player-link {
-      @apply w-full gap-1 no-underline;
-    }
-    .session-game-matrix .player-link-avatar {
-      @apply m-0 size-6 text-xs;
-    }
-    .session-game-matrix .player-link-name {
-      @apply text-sm;
-    }
-    .session-game-matrix .player-link > svg {
-      display: none;
-    }
     .session-summary-identity .player-link > svg {
       display: none;
     }
-    .session-game-matrix td small {
-      @apply text-[9px] leading-3;
-    }
+
     .session-game-overview-heading h2 {
       @apply text-xl;
     }
   }
-  .session-summary-table tbody tr,
-  .session-game-matrix tbody tr {
+  .session-summary-table tbody tr {
     height: 64px;
   }
   .session-summary-table tbody th,
-  .session-summary-table tbody td,
-  .session-game-matrix tbody th,
-  .session-game-matrix tbody td {
+  .session-summary-table tbody td {
     @apply py-2;
   }
-  .session-summary-table thead th,
-  .session-game-matrix thead th {
+  .session-summary-table thead th {
     @apply h-10 py-2 text-xs leading-4;
   }
-  .session-game-matrix td > small {
-    @apply truncate;
-  }
+
   @media (min-width: 640px) {
-    .session-summary-table tbody tr,
-    .session-game-matrix tbody tr {
+    .session-summary-table tbody tr {
       height: 72px;
     }
   }
@@ -3344,30 +3184,7 @@
   .chat-message-own .chat-bubble {
     @apply rounded-tl-2xl rounded-tr-sm border-ranking-strip-line bg-ranking-strip;
   }
-  .participant-grid .card {
-    @apply m-0;
-  }
-  .future-player-grid {
-    @apply gap-3 min-[650px]:grid-cols-3;
-  }
-  .participant-grid .participant-future {
-    @apply border-b border-line px-1 py-3;
-  }
-  .participant-future .card-top h3 {
-    @apply mb-0 text-base;
-  }
-  .participant-future .result-summary {
-    @apply mt-2 mb-0 gap-2;
-  }
-  .participant-future .result-summary small {
-    @apply text-xs leading-5;
-  }
-  .participant-future .result-summary strong {
-    @apply mt-1 text-base leading-6;
-  }
-  .participant-current {
-    @apply border-ranking-strip-line bg-ranking-strip/60;
-  }
+
   .result-entry-grid {
     @apply grid min-w-0 gap-2;
   }
@@ -3421,27 +3238,18 @@
   [data-result-form] > .entry-actions {
     @apply mt-2;
   }
-  .participant h3 {
-    @apply wrap-anywhere;
-  }
+
   .result-entry-grid .result-fields label,
   .result-entry-grid .result-notes label {
     @apply text-base sm:text-lg;
   }
-  .result-fields,
-  .result-summary {
+  .result-fields {
     @apply grid grid-cols-[1.2fr_1fr] gap-3;
   }
   .result-fields:has(.game-selector) {
     @apply grid-cols-1;
   }
-  .result-summary {
-    @apply my-5;
-  }
-  .result-summary small,
-  .result-summary strong {
-    @apply mt-2 block;
-  }
+
   .entry-actions {
     @apply mt-5 flex items-center gap-3;
   }
@@ -3464,18 +3272,11 @@
     .legend label {
       @apply min-w-0 gap-1.5 px-2 py-1.5;
     }
-    .legend .legend-player {
-      @apply text-xs;
-    }
+
     .legend-line {
       @apply w-5;
     }
-    .legend-name {
-      @apply truncate;
-    }
-    .legend-number {
-      @apply hidden;
-    }
+
     body {
       @apply text-sm;
     }
@@ -4521,13 +4322,13 @@
 }
 
 /* Pending feedback occupies the existing control, without shifting nearby fields. */
-button[aria-busy='true']:not(.notification-switch):not(.app-refresh) {
+button[aria-busy='true']:not(.notification-switch) {
   color: transparent;
 }
-button[aria-busy='true']:not(.notification-switch):not(.app-refresh) > * {
+button[aria-busy='true']:not(.notification-switch) > * {
   visibility: hidden;
 }
-button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
+button[aria-busy='true']:not(.notification-switch)::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -4543,7 +4344,7 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
+  button[aria-busy='true']:not(.notification-switch)::after {
     animation: feedback-spin 750ms linear infinite;
   }
   .is-confirmed {
@@ -4555,14 +4356,7 @@ button[aria-busy='true']:not(.notification-switch):not(.app-refresh)::after {
     transform: rotate(360deg);
   }
 }
-@keyframes score-value-reveal {
-  from {
-    opacity: 0.35;
-  }
-  to {
-    opacity: 1;
-  }
-}
+
 @keyframes feedback-confirm {
   0%,
   100% {

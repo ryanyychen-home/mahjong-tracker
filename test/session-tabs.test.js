@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderSession, mySessionResults } from '../public/session-ui.js';
-import { selectSessionView } from '../public/session-tabs.js';
+import { renderSession, mySessionResults, selectSessionView } from '../public/session-ui.js';
 
 const session = {
   id: 's',

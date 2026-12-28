@@ -1,5 +1,5 @@
 import { escapeHtml as esc } from './ui.js';
-export function zelleCopyValue(value) {
+function zelleCopyValue(value) {
   const text = String(value ?? '').trim();
   if (!/^\+?[\d\s().-]+$/.test(text)) return text;
   const digits = text.replace(/\D/g, '');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPopupLayers } from '../public/popup-layers.js';
+import { createPopupLayers } from '../public/dialog.js';
 
 function fixture() {
   let content = null,

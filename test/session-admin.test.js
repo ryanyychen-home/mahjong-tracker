@@ -5,7 +5,7 @@ import {
   sessionAdminControls,
   sessionAdminPlayerPicker,
   sessionScoreTools,
-} from '../public/session-admin.js';
+} from '../public/session-games.js';
 import {
   renderSession,
   sessionSettingsPanel,

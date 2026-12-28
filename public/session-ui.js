@@ -1,11 +1,9 @@
 import { escapeHtml as esc, pencilIcon, playerAvatars } from './ui.js';
 import { sessionPhase } from './session-time.js';
 import { sessionChatShell } from './session-chat.js';
-import { gameRangeLabel, gameResultLedger, nextGameEntry } from './game-ranges.js';
+import { gameRangeLabel, gameBalanceWarnings } from './game-progress.js';
 import { gameSelector } from './game-selector.js';
-import { gameBalanceWarnings } from './game-progress.js';
-import { sessionGamesOverview } from './session-games.js';
-import { sessionAdminControls } from './session-admin.js';
+import { sessionGamesOverview, sessionAdminControls } from './session-games.js';
 
 export function sessionBalanceWarning(session) {
   const warnings = gameBalanceWarnings(session);
@@ -262,22 +260,6 @@ export function sessionSettingsPanel(s, state) {
   return `<h2>牌局設定</h2>${sessionSettingsForm(s)}${sessionAdminControls(s, state)}`;
 }
 
-export function addPlayerForm(s, players) {
-  const available = players.filter((p) => !s.participants.some((member) => member.id === p.id));
-  if (!available.length) return '<p class="subtle">所有玩家都已加入此牌局。</p>';
-  return /* HTML */ `
-    <form id="add-player-form">
-      <label for="add-player">選擇玩家</label>
-      <select id="add-player" name="playerId" required>
-        <option value="">請選擇玩家</option>
-        ${available.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}
-      </select>
-      <p class="subtle">加入後不會自動填寫成績；結算前仍需填寫實際淨輸贏與參與將數。</p>
-      <button class="primary" type="submit">確認加入玩家</button>
-    </form>
-  `;
-}
-
 export function sessionHistory(sessions, state, { amount }) {
   const months = new Map();
   for (const s of sessions) {
@@ -460,4 +442,60 @@ export function renderSession(
       ${sessionGamesOverview(s, state, { amount, expanded: scoresExpanded, page: scoresPage })}
     </div>
   `;
+}
+
+export function nextGameEntry(s, p) {
+  return {
+    ...p,
+    points: null,
+    rounds: null,
+    note: '',
+    start_game: '',
+    end_game: '',
+    rounds_played: 4,
+  };
+}
+
+export function gameResultLedger(s, p, { amount, editable = true, editor = '' }) {
+  return /* HTML */ `
+    ${editable
+      ? `<button type="button" class="primary range-add" data-action="range-edit" data-id="${esc(s.id)}" data-player="${esc(p.id)}">＋ 新增成績</button>`
+      : ''}
+    ${editor}
+    <div class="range-ledger">
+      ${[...(p.entries || [])]
+        .sort((a, b) => b.start_game - a.start_game || b.end_game - a.end_game)
+        .map(
+          (entry) => `<div class="range-ledger-entry" data-result-row="${esc(entry.id)}">
+        <div class="range-result-heading"><strong>${gameRangeLabel(entry)}</strong><span>${amount(entry.points)} 點</span></div>
+        ${
+          editable
+            ? `<div class="participant-result-actions">
+          <button type="button" class="session-rename danger-text" data-action="delete-range-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}" data-entry="${esc(entry.id)}" aria-label="刪除${gameRangeLabel(entry)}成績">×</button>
+          <button type="button" class="session-rename" data-action="range-edit" data-id="${esc(s.id)}" data-player="${esc(p.id)}" data-entry="${esc(entry.id)}" aria-label="編輯${gameRangeLabel(entry)}成績">${pencilIcon}</button>
+        </div>`
+            : ''
+        }
+        ${entry.note ? `<p>${esc(entry.note)}</p>` : ''}
+      </div>`,
+        )
+        .join('')}
+    </div>
+  `;
+}
+
+// Toggle existing panels instead of rendering again, preserving unfinished scores.
+export function selectSessionView(root, view, focus = false) {
+  if (!['mine', 'overview', 'games'].includes(view)) return false;
+  const tabs = [...root.querySelectorAll('[data-session-view]')];
+  if (!tabs.length) return false;
+  for (const tab of tabs) {
+    const selected = tab.dataset.sessionView === view;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected && focus) tab.focus();
+  }
+  for (const panel of root.querySelectorAll('[data-session-panel]'))
+    panel.hidden = panel.dataset.sessionPanel !== view;
+  return true;
 }

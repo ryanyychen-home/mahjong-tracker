@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { gameParticipationRanges } from '../public/game-progress.js';
-import { entryEquivalentGames, TABLE_ROUNDS_PER_GAME } from '../public/game-participation.js';
+import {
+  gameParticipationRanges,
+  entryEquivalentGames,
+  TABLE_ROUNDS_PER_GAME,
+} from '../public/game-progress.js';
 import { sqliteQueries } from './sqlite-queries.js';
 
 const fail = (status, message) => {

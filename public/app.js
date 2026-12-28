@@ -7,15 +7,25 @@ import {
   removeScoreRow,
   expandInitialScoreEditor,
 } from './score-editor.js';
-import { gameWeight } from './game-participation.js';
+import { gameWeight, gameRangeLabel } from './game-progress.js';
 import { createSeasonalGreeting, seasonalGreetingContent } from './seasonal-greeting.js';
 import { createToast } from './toast.js';
 import { enableCentsInput } from './cents-input.js';
-import { enableScoreSignControls, syncScoreSign } from './score-sign.js';
-import { enableAutoGrowResultNotes, growResultNote } from './result-notes.js';
+import {
+  enableScoreSignControls,
+  syncScoreSign,
+  enableAutoGrowResultNotes,
+  growResultNote,
+} from './score-input.js';
 import { enableFieldValidation } from './field-validation.js';
 import { enableHistoryDisclosure, enableFloatingHistoryCollapse } from './history-disclosure.js';
-import { enableDialogScrollLock } from './dialog-scroll-lock.js';
+import {
+  enableDialogScrollLock,
+  enableLightDismiss,
+  enableLongPress,
+  enableLayerEscape,
+  createPopupLayers,
+} from './dialog.js';
 import { enableScrollSnowDimming } from './scroll-snow.js';
 import { enableNewYearFireworksBounds } from './newyear-fireworks.js';
 import { createPageHistory } from './page-history.js';
@@ -55,7 +65,7 @@ import { titleColors, titleColor } from './title-colors.js';
 import { prepareProfilePhoto } from './avatar-photo.js';
 import { pageLoadingPlaceholder } from './loading-state.js';
 import { enablePlayerTitleSizing } from './title-sizing.js';
-import { moneyMicros, formatMoney, moneyMarkup } from './money.js';
+import { moneyMicros, moneyMarkup } from './money.js';
 import {
   renderSession,
   sessionHeading,
@@ -68,6 +78,9 @@ import {
   sessionStatus,
   sessionHistory,
   sessionBalanceWarning,
+  gameResultLedger,
+  nextGameEntry,
+  selectSessionView,
 } from './session-ui.js';
 import {
   settledSessions,
@@ -86,7 +99,6 @@ import {
   playerRankingPlaces,
   trendTimeline,
   trendPointDetails,
-  trendValues,
 } from './stats.js';
 import { playerNameKey, comparePlayerNames } from './player-name.js';
 import { formatZelle, zelleMarkup, confirmZelleCopy } from './zelle.js';
@@ -99,12 +111,9 @@ import {
   sessionReturn,
 } from './router.js';
 import { renderPayments, paymentMoney, refreshPaymentReminders } from './payments-ui.js';
-import { enableLightDismiss, enableLongPress, enableLayerEscape } from './dialog.js';
-import { createPopupLayers } from './popup-layers.js';
 import { pacificDate, sessionPhase } from './session-time.js';
 import { playerNoteCloud } from './player-notes.js';
 import { enableQuoteCanvas } from './quote-canvas.js';
-import { gameResultLedger, nextGameEntry, gameRangeLabel } from './game-ranges.js';
 import {
   handleGameSelection,
   gameRangeFromForm,
@@ -113,9 +122,11 @@ import {
 } from './game-selector.js';
 import { enablePullToRefresh } from './pull-refresh.js';
 import { enablePokerPortal } from './poker-portal.js';
-import { selectSessionView } from './session-tabs.js';
-import { sessionGameWindow, sessionGamesOverview } from './session-games.js';
-import { sessionAdminPlayerPicker } from './session-admin.js';
+import {
+  sessionGameWindow,
+  sessionGamesOverview,
+  sessionAdminPlayerPicker,
+} from './session-games.js';
 import { chartSessionDetails, toggleChartResults } from './chart-details.js';
 import { chartPlayerSelector, chartPlayerPicker, bindChartPlayerPicker } from './chart-players.js';
 import {
@@ -125,6 +136,7 @@ import {
   chartRangeData,
   chartRangeControls,
 } from './chart-range.js';
+
 let chartRange = defaultChartRange();
 let chartRangePreset = '30';
 let paymentView = null,
@@ -372,27 +384,12 @@ async function refreshApp() {
   }
   refreshingApp = true;
   seasonalGreeting.show();
-  const button = $('[data-refresh-app]');
-  const restoreFocus = button && document.activeElement === button;
-  if (button) {
-    button.disabled = true;
-    button.setAttribute('aria-busy', 'true');
-    button.classList.add('is-refreshing');
-  }
   try {
     await refresh({ manual: true });
   } catch (error) {
     toast(error.message);
   } finally {
     refreshingApp = false;
-    const currentButton = $('[data-refresh-app]');
-    if (currentButton) {
-      currentButton.disabled = false;
-      currentButton.removeAttribute('aria-busy');
-      currentButton.classList.remove('is-refreshing');
-      if (restoreFocus && document.activeElement === document.body)
-        currentButton.focus({ preventScroll: true });
-    }
   }
 }
 enablePullToRefresh(document, window, refreshApp);
@@ -2396,12 +2393,6 @@ document.addEventListener('click', async (e) => {
   if (cancelScore) {
     const editor = $('#my-score-editor');
     closeScoreEditor(editor);
-    return;
-  }
-  const refreshButton = e.target.closest('[data-refresh-app]');
-  if (refreshButton) {
-    if (refreshButton.disabled) return;
-    await refreshApp();
     return;
   }
   const copyZelle = e.target.closest('[data-copy-zelle]');

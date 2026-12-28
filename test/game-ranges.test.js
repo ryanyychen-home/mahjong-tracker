@@ -2,8 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
 import { playerTotals } from '../public/stats.js';
-import { nextGameEntry, gameResultLedger } from '../public/game-ranges.js';
-import { resultForm, renderSession } from '../public/session-ui.js';
+import {
+  nextGameEntry,
+  gameResultLedger,
+  resultForm,
+  renderSession,
+} from '../public/session-ui.js';
 import { sessionChatShell } from '../public/session-chat.js';
 import { playerNotes } from '../public/player-notes.js';
 
