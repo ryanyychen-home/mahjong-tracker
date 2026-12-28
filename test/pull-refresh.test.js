@@ -295,3 +295,21 @@ test('content pulls preserve horizontal gestures, form controls and nested scrol
   assert.equal(f.calls(), 0);
   f.dispose();
 });
+
+test('pull-to-refresh leaves edge-originating native history gestures unclaimed', async () => {
+  const f = fixture();
+  f.win.innerWidth = 390;
+  for (const x of [2, 388]) {
+    f.event('touchstart', 0, { touches: [f.touch(0, x)] });
+    assert.equal(f.event('touchmove', 140, { touches: [f.touch(140, x)] }).prevented, false);
+    f.event('touchend', 140, { changedTouches: [f.touch(140, x)] });
+  }
+  await f.flush();
+  assert.equal(f.calls(), 0);
+  f.event('touchstart', 0, { touches: [f.touch(0, 195)] });
+  assert.equal(f.event('touchmove', 140, { touches: [f.touch(140, 195)] }).prevented, true);
+  f.event('touchend', 140, { changedTouches: [f.touch(140, 195)] });
+  await f.flush();
+  assert.equal(f.calls(), 1);
+  f.dispose();
+});

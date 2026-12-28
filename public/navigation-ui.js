@@ -45,7 +45,9 @@ export function renderMainContent(app, markup) {
   underlineResizeObserver?.disconnect();
   const previous = app.querySelector('.main-tab-underline') || app.querySelector('.tabs .selected');
   const before = previous?.getBoundingClientRect();
-  app.innerHTML = markup;
+  if (Array.isArray(markup)) app.replaceChildren(...markup);
+  else app.innerHTML = markup;
+  for (const underline of app.querySelectorAll('.main-tab-underline')) underline.remove();
   const nav = app.querySelector('.tabs');
   const selected = nav?.querySelector('.selected');
   if (!selected) return;

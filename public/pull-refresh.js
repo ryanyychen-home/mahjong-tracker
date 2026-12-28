@@ -89,6 +89,9 @@ export function enablePullToRefresh(
       if (event.touches.length !== 1 || !atTop() || !canRefresh() || blockedTarget(event.target))
         return;
       const touch = event.touches[0];
+      // Leave edge-originating gestures entirely to Safari's native history.
+      const width = root.clientWidth || win.innerWidth;
+      if (width && (touch.clientX <= 20 || touch.clientX >= width - 20)) return;
       gesture = {
         id: touch.identifier,
         x: touch.clientX,

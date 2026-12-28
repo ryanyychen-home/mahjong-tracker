@@ -18,7 +18,7 @@ import { enableHistoryDisclosure, enableFloatingHistoryCollapse } from './histor
 import { enableDialogScrollLock } from './dialog-scroll-lock.js';
 import { enableScrollSnowDimming } from './scroll-snow.js';
 import { enableNewYearFireworksBounds } from './newyear-fireworks.js';
-import { enableEdgeNavigationGuard } from './edge-navigation.js';
+import { createPageHistory } from './page-history.js';
 import { installGuide } from './install-guide.js';
 import { searchPlayers } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
@@ -152,6 +152,22 @@ const $ = (s) => document.querySelector(s);
 const seasonalGreeting = createSeasonalGreeting();
 const dismissedAnnouncement = announcementDismissal();
 let expandedAnnouncementId = null;
+const pageHistory = createPageHistory({
+  capture() {
+    if (!pageReady) return null;
+    return {
+      nodes: [...$('#app').childNodes],
+      title: document.title,
+      state,
+      paymentView,
+      paymentError,
+      scrolls: [...$('#app').querySelectorAll('*')]
+        .filter((element) => element.scrollLeft || element.scrollTop)
+        .map((element) => ({ element, x: element.scrollLeft, y: element.scrollTop })),
+    };
+  },
+});
+
 const number = (v, maximumFractionDigits = 2) =>
   new Intl.NumberFormat('zh-TW', { maximumFractionDigits }).format(v);
 const points = (v, showLabel = true, decimals = 2) =>
@@ -259,7 +275,7 @@ async function refresh({ manual = false, resume = false } = {}) {
     location.hash.startsWith('#announcement-')
   ) {
     const id = location.hash.slice('#announcement-'.length);
-    history.replaceState(history.state, '', location.pathname + location.search);
+    pageHistory.replaceState(history.state, '', location.pathname + location.search);
     if (state.announcement?.id === id) showAnnouncement(true);
     else toast('這則公告已移除或被新公告取代。');
   }
@@ -380,7 +396,6 @@ async function refreshApp() {
   }
 }
 enablePullToRefresh(document, window, refreshApp);
-enableEdgeNavigationGuard(document, window);
 enablePokerPortal();
 function appearanceSettings() {
   const selected = document.documentElement.dataset.appearance || 'system';
@@ -1858,7 +1873,7 @@ function render() {
 async function visitPage({ focusHeading = false } = {}) {
   const visit = ++pageVisit;
   if (location.pathname === '/rankings' && !location.hash)
-    history.replaceState(history.state, '', '/rankings#total');
+    pageHistory.replaceState(history.state, '', '/rankings#total');
   const route = resolveRoute(location.pathname);
   if (route.page === 'sessions') seasonalGreeting.prepare();
   const visitPath = location.pathname + location.search;
@@ -1926,8 +1941,62 @@ function navigate(destination, replace = false) {
   if (destination === source) return visitPage();
   const navigationState =
     destination === '/profile' ? {} : profileNavigationState(source, destination, history.state);
-  history[replace ? 'replaceState' : 'pushState'](navigationState, '', destination);
+  pageHistory[replace ? 'replaceState' : 'pushState'](navigationState, '', destination);
   return visitPage({ focusHeading: true });
+}
+
+function restoreHistoryPage() {
+  const restored = pageHistory.restore();
+  if (!restored.changed && pageReady) {
+    revalidateSessionPage();
+    return;
+  }
+  // Native swipes change the URL before any app handler runs. Invalidate all
+  // older loads before showing the target entry or starting revalidation.
+  ++pageVisit;
+  ++stateRequest;
+  resumeRequest = null;
+  pageLoading = false;
+  close();
+  const snapshot =
+    restored.snapshot?.state?.playerId === state?.playerId &&
+    restored.snapshot?.state?.admin === state?.admin
+      ? restored.snapshot
+      : null;
+  if (snapshot) {
+    disposeChatFit();
+    disposeQuoteCanvas();
+    scoreRail.dispose();
+    disposeAnnouncementScroll();
+    pageReady = true;
+    paymentView = snapshot.paymentView;
+    paymentError = snapshot.paymentError;
+    renderMainContent($('#app'), snapshot.nodes);
+    document.title = snapshot.title;
+    if (snapshot.state !== state && !$('#app form[data-dirty="true"]')) render();
+    else {
+      seasonalGreeting.sync();
+      disposeQuoteCanvas = enableQuoteCanvas($('.player-note-section'));
+      disposeChatFit = fitSessionChat($('.chat-thread'));
+      disposeAnnouncementScroll = enableAnnouncementScroll($('.announcement-banner'));
+      scoreRail = mountSessionScoreRail($('.session-game-overview'));
+    }
+    pageHistory.restoreScroll(restored.scroll, () => {
+      for (const { element, x, y } of snapshot.scrolls || [])
+        if (element.isConnected) {
+          element.scrollLeft = x;
+          element.scrollTop = y;
+        }
+    });
+    revalidateSessionPage();
+  } else if (state) {
+    pageReady = true;
+    render();
+    pageHistory.restoreScroll(restored.scroll);
+    revalidateSessionPage();
+  } else {
+    void visitPage().then(() => pageHistory.restoreScroll(restored.scroll));
+  }
 }
 
 function scrollToPage() {
@@ -2186,14 +2255,14 @@ document.addEventListener('click', async (e) => {
       installParentState: history.state,
     };
     close();
-    history.pushState(context, '', '/install');
+    pageHistory.pushState(context, '', '/install');
     await visitPage({ focusHeading: true });
     return;
   }
   if (e.target.closest('[data-install-back]') && history.state?.installSettings) {
     e.preventDefault();
     const context = history.state;
-    history.replaceState(context.installParentState, '', context.installSource);
+    pageHistory.replaceState(context.installParentState, '', context.installSource);
     await visitPage();
     currentProfileModal();
     return;
@@ -2233,7 +2302,7 @@ document.addEventListener('click', async (e) => {
   const metricOption = e.target.closest('[data-ranking-metric-value]');
   if (metricOption) {
     close();
-    history.pushState({}, '', `/rankings#${metricOption.dataset.rankingMetricValue}`);
+    pageHistory.pushState({}, '', `/rankings#${metricOption.dataset.rankingMetricValue}`);
     render();
     $('#ranking-metric').focus({ preventScroll: true });
     return;
@@ -2286,7 +2355,7 @@ document.addEventListener('click', async (e) => {
   const sessionTab = e.target.closest('[data-session-view]');
   if (sessionTab) {
     selectSessionView(document, sessionTab.dataset.sessionView);
-    history.replaceState(
+    pageHistory.replaceState(
       history.state,
       '',
       location.pathname + location.search + '#' + sessionTab.dataset.sessionView,
@@ -2613,7 +2682,7 @@ document.addEventListener('click', async (e) => {
   if (paymentTab) {
     const view = paymentTab.dataset.paymentView;
     if (paymentTab.getAttribute('aria-selected') !== 'true') {
-      history.pushState({}, '', `/payments#${view}`);
+      pageHistory.pushState({}, '', `/payments#${view}`);
       render();
       $(`#payment-tab-${view}`).focus({ preventScroll: true });
     }
@@ -2622,7 +2691,7 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-ranking-direction]')) {
     const { metric, direction } = rankingSortFromHash(location.hash);
     const suffix = direction === 'descending' ? ':asc' : '';
-    history.pushState({}, '', `/rankings#${metric}${suffix}`);
+    pageHistory.pushState({}, '', `/rankings#${metric}${suffix}`);
     render();
     $('[data-ranking-direction]').focus({ preventScroll: true });
     return;
@@ -2632,7 +2701,7 @@ document.addEventListener('click', async (e) => {
     const view = rankingTab.dataset.rankingView;
     if (view === 'profile' || rankingTab.getAttribute('aria-selected') !== 'true') {
       const destination = `/rankings#${view}`;
-      history.pushState({}, '', destination);
+      pageHistory.pushState({}, '', destination);
       render();
       $(`#ranking-tab-${view}`).focus({ preventScroll: true });
     }
@@ -2725,7 +2794,7 @@ document.addEventListener('click', async (e) => {
         !b.closest('.session-admin-player-picker') &&
         selectSessionView(document, 'mine')
       ) {
-        history.replaceState(history.state, '', location.pathname + location.search + '#mine');
+        pageHistory.replaceState(history.state, '', location.pathname + location.search + '#mine');
         return;
       }
       if (s.recording_mode === 'ranges') resultLedgerModal(id, player);
@@ -2910,7 +2979,7 @@ document.addEventListener('click', async (e) => {
             ? { version: s.version, revision: s.revision }
             : { playerId: player, version: p.result_version },
         );
-        if (action === 'delete') history.replaceState({}, '', '/sessions');
+        if (action === 'delete') pageHistory.replaceState({}, '', '/sessions');
       });
     }
     if (action === 'settle' || action === 'reopen') {
@@ -3136,11 +3205,12 @@ function resumeSessionPage() {
 function revalidateSessionPage() {
   // Navigation and foregrounding can reuse an old in-memory session list.
   // Keep that list visible if the connection is unavailable.
-  resumeRequest ??= refresh({ resume: true })
-    .catch(() => {})
-    .finally(() => {
-      resumeRequest = null;
-    });
+  if (resumeRequest) return;
+  const pending = refresh({ resume: true }).catch(() => {});
+  resumeRequest = pending;
+  pending.finally(() => {
+    if (resumeRequest === pending) resumeRequest = null;
+  });
 }
 document.addEventListener('visibilitychange', resumeSessionPage);
 window.addEventListener('focus', resumeSessionPage);
@@ -3154,7 +3224,7 @@ setInterval(() => {
     revalidateSessionPage();
 }, 5000);
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) void visitPage();
+  if (event.persisted) restoreHistoryPage();
   else refreshSessionTime();
 });
 
@@ -3168,9 +3238,7 @@ twoColumnSessions.addEventListener('change', () => {
     return;
   render();
 });
-window.addEventListener('popstate', () => {
-  void visitPage();
-});
+window.addEventListener('popstate', restoreHistoryPage);
 window.addEventListener('hashchange', () => {
   if (location.pathname === '/') {
     const destination = legacyDestination(location.hash);

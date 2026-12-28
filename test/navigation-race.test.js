@@ -39,6 +39,14 @@ function fixture() {
     location,
     history,
     state: { players: [], playerId: 'me', version: 'cached' },
+    pageHistory: {
+      pushState: history.pushState.bind(history),
+      replaceState: history.replaceState.bind(history),
+      restore: () => ({ changed: true }),
+      restoreScroll() {},
+    },
+    close() {},
+    revalidateSessionPage: () => app.refresh({ resume: true }).catch(() => {}),
     stateRequest: 0,
     pageVisit: 0,
     pageLoading: false,
@@ -136,7 +144,10 @@ test('overlapping page-cache restoration, popstate and a Rankings tap discard bo
   await f.respond(f.requests[1], 'popstate');
   await f.respond(f.requests[0], 'page-cache');
   await rankings;
-  assert.deepEqual(f.renders, [{ path: '/rankings', version: 'rankings' }]);
+  assert.deepEqual(
+    f.renders.filter((render) => render.version !== 'cached'),
+    [{ path: '/rankings', version: 'rankings' }],
+  );
   assert.equal(f.context.pageLoading, false);
 });
 
@@ -160,7 +171,10 @@ test('a response cannot commit across a URL change before its popstate handler r
   assert.deepEqual(f.renders, []);
   f.events.get('popstate')();
   await f.respond(f.requests[1], 'sessions');
-  assert.deepEqual(f.renders, [{ path: '/sessions', version: 'sessions' }]);
+  assert.deepEqual(f.renders, [
+    { path: '/sessions', version: 'cached' },
+    { path: '/sessions', version: 'sessions' },
+  ]);
 });
 
 test('a navigation failure during the URL-to-popstate interval cannot render a stale error', async () => {
@@ -190,4 +204,32 @@ test('changing only a subtab while data loads still allows the current page to f
   await rankings;
   assert.deepEqual(f.renders, [{ path: '/rankings', version: 'rankings' }]);
   assert.equal(f.context.pageReady, true);
+});
+
+test('a previous revalidation finishing cannot unlock a newer navigation revalidation', async () => {
+  const requests = [];
+  const context = {
+    resumeRequest: null,
+    refresh: () => new Promise((resolve) => requests.push(resolve)),
+  };
+  const revalidate = runInNewContext(
+    source.slice(
+      source.indexOf('function revalidateSessionPage()'),
+      source.indexOf("document.addEventListener('visibilitychange', resumeSessionPage)"),
+    ) + '\nrevalidateSessionPage',
+    context,
+  );
+  revalidate();
+  revalidate();
+  assert.equal(requests.length, 1);
+  context.resumeRequest = null;
+  revalidate();
+  assert.equal(requests.length, 2);
+  requests[0]();
+  await new Promise((resolve) => setImmediate(resolve));
+  revalidate();
+  assert.equal(requests.length, 2);
+  requests[1]();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(context.resumeRequest, null);
 });
