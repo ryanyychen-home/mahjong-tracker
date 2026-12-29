@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   sessionAdminControls,
   sessionAdminPlayerPicker,
+  sessionAdminPlayerChoices,
   sessionScoreTools,
 } from '../public/session-games.js';
 import {
@@ -13,6 +14,7 @@ import {
   sessionHeading,
   sessionHistory,
 } from '../public/session-ui.js';
+import { playerPickerChoices } from '../public/player-search.js';
 
 const session = {
   id: 's',
@@ -117,6 +119,8 @@ test('player pickers filter eligible players and escape names while retaining cu
   assert.match(edit, /data-player="a"/);
   assert.match(edit, /data-player="b"/);
   const remove = sessionAdminPlayerPicker(session, state, 'remove-player');
+  assert.match(remove, /session-remove-player-picker/);
+  assert.doesNotMatch(edit, /session-remove-player-picker/);
   assert.match(remove, /data-player="a"/);
   assert.match(remove, /data-player="b"/);
   assert.equal(sessionAdminPlayerPicker(session, state, 'delete-result'), '');
@@ -161,7 +165,43 @@ test('future, settled, empty and unauthorized sessions only expose appropriate a
   );
   const page = renderSession(future, state, { amount: String });
   assert.match(page, /累積戰績/);
+  assert.match(page, /連勝紀錄 \(場\/將\)/);
   assert.match(page, /連勝|勝/);
+});
+
+test('admin add-player search shares account-picker rows, filters participants, and offers valid new names', () => {
+  const picker = new JSDOM(sessionAdminPlayerPicker(session, state, 'add-player')).window.document;
+  assert.ok(picker.querySelector('input[type="search"]'));
+  assert.ok(picker.querySelector('button[aria-label="搜尋玩家"]'));
+  const results = (query) =>
+    new JSDOM(sessionAdminPlayerChoices(session, state, query)).window.document;
+  const carol = state.players.find((player) => player.id === 'c');
+  const found = results('Carol');
+  assert.equal(
+    found.querySelector('[data-player="c"]').innerHTML,
+    new JSDOM(playerPickerChoices([carol])).window.document.querySelector('[data-select="c"]')
+      .innerHTML,
+  );
+  assert.equal(found.querySelector('[data-action="create-session-player"]'), null);
+  assert.equal(found.querySelector('small').textContent, '尚未填寫 Zelle');
+  const joined = results('Bob');
+  assert.equal(joined.querySelector('[data-player="b"]'), null);
+  assert.equal(joined.querySelector('[data-action="create-session-player"]'), null);
+  assert.match(joined.body.textContent, /已在牌局中/);
+  const fresh = results('New <X>');
+  assert.equal(
+    fresh.querySelector('[data-action="create-session-player"]').dataset.name,
+    'New <X>',
+  );
+  assert.equal(fresh.querySelector('x'), null);
+  assert.match(fresh.body.textContent, /建立「New <X>」並加入/);
+  assert.equal(
+    results('x'.repeat(13)).querySelector('[data-action="create-session-player"]'),
+    null,
+  );
+  assert.equal(results('').querySelector('[data-action="create-session-player"]'), null);
+  assert.equal(sessionAdminPlayerChoices(session, { ...state, admin: false }, 'New'), '');
+  assert.equal(sessionAdminPlayerChoices({ ...session, status: 'settled' }, state, 'New'), '');
 });
 
 test('status badges are actionable only for admins on an active or settled session', () => {

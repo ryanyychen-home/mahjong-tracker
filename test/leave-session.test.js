@@ -114,7 +114,7 @@ test('players remove only their own active results and leave/rejoin without losi
   );
 });
 
-test('session controls offer leaving only without results and expose own-result removal, including zero', () => {
+test('session controls offer leaving only without results and omit the retired whole-session delete action', () => {
   const s = {
     id: 'test',
     date: '2026-12-02',
@@ -130,9 +130,9 @@ test('session controls offer leaving only without results and expose own-result 
   s.participants[0].points = 0;
   s.participants[0].rounds = 1;
   assert.doesNotMatch(renderSession(s, state, format), /data-action="leave"/);
-  assert.match(renderSession(s, state, format), /data-action="delete-result"/);
+  assert.doesNotMatch(renderSession(s, state, format), /data-action="delete-result"/);
   assert.match(renderSession(s, state, format), /我的成績/);
-  assert.match(resultForm(s, s.participants[0]), /data-action="delete-result"/);
+  assert.doesNotMatch(resultForm(s, s.participants[0]), /data-action="delete-result"/);
   assert.doesNotMatch(
     renderSession(s, { ...state, playerId: 'b' }, format),
     /data-action="delete-result"|data-action="leave"/,

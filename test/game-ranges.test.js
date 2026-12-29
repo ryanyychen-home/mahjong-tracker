@@ -287,7 +287,7 @@ test('players manage inline records while admin actions are above the consolidat
     ),
     /data-action="delete-range-result"/,
   );
-  assert.match(
+  assert.doesNotMatch(
     resultForm({ ...s, recording_mode: 'total' }, s.participants[0]),
     /data-action="delete-result"/,
   );

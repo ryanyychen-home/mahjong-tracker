@@ -1,4 +1,20 @@
 import { playerNameKey } from './player-name.js';
+import { escapeHtml as esc, playerAvatarContent, playerTitle } from './ui.js';
+import { formatZelle } from './zelle.js';
+
+// Keep first-time, switch-account, and admin session pickers visually consistent.
+export function playerPickerChoices(players, { action, sessionId } = {}) {
+  return players
+    .map(
+      (player) =>
+        `<button type="button" class="choice profile-choice" ${
+          action
+            ? `data-action="${esc(action)}" data-id="${esc(sessionId)}" data-player="${esc(player.id)}"`
+            : `data-select="${esc(player.id)}"`
+        }><span class="avatar" aria-hidden="true">${playerAvatarContent(player)}</span><span class="profile-choice-details"><span class="profile-choice-name">${esc(player.name)}${playerTitle(player)}</span><small>${esc(formatZelle(player.zelle) || '尚未填寫 Zelle')}</small></span></button>`,
+    )
+    .join('');
+}
 
 // Search is more forgiving than identity validation; never use this key for uniqueness.
 const searchKey = (name) => playerNameKey(name).replace(/\s+/gu, '');

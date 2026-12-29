@@ -1959,6 +1959,46 @@
   .profile-list:focus-visible {
     @apply outline-2 outline-offset-2 outline-focus;
   }
+  .confirmation-actions {
+    @apply mt-6 grid grid-cols-2 gap-2;
+  }
+  .confirmation-actions > button {
+    @apply m-0 flex min-h-11 min-w-0 items-center justify-center px-3 py-2 text-sm;
+  }
+  .session-player-search-form {
+    @apply mb-3;
+  }
+  .session-player-search-row {
+    @apply flex items-stretch gap-2;
+  }
+  .session-player-search-row input {
+    @apply min-w-0 flex-1;
+  }
+  .session-player-search-row button {
+    @apply m-0 flex w-11 shrink-0 items-center justify-center p-2;
+  }
+  .session-player-search-row svg {
+    @apply size-5;
+  }
+  .session-remove-player-picker .profile-list {
+    @apply flex flex-col gap-1.5;
+    max-height: min(22rem, calc(90dvh - 10rem));
+  }
+  .session-remove-player-picker .profile-choice {
+    @apply m-0 h-12 min-h-12 shrink-0 gap-2 px-3 py-1.5 text-sm;
+  }
+  .session-remove-player-picker .profile-choice > .avatar {
+    @apply size-7;
+  }
+  .session-remove-player-picker .session-admin-player-identity {
+    @apply flex min-w-0 flex-1 items-center gap-2;
+  }
+  .session-remove-player-picker .session-admin-player-name {
+    @apply truncate font-semibold;
+  }
+  .session-remove-player-picker .player-title {
+    @apply m-0 max-w-1/2 shrink-0 truncate;
+  }
   #toast {
     @apply fixed hidden w-max -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-ink px-5 py-3 text-sm text-paper shadow-xl;
     z-index: 2147483647;
@@ -1985,6 +2025,9 @@
   #toast::backdrop {
     background: transparent;
     pointer-events: none;
+  }
+  #toast .toast-action {
+    @apply my-0 ml-3 inline-flex min-h-11 items-center border-paper/30 bg-transparent px-3 py-1 text-paper hover:bg-paper/10;
   }
   #modal.toast-fallback-host {
     overflow: visible;
@@ -2334,11 +2377,17 @@
   .balance + #payment-confirm {
     @apply mt-4;
   }
-  .payment-confirm-actions {
-    @apply mt-4 grid grid-cols-2 gap-2;
+  .payment-confirm-values {
+    @apply ml-auto flex shrink-0 items-center gap-1.5;
   }
-  #payment-confirm > button {
-    @apply m-0;
+  .payment-confirm-values > strong {
+    @apply w-24 text-right whitespace-nowrap;
+  }
+  .payment-edit-amount {
+    @apply m-0 min-h-11 w-14 shrink-0 border-0 bg-transparent px-0 py-1 text-xs text-lavender-ink underline;
+  }
+  .payment-confirm-values .payment-amount-editor:not([hidden]) {
+    @apply w-24;
   }
   .payment-amount-editor:not([hidden]) {
     @apply my-0 ml-auto flex w-32 min-h-0 shrink-0 items-center gap-1;

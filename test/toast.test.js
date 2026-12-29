@@ -99,3 +99,65 @@ test('older browsers use an unclipped dialog host while preserving an internally
   assert.equal(f.element.parentNode, f.window.document.body);
   assert.equal(f.dialog.classList.contains('toast-fallback-host'), false);
 });
+
+test('Undo runs once, remains busy while pending, and preserves a newer success message', async () => {
+  const f = fixture();
+  let resolve,
+    calls = 0;
+  const done = new Promise((finish) => {
+    resolve = finish;
+  });
+  f.toast.show('Left session', {
+    onAction: async () => {
+      calls++;
+      await done;
+      f.toast.show('Restored');
+    },
+  });
+  const button = f.element.querySelector('button');
+  const undo = button.onclick();
+  await button.onclick();
+  assert.equal(calls, 1);
+  assert.equal(button.disabled, true);
+  assert.equal(f.timers.size, 0);
+  resolve();
+  await undo;
+  assert.equal(f.element.textContent, 'Restored');
+  assert.equal(f.element.classList.contains('is-visible'), true);
+});
+
+test('expired and replaced Undo controls cannot act, and failures remain visible as text', async () => {
+  const f = fixture();
+  let calls = 0;
+  f.toast.show('Removed', {
+    onAction: () => {
+      calls++;
+    },
+  });
+  const previous = f.element.querySelector('button');
+  const oldTimer = [...f.timers.values()][0];
+  f.toast.show('New message');
+  await previous.onclick();
+  oldTimer();
+  assert.equal(calls, 0);
+  assert.equal(f.element.textContent, 'New message');
+  assert.equal(f.element.classList.contains('is-visible'), true);
+  f.toast.show('Removed again', {
+    onAction: () => {
+      throw new Error('<Cannot restore>');
+    },
+  });
+  await f.element.querySelector('button').onclick();
+  assert.equal(f.element.textContent, '<Cannot restore>');
+  assert.equal(f.element.children.length, 0);
+  assert.equal(f.element.classList.contains('is-visible'), true);
+  f.toast.show('Will expire', {
+    onAction: () => {
+      calls++;
+    },
+  });
+  const expired = f.element.querySelector('button');
+  [...f.timers.values()][0]();
+  await expired.onclick();
+  assert.equal(calls, 0);
+});

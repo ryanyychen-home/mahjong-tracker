@@ -17,7 +17,7 @@ import {
   enableAutoGrowResultNotes,
   growResultNote,
 } from './score-input.js';
-import { enableFieldValidation } from './field-validation.js';
+import { enableFieldValidation, showFieldWarning } from './field-validation.js';
 import { enableHistoryDisclosure, enableFloatingHistoryCollapse } from './history-disclosure.js';
 import {
   enableDialogScrollLock,
@@ -28,9 +28,9 @@ import {
 } from './dialog.js';
 import { enableScrollSnowDimming } from './scroll-snow.js';
 import { enableNewYearFireworksBounds } from './newyear-fireworks.js';
-import { createPageHistory } from './page-history.js';
+import { createPageHistory, createSubtabScroll } from './page-history.js';
 import { installGuide } from './install-guide.js';
-import { searchPlayers } from './player-search.js';
+import { searchPlayers, playerPickerChoices } from './player-search.js';
 import { fitSessionChat } from './session-chat.js';
 import { enableTabIndicators } from './tab-indicators.js';
 import { mountSessionScoreRail } from './session-score-rail.js';
@@ -43,6 +43,7 @@ import {
 import { mainNavigation, renderMainContent } from './navigation-ui.js';
 import {
   escapeHtml as esc,
+  confirmationActions,
   pencilIcon,
   currentStreakMarkup,
   companionRolePreview,
@@ -126,6 +127,7 @@ import {
   sessionGameWindow,
   sessionGamesOverview,
   sessionAdminPlayerPicker,
+  sessionAdminPlayerChoices,
 } from './session-games.js';
 import { chartSessionDetails, toggleChartResults } from './chart-details.js';
 import { chartPlayerSelector, chartPlayerPicker, bindChartPlayerPicker } from './chart-players.js';
@@ -152,6 +154,9 @@ let pageLoading = false;
 let pageReady = false;
 let lobbyHistoryExpanded = false;
 let refreshingApp = false;
+let switchingPlayer = false;
+const membershipRequests = new Set();
+const reminderRequests = new Set();
 const loadedAssetVersion = new URL(import.meta.url).searchParams.get('v');
 let disposeQuoteCanvas = () => {};
 let disposeChatFit = () => {};
@@ -161,12 +166,18 @@ const sessionScoreViews = new Map();
 let scoreRail = { dispose() {}, toggle() {} };
 const twoColumnSessions = window.matchMedia('(min-width: 850px)');
 const $ = (s) => document.querySelector(s);
+const subtabScroll = createSubtabScroll();
+function selectedSubtab() {
+  const tab = $('#app [data-page-subtabs] [role="tab"][aria-selected="true"]');
+  return tab?.dataset.rankingView || tab?.dataset.paymentView || tab?.dataset.sessionView;
+}
 const seasonalGreeting = createSeasonalGreeting();
 const dismissedAnnouncement = announcementDismissal();
 let expandedAnnouncementId = null;
 const pageHistory = createPageHistory({
   capture() {
     if (!pageReady) return null;
+    subtabScroll.remember(selectedSubtab());
     return {
       nodes: [...$('#app').childNodes],
       title: document.title,
@@ -326,9 +337,17 @@ const popupLayers = createPopupLayers({
     const dialog = $('#modal');
     dialog.removeAttribute('aria-labelledby');
     $('#modal-body').innerHTML = html;
+    const heading = $('#modal-body h2');
+    if (heading) {
+      if (!heading.id) heading.id = 'modal-title';
+      dialog.setAttribute('aria-labelledby', heading.id);
+    }
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
-    $('#modal .close').focus({ preventScroll: true });
+    (
+      dialog.querySelector('.confirmation-actions:has(.danger) [data-dismiss-modal]') ||
+      $('#modal .close')
+    ).focus({ preventScroll: true });
     pillToast.sync();
   },
   hide: () => $('#modal').close(),
@@ -340,6 +359,7 @@ function close() {
   popupLayers.close();
 }
 function dismissModal() {
+  if ($('#modal form[data-saving="true"]')) return;
   popupLayers.back();
 }
 function resultLedgerModal(sessionId, playerId) {
@@ -361,10 +381,17 @@ function bindForm(id, fn, successMessage = '已儲存。', afterSave = null) {
   $(id).addEventListener('submit', async (e) => {
     e.preventDefault();
     const button = e.submitter;
-    if (button?.getAttribute('aria-busy') === 'true') return;
+    if (e.target.dataset.saving === 'true' || button?.getAttribute('aria-busy') === 'true') return;
+    const data = new FormData(e.target);
     const finishPending = pendingControl(button);
+    const form = e.target;
+    const controls = [
+      ...(form.closest('dialog') || form).querySelectorAll('button,input,select,textarea'),
+    ].map((control) => [control, control.disabled]);
+    for (const [control] of controls) control.disabled = true;
+    form.dataset.saving = 'true';
     try {
-      await fn(new FormData(e.target));
+      await fn(data);
       close();
       await refresh();
       afterSave?.();
@@ -372,9 +399,87 @@ function bindForm(id, fn, successMessage = '已儲存。', afterSave = null) {
     } catch (err) {
       toast(err.message);
     } finally {
+      delete form.dataset.saving;
+      for (const [control, disabled] of controls) control.disabled = disabled;
       finishPending();
     }
   });
+}
+async function switchPlayer(playerId, { undo = true } = {}) {
+  if (switchingPlayer) return;
+  const previous = state.playerId ?? null;
+  if (playerId === previous) return close();
+  if (
+    $('#app form[data-dirty="true"]') &&
+    !window.confirm('尚有未儲存的內容，確定要放棄並切換玩家？')
+  )
+    return;
+  switchingPlayer = true;
+  try {
+    await api('profile', { playerId, expectedPlayerId: previous });
+    close();
+    await refresh();
+    const selected = state.players.find((player) => player.id === playerId);
+    if (playerId === null) profileModal();
+    toast(
+      selected ? `已切換為「${selected.name}」` : '已取消選擇玩家。',
+      undo
+        ? {
+            onAction: async () => {
+              if (state.playerId !== playerId) throw new Error('目前玩家已切換，無法復原。');
+              await switchPlayer(previous, { undo: false });
+            },
+          }
+        : {},
+    );
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    switchingPlayer = false;
+  }
+}
+
+async function removeSessionMember(session, playerId, { leaving = false, onlyEmpty = false } = {}) {
+  const key = `${session.id}:${playerId}`;
+  if (membershipRequests.has(key)) return;
+  const actor = state.playerId;
+  if ($('#app form[data-dirty="true"]') && !window.confirm('此操作會放棄未儲存的內容，是否繼續？'))
+    return;
+  membershipRequests.add(key);
+  try {
+    await api(`sessions/${session.id}/${leaving ? 'leave' : 'remove-player'}`, {
+      playerId,
+      version: session.version,
+      revision: session.revision,
+      onlyEmpty,
+    });
+    close();
+    await refresh();
+    const player = state.players.find((entry) => entry.id === playerId);
+    toast(
+      leaving ? `已退出「${session.title || '日常牌局'}」` : `已移除「${player?.name || '玩家'}」`,
+      onlyEmpty || leaving
+        ? {
+            onAction: async () => {
+              if (state.playerId !== actor || (!leaving && !state.admin))
+                throw new Error('目前身分已變更，請重新加入玩家。');
+              if ($('#app form[data-dirty="true"]'))
+                throw new Error('請先儲存目前成績，再重新加入玩家。');
+              const current = state.sessions.find((entry) => entry.id === session.id);
+              if (!current || current.status !== 'active') throw new Error('此牌局已無法加入。');
+              await api(`sessions/${session.id}/${leaving ? 'join' : 'add-player'}`, {
+                playerId,
+                version: current.version,
+              });
+              await refresh();
+              toast('已恢復加入牌局。');
+            },
+          }
+        : {},
+    );
+  } finally {
+    membershipRequests.delete(key);
+  }
 }
 async function refreshApp() {
   if (refreshingApp || pageLoading) return;
@@ -864,20 +969,7 @@ function editProfileModal() {
 }
 
 function profileModal({ query = '' } = {}) {
-  const choices = (players) =>
-    players
-      .map(
-        (p) => /* HTML */ `
-          <button type="button" class="choice profile-choice" data-select="${esc(p.id)}">
-            <span class="avatar" aria-hidden="true">${playerAvatarContent(p)}</span>
-            <span class="profile-choice-details">
-              <span class="profile-choice-name">${esc(p.name)}${playerTitle(p)}</span>
-              <small>${esc(formatZelle(p.zelle) || '尚未填寫 Zelle')}</small>
-            </span>
-          </button>
-        `,
-      )
-      .join('');
+  const choices = playerPickerChoices;
   modal(/* HTML */ `
     <h2>選擇玩家</h2>
     <label for="player-search">搜尋或建立玩家</label>
@@ -930,18 +1022,15 @@ function profileModal({ query = '' } = {}) {
       state.players.some((p) => playerNameKey(p.name) === playerNameKey(name))
     )
       return;
-    const back = dismissModal;
     modal(/* HTML */ `
-      <h2>建立玩家</h2>
-      <p class="profile-new-name">${esc(name)}</p>
+      <h2>建立「${esc(name)}」</h2>
+      <p>建立後將切換為此玩家。</p>
       <form id="profile-form">
         <label for="zelle">Zelle（選填，電話或電子郵件）</label>
         <input id="zelle" name="zelle" placeholder="電話號碼或電子郵件" maxlength="254" />
-        <button class="primary" type="submit">建立並使用此玩家</button>
-        <button class="profile-back" id="profile-create-back" type="button">返回搜尋</button>
+        ${confirmationActions('建立並使用')}
       </form>
     `);
-    $('#profile-create-back').onclick = back;
     bindForm(
       '#profile-form',
       (data) => api('players', { name, zelle: data.get('zelle') }),
@@ -1869,6 +1958,7 @@ function render() {
 }
 async function visitPage({ focusHeading = false } = {}) {
   const visit = ++pageVisit;
+  subtabScroll.reset(location.pathname + location.search);
   if (location.pathname === '/rankings' && !location.hash)
     pageHistory.replaceState(history.state, '', '/rankings#total');
   const route = resolveRoute(location.pathname);
@@ -1948,6 +2038,7 @@ function restoreHistoryPage() {
     revalidateSessionPage();
     return;
   }
+  subtabScroll.enter(location.pathname + location.search);
   // Native swipes change the URL before any app handler runs. Invalidate all
   // older loads before showing the target entry or starting revalidation.
   ++pageVisit;
@@ -2047,7 +2138,7 @@ document.addEventListener('keydown', (event) => {
   if (next !== null) {
     event.preventDefault();
     tabs[next].click();
-    tabs[next].focus();
+    tabs[next].focus({ preventScroll: true });
   }
 });
 enableLongPress($('.header-settings'), () => {
@@ -2106,18 +2197,8 @@ function showAnnouncement(expand = false) {
   revealResize($('.announcement-banner'), previousHeight);
   $('.announcement-open')?.focus({ preventScroll: true });
 }
-async function mutateAnnouncement(path, payload) {
-  try {
-    return await api(path, payload);
-  } catch (error) {
-    if (error.status === 409) {
-      close();
-      await refresh();
-      adminAccess();
-      announcementAdminModal();
-    }
-    throw error;
-  }
+function mutateAnnouncement(path, payload) {
+  return api(path, payload);
 }
 function announcementAdminModal() {
   if (!state.admin) return;
@@ -2131,13 +2212,12 @@ function announcementAdminModal() {
     announcementEditor({ id: current.id, version: current.version, message: current.message });
   $('#remove-announcement').onclick = () => {
     modal(
-      `<h2>移除公告？</h2><p>所有玩家將不再看到這則公告。</p><form id="remove-announcement-form"><button type="submit" class="primary">確認移除</button></form>`,
+      `<h2>移除目前公告？</h2><p>所有玩家將不再看到這則公告。</p><form id="remove-announcement-form">${confirmationActions('移除公告', { danger: true })}</form>`,
     );
     bindForm(
       '#remove-announcement-form',
       () => mutateAnnouncement(`announcements/${current.id}/remove`, { version: current.version }),
       '公告已移除。',
-      returnToAnnouncementAdmin,
     );
   };
 }
@@ -2150,51 +2230,65 @@ function announcementEditor(draft = null) {
     previousVersion: state.announcement?.version || 0,
   };
   modal(
-    `<h2>${draft.id ? '編輯公告' : '發布公告'}</h2><form id="announcement-editor" novalidate><label for="announcement-message">訊息</label><textarea id="announcement-message" name="message" rows="4" maxlength="500" required placeholder="說點什麼吧…" aria-describedby="announcement-feedback">${esc(draft.message)}</textarea><p class="subtle announcement-format-help">支援 Markdown：**粗體**、清單、[安裝教學](/install)。連結會另開分頁。</p><p id="announcement-feedback" class="field-warning" role="alert" hidden></p>${draft.id ? '' : `<label class="checkbox-label"><input type="checkbox" name="sendPush" ${draft.sendPush ? 'checked' : ''} ${state.pushAvailable ? '' : 'disabled'}>同時發送推播${state.pushAvailable ? '' : '（目前無法使用）'}</label>`}<button type="submit" class="primary">預覽</button></form>`,
+    `<h2>${draft.id ? '編輯公告' : '發布公告'}</h2><form id="announcement-editor" novalidate><label for="announcement-message">訊息</label><textarea id="announcement-message" name="message" rows="4" maxlength="500" required placeholder="說點什麼吧…" aria-describedby="announcement-feedback">${esc(draft.message)}</textarea><p class="subtle announcement-format-help">支援 Markdown：**粗體**、清單、[安裝教學](/install)。連結會另開分頁。</p><p id="announcement-feedback" class="field-warning" role="alert" hidden></p>${draft.id ? '' : `<label class="checkbox-label"><input type="checkbox" name="sendPush" ${draft.sendPush ? 'checked' : ''} ${state.pushAvailable ? '' : 'disabled'}>同時發送推播${state.pushAvailable ? '' : '（目前無法使用）'}</label>`}${confirmationActions(draft.id ? '儲存修改' : '預覽')}</form>`,
   );
   const input = $('#announcement-message'),
     feedback = $('#announcement-feedback');
   input.oninput = () => setFieldWarning(input, feedback, '');
-  $('#announcement-editor').onsubmit = (event) => {
-    event.preventDefault();
+  const form = $('#announcement-editor');
+  form.addEventListener('submit', (event) => {
     const message = input.value.trim();
     if (!message || message.length > 500) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
       setFieldWarning(input, feedback, '請填寫公告（最多 500 字）。');
       input.focus();
-      return;
     }
-    announcementPreview({
-      ...draft,
-      message,
-      sendPush: !draft.id && Boolean(event.target.elements.sendPush?.checked),
+  });
+  if (draft.id) {
+    bindForm(
+      '#announcement-editor',
+      (data) =>
+        mutateAnnouncement(`announcements/${draft.id}/update`, {
+          message: data.get('message').trim(),
+          version: draft.version,
+        }),
+      '公告已更新。',
+    );
+  } else {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      announcementPreview({
+        ...draft,
+        message: input.value.trim(),
+        sendPush: Boolean(form.elements.sendPush?.checked),
+      });
     });
-  };
+  }
 }
 function announcementPreview(draft) {
-  modal(
-    `<h2>預覽公告</h2>${announcementMessage(draft.message)}${!draft.id && draft.previousId ? '<p class="subtle">將取代目前的公告。</p>' : ''}${draft.sendPush ? '<p class="subtle">發布後也會發送推播。</p>' : ''}<form id="publish-announcement-form"><div class="announcement-admin-actions"><button type="submit" class="primary">${draft.id ? '儲存修改' : '確認發布'}</button><button type="button" id="announcement-preview-back">返回編輯</button></div></form>`,
-  );
-  $('#announcement-preview-back').onclick = dismissModal;
+  if (draft.id) return announcementEditor(draft);
+  const title = draft.sendPush
+    ? '發布公告並通知玩家？'
+    : draft.previousId
+      ? '取代目前的公告？'
+      : '發布這則公告？';
+  const action = draft.sendPush ? '發布並推播' : draft.previousId ? '取代並發布' : '發布公告';
+  modal(`<h2>${title}</h2>${announcementMessage(draft.message)}
+    <p>${draft.previousId ? '新公告將取代目前公告，所有玩家都會看到。' : '所有玩家都會看到這則公告。'}</p>
+    ${draft.sendPush ? '<p class="warning">將向已開啟公告推播的玩家發送通知。</p>' : ''}
+    <form id="publish-announcement-form">${confirmationActions(action, { cancel: '返回編輯' })}</form>`);
   bindForm(
     '#publish-announcement-form',
     () =>
-      mutateAnnouncement(
-        draft.id ? `announcements/${draft.id}/update` : 'announcements',
-        draft.id
-          ? { message: draft.message, version: draft.version }
-          : {
-              message: draft.message,
-              sendPush: draft.sendPush,
-              previousId: draft.previousId,
-              previousVersion: draft.previousVersion,
-            },
-      ),
-    draft.id ? '公告已更新。' : '公告已發布。',
+      mutateAnnouncement('announcements', {
+        message: draft.message,
+        sendPush: draft.sendPush,
+        previousId: draft.previousId,
+        previousVersion: draft.previousVersion,
+      }),
+    '公告已發布。',
   );
-}
-function returnToAnnouncementAdmin() {
-  adminAccess();
-  announcementAdminModal();
 }
 document.addEventListener('focusout', (e) => {
   if (e.target.matches('input[name="zelle"]')) e.target.value = formatZelle(e.target.value);
@@ -2222,6 +2316,10 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-dismiss-modal]')) {
+    dismissModal();
+    return;
+  }
   if (e.target.closest('[data-open-settings]')) {
     if (pageReady) currentProfileModal();
     return;
@@ -2351,12 +2449,11 @@ document.addEventListener('click', async (e) => {
   }
   const sessionTab = e.target.closest('[data-session-view]');
   if (sessionTab) {
-    selectSessionView(document, sessionTab.dataset.sessionView);
-    pageHistory.replaceState(
-      history.state,
-      '',
-      location.pathname + location.search + '#' + sessionTab.dataset.sessionView,
-    );
+    const view = sessionTab.dataset.sessionView;
+    subtabScroll.switchTo(selectedSubtab(), view, () => {
+      selectSessionView(document, view);
+      pageHistory.replaceState(history.state, '', location.pathname + location.search + '#' + view);
+    });
     return;
   }
   const scoresToggle = e.target.closest('[data-session-scores-toggle]');
@@ -2489,14 +2586,22 @@ document.addEventListener('click', async (e) => {
       );
       if (!transfer) return;
       const playerId = state.playerId;
-      modal(
-        `<h2>提醒 ${esc(players.get(transfer.payerId)?.name)} 結清款項？</h2><form id="payment-reminder-confirm"><button type="submit" class="primary">確認提醒</button></form>`,
-      );
-      bindForm(
-        '#payment-reminder-confirm',
-        () => api('payments/remind', { ...transfer, revision, playerId }),
-        '付款提醒已排入傳送。',
-      );
+      const key = `${transfer.payerId}:${transfer.payeeId}`;
+      if (reminderRequests.has(key)) return;
+      reminderRequests.add(key);
+      const finishPending = pendingControl(paymentAction);
+      try {
+        await api('payments/remind', { ...transfer, revision, playerId });
+        await refresh();
+        toast(
+          `已提醒 ${players.get(transfer.payerId)?.name || '付款人'} 結清 ${paymentMoney(transfer.amountMicros)}`,
+        );
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        reminderRequests.delete(key);
+        finishPending();
+      }
       return;
     }
     if (action === 'record-payment') {
@@ -2516,7 +2621,7 @@ document.addEventListener('click', async (e) => {
           <div class="payment-select-field"><select id="record-payee" name="payeeId" data-different-from="record-payer" required><option value="">請選擇</option>${options}</select><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <label for="record-amount">已付金額（USD）</label>
           <input id="record-amount" data-positive-amount type="text" name="amount" inputmode="numeric" enterkeyhint="done" autocomplete="off" spellcheck="false" value="0.00" required />
-          <button type="submit" class="primary">確認記錄已付款</button>
+          ${confirmationActions('確認紀錄付款')}
         </form>`);
       enableCentsInput($('#record-amount'));
       bindForm(
@@ -2530,21 +2635,13 @@ document.addEventListener('click', async (e) => {
             BigInt(whole) * 1000000n +
             BigInt(fraction.padEnd(2, '0')) * 10000n
           ).toString();
-          try {
-            await api('payments/record', {
-              payerId: data.get('payerId'),
-              payeeId: data.get('payeeId'),
-              amountMicros,
-              revision,
-              requestId,
-            });
-          } catch (error) {
-            if (error.status === 409) {
-              close();
-              await refresh();
-            }
-            throw error;
-          }
+          await api('payments/record', {
+            payerId: data.get('payerId'),
+            payeeId: data.get('payeeId'),
+            amountMicros,
+            revision,
+            requestId,
+          });
         },
         '已記錄付款，待付款項已重新計算。',
       );
@@ -2565,29 +2662,35 @@ document.addEventListener('click', async (e) => {
       endpoint = 'payments/mark';
       modal(/* HTML */ `
         <h2>確認結清</h2>
+        <p>將此筆款項標記為已結清。</p>
         <div class="balance">
           <div class="payment-confirm-summary">
             <span>
               ${esc(players.get(transfer.payerId)?.name)} →
               ${esc(players.get(transfer.payeeId)?.name)}
             </span>
-            <strong data-payment-confirm-amount>${paymentMoney(transfer.amountMicros)}</strong>
-            <label class="payment-amount-editor" hidden>
-              <span>$</span>
-              <input
-                type="text"
-                name="actualAmount"
-                data-positive-amount
-                form="payment-confirm"
-                inputmode="numeric"
-                enterkeyhint="done"
-                autocomplete="off"
-                spellcheck="false"
-                aria-label="實際結清金額（USD）"
-                value="${paymentMoney(transfer.amountMicros).replace(/[$,]/g, '')}"
-                disabled
-              />
-            </label>
+            <div class="payment-confirm-values">
+              <strong data-payment-confirm-amount>${paymentMoney(transfer.amountMicros)}</strong>
+              <label class="payment-amount-editor" hidden>
+                <span>$</span>
+                <input
+                  type="text"
+                  name="actualAmount"
+                  data-positive-amount
+                  form="payment-confirm"
+                  inputmode="numeric"
+                  enterkeyhint="done"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="實際結清金額（USD）"
+                  value="${paymentMoney(transfer.amountMicros).replace(/[$,]/g, '')}"
+                  disabled
+                />
+              </label>
+              <button type="button" class="payment-edit-amount" data-payment-edit-amount>
+                修改金額
+              </button>
+            </div>
           </div>
           <div class="payment-contact">
             <div class="profile-zelle">
@@ -2596,10 +2699,7 @@ document.addEventListener('click', async (e) => {
             </div>
           </div>
         </div>
-        <form id="payment-confirm" class="payment-confirm-actions">
-          <button type="button" data-payment-edit-amount>金額不一樣？</button>
-          <button type="submit" class="primary">確認，結清</button>
-        </form>
+        <form id="payment-confirm">${confirmationActions('確認結清')}</form>
       `);
       const amountEntry = enableCentsInput($('.payment-amount-editor input'));
       $('[data-payment-edit-amount]').onclick = () => {
@@ -2607,7 +2707,7 @@ document.addEventListener('click', async (e) => {
         const editing = editor.hidden;
         editor.hidden = !editing;
         $('[data-payment-confirm-amount]').hidden = editing;
-        $('[data-payment-edit-amount]').textContent = editing ? '取消' : '金額不一樣？';
+        $('[data-payment-edit-amount]').textContent = editing ? '取消修改' : '修改金額';
         const input = editor.querySelector('input');
         input.disabled = !editing;
         if (editing) {
@@ -2625,7 +2725,8 @@ document.addEventListener('click', async (e) => {
       endpoint = 'payments/void';
       payload = { paymentId: record.id, revision };
       modal(/* HTML */ `
-        <h2>撤銷付款標記？</h2>
+        <h2>撤銷這筆付款紀錄？</h2>
+        <p>撤銷後，這筆款項將重新列為待結。</p>
         <div class="balance">
           <div class="payment-confirm-summary">
             <span>
@@ -2635,9 +2736,7 @@ document.addEventListener('click', async (e) => {
             <strong>${paymentMoney(record.amount_micros)}</strong>
           </div>
         </div>
-        <form id="payment-confirm">
-          <button type="submit" class="primary danger">確認撤銷紀錄</button>
-        </form>
+        <form id="payment-confirm">${confirmationActions('確認撤銷紀錄', { danger: true })}</form>
       `);
     }
     bindForm(
@@ -2655,15 +2754,7 @@ document.addEventListener('click', async (e) => {
             payload.actualAmountMicros = micros.toString();
           } else delete payload.actualAmountMicros;
         }
-        try {
-          await api(endpoint, payload);
-        } catch (error) {
-          if (error.status === 409) {
-            close();
-            await refresh();
-          }
-          throw error;
-        }
+        await api(endpoint, payload);
       },
       action === 'mark-payment' ? '已標記付款。' : '已撤銷付款標記。',
     );
@@ -2673,9 +2764,11 @@ document.addEventListener('click', async (e) => {
   if (paymentTab) {
     const view = paymentTab.dataset.paymentView;
     if (paymentTab.getAttribute('aria-selected') !== 'true') {
-      pageHistory.pushState({}, '', `/payments#${view}`);
-      render();
-      $(`#payment-tab-${view}`).focus({ preventScroll: true });
+      subtabScroll.switchTo(selectedSubtab(), view, () => {
+        pageHistory.pushState({}, '', `/payments#${view}`);
+        render();
+        $(`#payment-tab-${view}`).focus({ preventScroll: true });
+      });
     }
     return;
   }
@@ -2691,10 +2784,12 @@ document.addEventListener('click', async (e) => {
   if (rankingTab) {
     const view = rankingTab.dataset.rankingView;
     if (view === 'profile' || rankingTab.getAttribute('aria-selected') !== 'true') {
-      const destination = `/rankings#${view}`;
-      pageHistory.pushState({}, '', destination);
-      render();
-      $(`#ranking-tab-${view}`).focus({ preventScroll: true });
+      subtabScroll.switchTo(selectedSubtab(), view, () => {
+        const destination = `/rankings#${view}`;
+        pageHistory.pushState({}, '', destination);
+        render();
+        $(`#ranking-tab-${view}`).focus({ preventScroll: true });
+      });
     }
     return;
   }
@@ -2722,24 +2817,7 @@ document.addEventListener('click', async (e) => {
   if (select) {
     const player = state.players.find((p) => p.id === select.dataset.select);
     if (!player) return;
-    modal(/* HTML */ `
-      <h2>確認選擇玩家</h2>
-      <p>你確定要以這位玩家的身分使用嗎？</p>
-      <div class="balance profile-zelle">
-        <h3>${esc(player.name)}${playerTitle(player)}</h3>
-        <p class="subtle">Zelle：${esc(formatZelle(player.zelle) || '尚未填寫')}</p>
-      </div>
-      <form id="confirm-profile-form">
-        <button class="primary" type="submit">確認，這是我</button>
-        <button id="profile-back" class="profile-back" type="button">返回玩家名單</button>
-      </form>
-    `);
-    $('#profile-back').onclick = dismissModal;
-    bindForm(
-      '#confirm-profile-form',
-      () => api('profile', { playerId: player.id }),
-      '已切換玩家。',
-    );
+    await switchPlayer(player.id);
     return;
   }
   const b = e.target.closest('[data-action]');
@@ -2750,16 +2828,36 @@ document.addEventListener('click', async (e) => {
   try {
     if (['add-player', 'pick-edit-result', 'pick-remove-player'].includes(action)) {
       const picker = sessionAdminPlayerPicker(s, state, action.replace(/^pick-/, ''));
-      if (picker) modal(picker);
+      if (picker) {
+        modal(picker);
+        if (action === 'add-player') {
+          const search = $('#session-player-search');
+          const update = () => {
+            $('#session-player-choices').innerHTML = sessionAdminPlayerChoices(
+              s,
+              state,
+              search.value,
+            );
+          };
+          search.addEventListener('input', update);
+          $('#session-player-search-form').onsubmit = (event) => {
+            event.preventDefault();
+            update();
+          };
+        }
+      }
       return;
     }
-    if (action === 'add-selected-player') {
+    if (action === 'add-selected-player' || action === 'create-session-player') {
       if (!state.admin || s.status !== 'active') return;
       finishActionPending = pendingControl(b);
-      await api(`sessions/${id}/add-player`, { playerId: player, version: s.version });
+      await api(`sessions/${id}/add-player`, {
+        ...(action === 'create-session-player' ? { name: b.dataset.name } : { playerId: player }),
+        version: s.version,
+      });
       close();
       await refresh();
-      toast('已加入玩家。');
+      toast(action === 'create-session-player' ? '已建立玩家並加入牌局。' : '已加入玩家。');
       return;
     }
     if (action === 'add-game') {
@@ -2822,7 +2920,7 @@ document.addEventListener('click', async (e) => {
       if (!entry) return;
       const resultRow = b.closest('[data-result-row]');
       modal(
-        `<h2>刪除${gameRangeLabel(entry)}成績？</h2><p>${esc(participant.name)}的這筆成績與心得會移除，其他分段紀錄會保留。</p><form id="delete-range-form"><button class="primary danger" type="submit">確認刪除</button></form>`,
+        `<h2>刪除${gameRangeLabel(entry)}成績？</h2><p>${esc(participant.name)} 的這筆成績與心得將移除，其他紀錄保留。</p><form id="delete-range-form">${confirmationActions('刪除成績', { danger: true })}</form>`,
       );
       bindForm(
         '#delete-range-form',
@@ -2895,82 +2993,43 @@ document.addEventListener('click', async (e) => {
     }
     if (action === 'remove-player') {
       const participant = s.participants.find((p) => p.id === player);
-      modal(`<h2>移除玩家？</h2>
-        <p>${esc(participant.name)} · ${esc(s.title || '日常牌局')}</p>
-        <p>${participant.points !== null ? '此玩家的成績與心得也會一併移除。' : ''}移除後仍可重新加入，並重新填寫成績。</p>
-        <form id="remove-player-form"><button class="primary danger" type="submit">確認移除</button></form>`);
+      if (!state.admin || !participant) return;
+      const hasResults = participant.points != null || Boolean(participant.entries?.length);
+      if (!hasResults) {
+        finishActionPending = pendingControl(b);
+        await removeSessionMember(s, player, { onlyEmpty: true });
+        return;
+      }
+      modal(`<h2>移除「${esc(participant.name)}」？</h2>
+        <p>${esc(participant.name)} 將從「${esc(s.title || '日常牌局')}」移除。</p>
+        <p>此玩家的成績與心得也會一併移除。</p>
+        <form id="remove-player-form">${confirmationActions('確認移除', { danger: true })}</form>`);
       bindForm(
         '#remove-player-form',
-        async () => {
-          try {
-            await api(`sessions/${id}/remove-player`, {
-              playerId: player,
-              version: s.version,
-              revision: s.revision,
-            });
-          } catch (error) {
-            if (error.status === 409) {
-              close();
-              await refresh();
-            }
-            throw error;
-          }
-        },
+        () =>
+          api(`sessions/${id}/remove-player`, {
+            playerId: player,
+            version: s.version,
+            revision: s.revision,
+          }),
         '已移除玩家。',
       );
     }
     if (action === 'leave') {
-      const playerId = state.playerId;
-      modal(`<h2>退出牌局？</h2>
-        <p>${esc(s.title || '日常牌局')} · ${esc(s.date)}</p>
-        <p>退出後會從參與玩家中移除，之後仍可重新加入。</p>
-        <form id="leave-form"><button class="primary" type="submit">確認退出</button></form>`);
-      bindForm(
-        '#leave-form',
-        async () => {
-          try {
-            await api(`sessions/${id}/leave`, {
-              playerId,
-              version: s.version,
-              revision: s.revision,
-            });
-          } catch (error) {
-            if (error.status === 409) {
-              close();
-              await refresh();
-            }
-            throw error;
-          }
-        },
-        '已退出牌局。',
-      );
+      finishActionPending = pendingControl(b);
+      await removeSessionMember(s, state.playerId, { leaving: true });
     }
-    if (action === 'delete' || action === 'delete-result') {
-      const p = s.participants.find((p) => p.id === player);
-      modal(/* HTML */ `
-        <h2>${action === 'delete' ? '刪除牌局？' : '刪除成績？'}</h2>
-        <p>
-          ${action === 'delete'
-            ? esc(s.title || '日常牌局') + ' · ' + s.date
-            : esc(p.name) + ' 的成績'}
-        </p>
-        <p class="muted">
-          ${action === 'delete'
-            ? '刪除後此牌局不再顯示，也不計入排行與金額合計。'
-            : '刪除後將顯示為尚未填寫，玩家可重新輸入成績。'}
-        </p>
-        <form id="delete-form">
-          <button class="primary danger" type="submit">確認刪除</button>
-        </form>
-      `);
+    if (action === 'delete') {
+      modal(`<h2>刪除「${esc(s.title || '日常牌局')}」？</h2>
+        <p>${
+          sessionPhase(s) === 'future'
+            ? '此牌局及報名名單將移除。'
+            : '此牌局將不再顯示，成績也不再計入排行與帳本。'
+        }</p>
+        <form id="delete-form">${confirmationActions('刪除牌局', { danger: true })}</form>`);
       bindForm('#delete-form', async () => {
-        await api(
-          `sessions/${id}/${action}`,
-          action === 'delete'
-            ? { version: s.version, revision: s.revision }
-            : { playerId: player, version: p.result_version },
-        );
-        if (action === 'delete') pageHistory.replaceState({}, '', '/sessions');
+        await api(`sessions/${id}/delete`, { version: s.version, revision: s.revision });
+        pageHistory.replaceState({}, '', '/sessions');
       });
     }
     if (action === 'settle' || action === 'reopen') {
@@ -2983,6 +3042,22 @@ document.addEventListener('click', async (e) => {
       const balance = s.participants.reduce((sum, p) => sum + (p.points ?? 0), 0);
       const rounds = s.participants.reduce((sum, p) => sum + (p.rounds ?? 0), 0);
       const unbalanced = action === 'settle' && balance !== 0;
+      if (unbalanced) {
+        close();
+        let warning = b
+          .closest('.session-card,.history-card,.session-detail-card')
+          ?.querySelector('.session-balance-warning');
+        if (!warning && location.pathname !== `/sessions/${id}`) {
+          await navigate(`/sessions/${id}#games`);
+          warning = $('.session-detail-card .session-balance-warning');
+        }
+        if (warning) {
+          warning.scrollIntoView({ block: 'center', behavior: 'instant' });
+          warning.tabIndex = -1;
+          warning.focus({ preventScroll: true });
+        } else toast('成績合計須為 0 點才能結算。');
+        return;
+      }
       const lastReported =
         s.recording_mode === 'ranges'
           ? s.participants
@@ -2993,27 +3068,32 @@ document.addEventListener('click', async (e) => {
       const trimming = action === 'settle' && totalRounds < s.total_rounds;
       const warning = rounds !== totalRounds * 4;
       modal(/* HTML */ `
-        <h2>${action === 'settle' ? '結算牌局' : '重新開放牌局'}？</h2>
-        <p class="muted">
+        <h2>${action === 'settle' ? '結算' : '重新開放'}「${esc(s.title || '日常牌局')}」？</h2>
+        <p>
           ${action === 'settle'
-            ? '結算後，此牌局將納入款項結算。需要修改時，管理員可重新開放。'
-            : '重新開放後，玩家可再次編輯成績，排行榜將隨修改更新。'}
+            ? '結算後將納入帳本；修改成績前需重新開放牌局。'
+            : '玩家將可再次修改成績，排行與帳本也會更新。'}
         </p>
-        ${unbalanced
-          ? `<p class="warning" role="alert">淨輸贏合計為 ${number(balance / 100)} 點，必須剛好為 0 才能結算。請先更正玩家成績。</p>`
-          : ''}
         ${trimming
-          ? `<p class="warning">最後 ${s.total_rounds - totalRounds} 將尚無任何成績。確認後將移除，並以 ${totalRounds} 將結算。</p>`
+          ? `<p class="warning">最後 ${s.total_rounds - totalRounds} 將尚無成績，將移除並以 ${totalRounds} 將結算。</p>`
           : ''}
         <form id="confirm-form">
           ${action === 'settle' && warning
-            ? `<p class="warning">參與將數合計 ${rounds}，與總將數 × 4（${totalRounds * 4}）不同。</p><label class="checkbox-label"><input name="ack" type="checkbox" required>我已確認這是三人牌局或其他輪替情況，參與將數正確，同意結算。</label>`
+            ? `<p class="warning">參與將數合計為 ${rounds}，與預期的 ${totalRounds * 4} 不同。</p><label class="checkbox-label"><input name="ack" type="checkbox" required>我已核對成績與參與將數</label>`
             : ''}
-          <button class="primary" ${unbalanced ? 'disabled' : ''}>
-            確認${action === 'settle' ? '結算' : '重新開放'}
-          </button>
+          ${confirmationActions(
+            action === 'settle' ? (trimming ? `以 ${totalRounds} 將結算` : '結算牌局') : '重新開放',
+          )}
         </form>
       `);
+      const acknowledgment = $('#confirm-form [name="ack"]');
+      if (acknowledgment) {
+        const submit = $('#confirm-form [type="submit"]');
+        submit.disabled = !acknowledgment.checked;
+        acknowledgment.onchange = () => {
+          submit.disabled = !acknowledgment.checked;
+        };
+      }
       bindForm('#confirm-form', (f) =>
         api(`sessions/${id}/${action}`, {
           version: s.version,
@@ -3024,7 +3104,15 @@ document.addEventListener('click', async (e) => {
       );
     }
   } catch (err) {
-    toast(err.message);
+    const search = $('#session-player-search');
+    if (
+      action === 'create-session-player' &&
+      search &&
+      (err.status === 400 || err.message.startsWith('此姓名'))
+    ) {
+      showFieldWarning(search, err.message);
+      search.focus({ preventScroll: true });
+    } else toast(err.message);
   } finally {
     finishActionPending();
     b.disabled = false;

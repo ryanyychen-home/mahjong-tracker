@@ -127,4 +127,15 @@ test('profile edits validate names and Zelle, retain identity/history/admin, and
     });
     assert.equal((await another('state')).players.find((p) => p.id === aliceId).title_color, color);
   }
+  // Undo must not overwrite an account change made in another tab.
+  await alice('profile', { playerId: aliceId, expectedPlayerId: bobId });
+  await alice('profile', { playerId: bobId, expectedPlayerId: bobId }, 409);
+  assert.equal((await alice('state')).playerId, aliceId);
+  await alice('profile', { playerId: bobId, expectedPlayerId: aliceId });
+  // A first-time account choice can also be undone back to guest mode.
+  await alice('profile', { playerId: null, expectedPlayerId: bobId });
+  assert.equal((await alice('state')).playerId, null);
+  assert.equal((await alice('state')).admin, true);
+  await alice('profile', { playerId: aliceId, expectedPlayerId: null });
+  assert.equal((await alice('state')).playerId, aliceId);
 });

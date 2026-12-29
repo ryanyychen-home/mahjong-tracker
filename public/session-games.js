@@ -10,6 +10,7 @@ import { gameRangeLabel } from './game-progress.js';
 import { moneyMicros, moneyMarkup } from './money.js';
 import { sessionPhase } from './session-time.js';
 import { playerTotals, playerCurrentStreak } from './stats.js';
+import { searchPlayers, playerPickerChoices } from './player-search.js';
 
 const pageSize = 12;
 export function sessionGameWindow(session, page = 0) {
@@ -74,7 +75,7 @@ function sessionSummaryTable(session, state, { amount, future }) {
     <table class="session-summary-table">
       <caption class="sr-only">${future ? '報名玩家的累積戰績' : '整場總計，輸贏單位為點，金額單位為美元'}</caption>
       <colgroup><col class="session-summary-player-column"/><col class="session-summary-points-column"/><col class="session-summary-rounds-column"/><col/></colgroup>
-      <thead><tr><th scope="col">玩家</th><th scope="col">${future ? '累積輸贏' : '輸贏'}</th><th scope="col">將數</th><th scope="col">${future ? '連勝紀錄' : '金額'}</th></tr></thead>
+      <thead><tr><th scope="col">玩家</th><th scope="col">${future ? '累積輸贏' : '輸贏'}</th><th scope="col">將數</th><th scope="col">${future ? '連勝紀錄 (場/將)' : '金額'}</th></tr></thead>
       <tbody>${session.participants
         .map((player) => {
           const totals = future ? playerTotals(state, player) : player;
@@ -174,11 +175,37 @@ export function sessionAdminPlayerPicker(session, state, action) {
   };
   if (!labels[action] || (sessionPhase(session) !== 'active' && action === 'edit-result'))
     return '';
-  const players =
-    action === 'add-player'
-      ? (state.players || []).filter(
-          (player) => !session.participants.some((participant) => participant.id === player.id),
-        )
-      : session.participants;
-  return `<section class="session-admin-player-picker"><h2>${labels[action]}</h2><p class="subtle">選擇玩家</p><div class="profile-list" role="region" aria-label="選擇玩家" tabindex="0">${players.length ? players.map((player) => `<button type="button" class="choice profile-choice" data-action="${action === 'add-player' ? 'add-selected-player' : action}" data-id="${esc(session.id)}" data-player="${esc(player.id)}"><span class="avatar" aria-hidden="true">${playerAvatarContent(player)}</span><span>${esc(player.name)}${playerTitle(player)}</span></button>`).join('') : '<p class="empty">沒有可選擇的玩家。</p>'}</div></section>`;
+  if (action === 'add-player')
+    return `<section class="session-admin-player-picker"><h2>加入玩家</h2>
+      <form id="session-player-search-form" class="session-player-search-form" role="search">
+        <label for="session-player-search">搜尋或建立玩家</label>
+        <div class="session-player-search-row"><input id="session-player-search" name="name" type="search" placeholder="輸入玩家姓名" autocomplete="off" aria-describedby="session-player-feedback" /><button type="submit" aria-label="搜尋玩家" title="搜尋玩家"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button></div>
+        <p id="session-player-feedback" class="field-warning" data-field-warning="name" role="alert" hidden></p>
+      </form>
+      <div id="session-player-choices" class="profile-list" role="region" aria-label="玩家搜尋結果" tabindex="0">${sessionAdminPlayerChoices(session, state)}</div></section>`;
+  const players = session.participants;
+  return `<section class="session-admin-player-picker${action === 'remove-player' ? ' session-remove-player-picker' : ''}"><h2>${labels[action]}</h2><p class="subtle">選擇玩家</p><div class="profile-list" role="region" aria-label="選擇玩家" tabindex="0">${players.length ? players.map((player) => `<button type="button" class="choice profile-choice" data-action="${action}" data-id="${esc(session.id)}" data-player="${esc(player.id)}"><span class="avatar" aria-hidden="true">${playerAvatarContent(player)}</span><span class="session-admin-player-identity"><span class="session-admin-player-name" title="${esc(player.name)}">${esc(player.name)}</span>${playerTitle(player)}</span></button>`).join('') : '<p class="empty">沒有可選擇的玩家。</p>'}</div></section>`;
+}
+
+export function sessionAdminPlayerChoices(session, state, query = '') {
+  if (!state.admin || session.status !== 'active') return '';
+  const name = query.trim();
+  const available = (state.players || []).filter(
+    (player) => !session.participants.some((member) => member.id === player.id),
+  );
+  const { exact, partial, approximate } = searchPlayers(available, name);
+  const { canCreate, exact: existing } = searchPlayers(state.players || [], name);
+  const count = exact.length + partial.length + approximate.length;
+  const choices = (players) =>
+    playerPickerChoices(players, { action: 'add-selected-player', sessionId: session.id });
+  const status = name
+    ? count
+      ? `找到 ${count} 位玩家`
+      : existing.length
+        ? '此玩家已在牌局中。'
+        : '找不到符合的玩家。'
+    : available.length
+      ? `共 ${available.length} 位玩家`
+      : '沒有可選擇的玩家；輸入姓名建立新玩家。';
+  return `<p class="subtle" role="status">${status}</p>${choices([...exact, ...partial])}${approximate.length ? `<p class="player-search-group">相近姓名</p>${choices(approximate)}` : ''}${canCreate ? `<button type="button" class="choice primary" data-action="create-session-player" data-id="${esc(session.id)}" data-name="${esc(name)}">建立「${esc(name)}」並加入</button>` : ''}${name.length > 12 && !count ? '<p class="negative">姓名最多 12 字。</p>' : ''}`;
 }

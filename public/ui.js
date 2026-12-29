@@ -8,6 +8,10 @@ export const escapeHtml = (value) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character],
   );
 
+export function confirmationActions(label, { danger = false, cancel = '取消' } = {}) {
+  return `<div class="confirmation-actions"><button type="button" data-dismiss-modal>${escapeHtml(cancel)}</button><button type="submit" class="primary${danger ? ' danger' : ''}">${escapeHtml(label)}</button></div>`;
+}
+
 export const pencilIcon =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 15v6Z"/></svg>';
 

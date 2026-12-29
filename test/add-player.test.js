@@ -44,6 +44,7 @@ test('only admins add existing players to future and live sessions, preserving p
     );
     const path = `sessions/${id}`;
     const session = async () => (await admin('state')).sessions.find((s) => s.id === id);
+    await player(path + '/join', { playerId: 'different-account' }, 409);
     await anonymous(path + '/add-player', { playerId, version: 0 }, 403);
     await player(path + '/add-player', { playerId, version: 0 }, 403);
     for (const invalid of [undefined, null, '', 123, {}])
@@ -85,6 +86,17 @@ test('only admins add existing players to future and live sessions, preserving p
       // A newly added player still needs a result before the session can settle.
       await admin(path + '/settle', { version: 0, acknowledgeWarning: true }, 400);
       await admin(path + '/result', { playerId, points: '0', rounds: 1, version: 0 });
+      await admin(
+        path + '/remove-player',
+        {
+          playerId,
+          version: 0,
+          revision: (await session()).revision,
+          onlyEmpty: true,
+        },
+        409,
+      );
+      assert.equal((await session()).participants[0].points, 0);
       await admin(path + '/add-player', { playerId, version: 0 });
       assert.equal((await session()).participants[0].result_version, 1);
       assert.equal((await session()).participants[0].points, 0);
@@ -157,5 +169,108 @@ test('add-player controls are admin-only for open sessions and exclude current p
   assert.doesNotMatch(
     renderSession(s, state, { amount: String }),
     /data-action="add-player"|data-action="add-game"/,
+  );
+});
+
+test('admins create and join players atomically without changing identity or creating duplicates', async (t) => {
+  const password = 'admin-player-create-test';
+  const { server, db } = createApp({ dbPath: ':memory:', password, secure: false });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.close();
+    db.close();
+  });
+  const origin = `http://127.0.0.1:${server.address().port}/api/`;
+  const client = () => {
+    let cookie = '';
+    return async (path, body, expected = 200) => {
+      const response = await fetch(origin + path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (response.headers.has('set-cookie'))
+        cookie = response.headers.get('set-cookie').split(';')[0];
+      const data = await response.json();
+      assert.ok(
+        [expected].flat().includes(response.status),
+        JSON.stringify({ status: response.status, data }),
+      );
+      return { ...data, status: response.status };
+    };
+  };
+  const admin = client(),
+    member = client(),
+    anonymous = client();
+  await admin('admin/login', { password });
+  await admin('players', { name: 'Admin' });
+  await member('players', { name: 'Existing' });
+  const adminId = (await admin('state')).playerId;
+  const memberId = (await member('state')).playerId;
+  for (const [id, date] of [
+    ['live', '2000-01-01'],
+    ['future', '2099-01-01'],
+    ['closed', '2000-01-01'],
+    ['deleted', '2000-01-01'],
+    ['rollback', '2000-01-01'],
+  ])
+    db.prepare('INSERT INTO sessions(id,date,total_rounds,finalized) VALUES (?,?,1,1)').run(
+      id,
+      date,
+    );
+  db.prepare("UPDATE sessions SET status='settled' WHERE id='closed'").run();
+  db.prepare("UPDATE sessions SET deleted_at=CURRENT_TIMESTAMP WHERE id='deleted'").run();
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM players').get().n;
+  const initial = count();
+  await anonymous('sessions/live/add-player', { name: 'Unauthorized', version: 0 }, 403);
+  await member('sessions/live/add-player', { name: 'Unauthorized', version: 0 }, 403);
+  await admin('sessions/live/add-player', { name: 'Stale', version: 99 }, 409);
+  await admin('sessions/live/add-player', { name: 'MissingVersion' }, 409);
+  for (const name of [null, '', '   ', 42, {}, 'x'.repeat(13)])
+    await admin('sessions/live/add-player', { name, version: 0 }, 400);
+  await admin('sessions/live/add-player', { name: 'ｅｘｉｓｔｉｎｇ', version: 0 }, 409);
+  await admin(
+    'sessions/live/add-player',
+    { name: 'Ambiguous', playerId: memberId, version: 0 },
+    400,
+  );
+  await admin('sessions/closed/add-player', { name: 'Closed', version: 0 }, 409);
+  await admin('sessions/deleted/add-player', { name: 'Deleted', version: 0 }, 404);
+  await admin('sessions/missing/add-player', { name: 'Missing', version: 0 }, 404);
+  assert.equal(count(), initial);
+  const created = await admin('sessions/live/add-player', { name: ' New Guest ', version: 0 });
+  const account = db.prepare('SELECT * FROM players WHERE id=?').get(created.playerId);
+  assert.equal(account.name, 'New Guest');
+  assert.equal(account.zelle, '');
+  assert.equal(account.title, '');
+  assert.equal(account.title_color, 'lavender');
+  const session = (await admin('state')).sessions.find((s) => s.id === 'live');
+  assert.deepEqual(
+    session.participants.map((p) => p.id),
+    [created.playerId],
+  );
+  assert.equal(session.participants[0].points, null);
+  assert.ok(session.revision > 0);
+  await admin('sessions/live/add-player', { name: 'new guest', version: 0 }, 409);
+  const concurrent = await Promise.all([
+    admin('sessions/future/add-player', { name: 'FutureGuest', version: 0 }, [200, 409]),
+    admin('sessions/future/add-player', { name: 'FutureGuest', version: 0 }, [200, 409]),
+  ]);
+  assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(count(), initial + 2);
+  assert.equal(
+    (await admin('state')).sessions.find((s) => s.id === 'future').participants.length,
+    1,
+  );
+  assert.equal((await admin('state')).playerId, adminId);
+  assert.equal((await member('state')).playerId, memberId);
+  db.exec(
+    "CREATE TEMP TRIGGER reject_test_join BEFORE INSERT ON participation WHEN NEW.session_id='rollback' BEGIN SELECT RAISE(ABORT,'Test participation failure'); END;",
+  );
+  await admin('sessions/rollback/add-player', { name: 'Rollback', version: 0 }, 500);
+  assert.equal(count(), initial + 2, 'failed membership rolls back the new account');
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM participation WHERE session_id='rollback'").get().n,
+    0,
   );
 });

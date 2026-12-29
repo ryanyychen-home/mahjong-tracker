@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { createPageHistory } from '../public/page-history.js';
+import { createPageHistory, createSubtabScroll } from '../public/page-history.js';
 
 function fixture(limit = 8) {
   const dom = new JSDOM('<main><input value="original"></main>', {
@@ -129,5 +129,97 @@ test('old entries are evicted from the bounded DOM cache and remain navigable', 
   assert.equal(oldest.changed, true);
   assert.equal(oldest.snapshot, null);
   assert.equal(f.win.location.pathname, '/sessions');
+  f.close();
+});
+
+test('first subtab visits start at the top and returning restores each independent position', () => {
+  const f = fixture();
+  f.win.document.documentElement.dataset.appDisplay = 'standalone';
+  const tabs = createSubtabScroll({ win: f.win });
+  tabs.reset('/rankings');
+  f.win.scrollY = 720;
+  tabs.switchTo('total', 'trend', () => {});
+  assert.equal(f.win.scrollY, 0);
+  f.frame();
+  f.frame();
+  f.win.scrollY = 260;
+  tabs.switchTo('trend', 'total', () => {});
+  assert.equal(f.win.scrollY, 720);
+  f.frame();
+  f.frame();
+  f.win.scrollY = 540;
+  tabs.switchTo('total', 'trend', () => {});
+  assert.equal(f.win.scrollY, 260);
+  f.frame();
+  f.frame();
+  tabs.switchTo('trend', 'total', () => {});
+  assert.equal(f.win.scrollY, 540);
+  f.close();
+});
+
+test('main navigation resets subtab positions while same-page history traversal preserves them', () => {
+  const f = fixture();
+  f.win.document.documentElement.dataset.appDisplay = 'standalone';
+  const tabs = createSubtabScroll({ win: f.win });
+  tabs.reset('/payments');
+  f.win.scrollY = 500;
+  tabs.switchTo('balances', 'plan', () => {});
+  tabs.enter('/payments');
+  tabs.switchTo('plan', 'balances', () => {});
+  assert.equal(f.win.scrollY, 500);
+  tabs.enter('/rankings');
+  tabs.enter('/payments');
+  tabs.switchTo('balances', 'plan', () => {});
+  assert.equal(f.win.scrollY, 0);
+  f.win.scrollY = 320;
+  tabs.remember('plan');
+  tabs.reset('/payments');
+  tabs.switchTo('balances', 'plan', () => {});
+  assert.equal(f.win.scrollY, 0);
+  f.close();
+});
+
+test('rapid subtab changes and page navigation cancel earlier deferred scroll restorations', () => {
+  const f = fixture();
+  f.win.document.documentElement.dataset.appDisplay = 'standalone';
+  const tabs = createSubtabScroll({ win: f.win });
+  tabs.reset('/sessions/one');
+  f.win.scrollY = 600;
+  tabs.switchTo('mine', 'overview', () => {});
+  f.win.scrollY = 200;
+  tabs.switchTo('overview', 'games', () => {});
+  tabs.switchTo('games', 'mine', () => {});
+  f.frame();
+  f.frame();
+  assert.equal(f.win.scrollY, 600);
+  tabs.switchTo('mine', 'overview', () => {});
+  tabs.reset('/sessions/two');
+  f.win.scrollY = 90;
+  f.frame();
+  f.frame();
+  assert.equal(f.win.scrollY, 90);
+  f.close();
+});
+
+test('browser subtab switches always start at the top, including previously visited subtabs', () => {
+  const f = fixture();
+  f.win.document.documentElement.dataset.appDisplay = 'browser';
+  const tabs = createSubtabScroll({ win: f.win });
+  tabs.reset('/rankings');
+  f.win.scrollY = 720;
+  tabs.switchTo('total', 'trend', () => {});
+  assert.equal(f.win.scrollY, 0);
+  f.frame();
+  f.frame();
+  f.win.scrollY = 260;
+  tabs.switchTo('trend', 'total', () => {});
+  f.frame();
+  f.frame();
+  assert.equal(f.win.scrollY, 0);
+  f.win.scrollY = 430;
+  tabs.switchTo('total', 'trend', () => {});
+  f.frame();
+  f.frame();
+  assert.equal(f.win.scrollY, 0);
   f.close();
 });

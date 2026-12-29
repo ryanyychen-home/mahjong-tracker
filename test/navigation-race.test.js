@@ -45,6 +45,7 @@ function fixture() {
       restore: () => ({ changed: true }),
       restoreScroll() {},
     },
+    subtabScroll: { reset() {}, enter() {} },
     close() {},
     revalidateSessionPage: () => app.refresh({ resume: true }).catch(() => {}),
     stateRequest: 0,

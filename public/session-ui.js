@@ -216,9 +216,6 @@ export function resultForm(s, p) {
       <p class="field-warning" data-result-warning role="alert" hidden></p>
       <div class="entry-actions">
         <button class="primary" type="submit">儲存成績</button>
-        ${p.points !== null && s.recording_mode !== 'ranges'
-          ? `<button class="danger-text" type="button" data-action="delete-result" data-id="${esc(s.id)}" data-player="${esc(p.id)}">刪除成績</button>`
-          : ''}
       </div>
     </form>
   `;

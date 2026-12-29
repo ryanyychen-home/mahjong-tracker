@@ -8,6 +8,7 @@ export function createToast(
   let visible = false;
   let timer;
   let fallbackHost = null;
+  let generation = 0;
   if (supportsPopover) element.setAttribute('popover', 'manual');
 
   function viewport() {
@@ -39,6 +40,7 @@ export function createToast(
     if (visible && supportsPopover) element.showPopover();
   }
   function hide() {
+    ++generation;
     visible = false;
     view.clearTimeout(timer);
     hidePopover();
@@ -52,13 +54,38 @@ export function createToast(
   return {
     sync,
     hide,
-    show(message) {
+    show: function show(message, { actionLabel = '復原', onAction } = {}) {
+      const active = ++generation;
       element.textContent = message;
+      if (onAction) {
+        const button = doc.createElement('button');
+        button.type = 'button';
+        button.className = 'toast-action';
+        button.textContent = actionLabel;
+        button.onclick = async () => {
+          if (button.disabled || generation !== active) return;
+          button.disabled = true;
+          button.setAttribute('aria-busy', 'true');
+          view.clearTimeout(timer);
+          try {
+            await onAction();
+            if (generation === active) hide();
+          } catch (error) {
+            if (generation === active) show(error.message);
+          }
+        };
+        element.append(button);
+      }
       visible = true;
       element.classList.add('is-visible');
       sync();
       view.clearTimeout(timer);
-      timer = view.setTimeout(hide, duration);
+      timer = view.setTimeout(
+        () => {
+          if (generation === active) hide();
+        },
+        onAction ? Math.max(duration, 10000) : duration,
+      );
     },
   };
 }

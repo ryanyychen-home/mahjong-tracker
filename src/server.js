@@ -157,6 +157,25 @@ export function createApp({
       throw e;
     }
   };
+  const createPlayer = (fields) => {
+    const { name, zelle } = profileFields(fields);
+    const title = profileTitle(fields.title);
+    const titleColor = profileTitleColor(fields.title_color);
+    const key = playerNameKey(name);
+    if (all('SELECT name FROM players').some((player) => playerNameKey(player.name) === key))
+      fail(409, '此姓名已被使用，請選擇現有玩家或使用其他姓名。');
+    const id = randomUUID();
+    run(
+      'INSERT INTO players(id,name,title,title_color,zelle,name_key) VALUES (?,?,?,?,?,?)',
+      id,
+      name,
+      title,
+      titleColor,
+      zelle,
+      key,
+    );
+    return id;
+  };
   const payments = paymentService(
     db,
     metrics?.recordSqliteError,
@@ -425,29 +444,21 @@ export function createApp({
       } else if (req.method === 'POST' && url.pathname === '/api/payments/void') {
         result = payments.voidPayment(body, device.player_id, device.admin_until > now);
       } else if (req.method === 'POST' && url.pathname === '/api/players') {
-        const { name, zelle } = profileFields(body);
-        const title = profileTitle(body.title);
-        const titleColor = profileTitleColor(body.title_color);
         transaction(() => {
-          const id = randomUUID();
-          const key = playerNameKey(name);
-          if (all('SELECT name FROM players').some((p) => playerNameKey(p.name) === key)) {
-            fail(409, '此姓名已被使用，請選擇現有玩家或使用其他姓名。');
-          }
-          run(
-            'INSERT INTO players(id,name,title,title_color,zelle,name_key) VALUES (?,?,?,?,?,?)',
-            id,
-            name,
-            title,
-            titleColor,
-            zelle,
-            key,
-          );
+          const id = createPlayer(body);
           if (device.player_id) notifications.unbind(device.notification_id);
           run('UPDATE devices SET player_id=? WHERE token_hash=?', id, hash(token));
         });
       } else if (req.method === 'POST' && url.pathname === '/api/profile') {
-        if (!get('SELECT 1 FROM players WHERE id=?', body.playerId)) fail(400, '請選擇現有玩家。');
+        if (body.expectedPlayerId !== undefined && body.expectedPlayerId !== device.player_id)
+          fail(409, '目前玩家已切換，請重新確認。');
+        if (
+          body.playerId !== null &&
+          (typeof body.playerId !== 'string' ||
+            !body.playerId ||
+            !get('SELECT 1 FROM players WHERE id=?', body.playerId))
+        )
+          fail(400, '請選擇現有玩家。');
         transaction(() => {
           if (device.player_id !== body.playerId) notifications.unbind(device.notification_id);
           run('UPDATE devices SET player_id=? WHERE token_hash=?', body.playerId, hash(token));
@@ -647,13 +658,22 @@ export function createApp({
             if (action === 'add-player') {
               admin();
               version(s);
-              if (typeof body.playerId !== 'string' || !body.playerId)
-                fail(400, '請選擇要加入的玩家。');
-              if (!get('SELECT 1 FROM players WHERE id=?', body.playerId))
-                fail(404, '找不到玩家。');
-              pid = body.playerId;
+              if (body.name !== undefined) {
+                if (body.playerId !== undefined) fail(400, '請選擇現有玩家，或填寫新玩家姓名。');
+                // Creation and session membership commit together; keep the admin's identity.
+                pid = createPlayer(body);
+                result.playerId = pid;
+              } else {
+                if (typeof body.playerId !== 'string' || !body.playerId)
+                  fail(400, '請選擇要加入的玩家。');
+                if (!get('SELECT 1 FROM players WHERE id=?', body.playerId))
+                  fail(404, '找不到玩家。');
+                pid = body.playerId;
+              }
             } else {
               pid = player();
+              if (body.playerId !== undefined && body.playerId !== pid)
+                fail(409, '目前玩家已切換，請重新確認。');
             }
             run(
               'INSERT INTO participation(session_id,player_id) VALUES (?,?) ON CONFLICT(session_id,player_id) DO UPDATE SET left_at=NULL WHERE participation.left_at IS NOT NULL',
@@ -674,6 +694,15 @@ export function createApp({
             if (!member || member.left_at) return;
             version(s);
             if (body.revision !== s.revision) fail(409, '牌局資料已更新，請重新整理後再確認移除。');
+            if (
+              body.onlyEmpty &&
+              get(
+                'SELECT 1 FROM results WHERE session_id=? AND player_id=? AND deleted=0',
+                id,
+                body.playerId,
+              )
+            )
+              fail(409, '此玩家已有成績，請重新確認移除。');
             run(
               'UPDATE game_results SET deleted=1 WHERE session_id=? AND player_id=? AND deleted=0',
               id,

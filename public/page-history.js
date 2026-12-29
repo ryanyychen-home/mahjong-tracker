@@ -1,5 +1,52 @@
 // Keep native history entries independent, including two visits to the same URL.
 const metadata = '__mahjongPage';
+const pageScrollPosition = (win) => {
+  const body = win.document.body;
+  return body.style.position === 'fixed'
+    ? { x: -(parseFloat(body.style.left) || 0), y: -(parseFloat(body.style.top) || 0) }
+    : { x: win.scrollX, y: win.scrollY };
+};
+
+// Installed apps remember subtab reading positions for this visit; browsers start at the top.
+export function createSubtabScroll({ win = window } = {}) {
+  const positions = new Map();
+  const installed = () => win.document.documentElement.dataset.appDisplay === 'standalone';
+  let scope,
+    revision = 0;
+  const remember = (view) => {
+    if (view && installed()) positions.set(view, pageScrollPosition(win));
+  };
+  const reset = (nextScope) => {
+    scope = nextScope;
+    positions.clear();
+    ++revision;
+  };
+  return {
+    remember,
+    reset,
+    enter(nextScope) {
+      if (scope !== nextScope) reset(nextScope);
+      else ++revision;
+    },
+    switchTo(from, to, update) {
+      if (from === to) return update();
+      remember(from);
+      const target = (installed() && positions.get(to)) || { x: 0, y: 0 };
+      const visit = ++revision;
+      update();
+      const restore = () => {
+        if (visit !== revision) return;
+        win.scrollTo({ left: target.x, top: target.y, behavior: 'instant' });
+      };
+      restore();
+      win.requestAnimationFrame(() => {
+        restore();
+        if (visit === revision) win.requestAnimationFrame(restore);
+      });
+    },
+  };
+}
+
 export function createPageHistory({ win = window, capture, limit = 8 }) {
   const history = win.history;
   const entries = new Map();
@@ -7,12 +54,7 @@ export function createPageHistory({ win = window, capture, limit = 8 }) {
   let serial = 0;
   const key = () => `${Date.now().toString(36)}-${++serial}`;
   const stateWith = (state, page) => ({ ...(state || {}), [metadata]: page });
-  const position = () => {
-    const body = win.document.body;
-    return body.style.position === 'fixed'
-      ? { x: -(parseFloat(body.style.left) || 0), y: -(parseFloat(body.style.top) || 0) }
-      : { x: win.scrollX, y: win.scrollY };
-  };
+  const position = () => pageScrollPosition(win);
   const initial = history.state?.[metadata] || { key: key(), x: 0, y: 0 };
   history.replaceState(stateWith(history.state, initial), '', url());
   history.scrollRestoration = 'manual';
