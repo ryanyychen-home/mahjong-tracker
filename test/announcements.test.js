@@ -195,7 +195,11 @@ test('dismissal is local, persists across reloads, survives edits and does not h
 
 test('announcement migration preserves existing notification settings', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'announcement-migration-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let app;
+  t.after(() => {
+    app?.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
   const path = join(dir, 'db.sqlite'),
     db = new DatabaseSync(path);
   db.exec('CREATE TABLE migrations(name TEXT PRIMARY KEY)');
@@ -210,8 +214,7 @@ test('announcement migration preserves existing notification settings', (t) => {
     "INSERT INTO players(id,name) VALUES('player','Player'); INSERT INTO notification_categories VALUES('player','results',0)",
   );
   db.close();
-  const app = createApp({ dbPath: path, password: 'announcement-test-password', push: null });
-  t.after(() => app.db.close());
+  app = createApp({ dbPath: path, password: 'announcement-test-password', push: null });
   const device = { player_id: 'player' };
   assert.equal(app.notifications.settings(device).categories.results, false);
   assert.equal(app.notifications.settings(device).categories.announcements, true);

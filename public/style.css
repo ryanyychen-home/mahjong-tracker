@@ -8422,14 +8422,6 @@ button[aria-busy='true']:not(.notification-switch)::after {
   opacity: 0.18;
   transition-duration: 120ms;
 }
-:root[data-season='newyear'] body::before {
-  background-size: 800px 1734px, 800px 867px, 800px 867px;
-}
-@media (max-width: 640px) {
-  :root[data-season='newyear'] body::before {
-    background-size: 360px 780px, 360px 390px, 360px 390px;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   :root[data-season='newyear'] .newyear-ambient {
     display: block;

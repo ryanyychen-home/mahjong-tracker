@@ -32,7 +32,7 @@ spec:
             - name: NODE_ENV
               value: production
             - name: APP_SEASON
-              value: christmas
+              value: newyear
             - name: DB_PATH
               value: /data/mahjong.sqlite
             - name: ADMIN_PASSWORD
