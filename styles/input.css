@@ -750,6 +750,10 @@
     transition: opacity 420ms ease-in-out;
     pointer-events: none;
   }
+  :root[data-season='newyear']:not([data-theme='dark']) .welcome-heading::before {
+    background: url('/newyear-greeting-sparklers.svg') center / contain no-repeat;
+    filter: sepia(1) saturate(2.5) hue-rotate(125deg) brightness(0.6);
+  }
   :root[data-season='newyear'] .welcome-usual-greeting {
     position: relative;
     z-index: 1;
