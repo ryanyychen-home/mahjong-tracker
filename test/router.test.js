@@ -105,7 +105,7 @@ test('direct navigation and refresh serve the SPA shell without masking missing 
   const robots = await fetch(origin + '/robots.txt');
   assert.equal(robots.status, 200);
   assert.match(robots.headers.get('content-type'), /^text\/plain; charset=utf-8$/);
-  assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
+  assert.equal((await robots.text()).replaceAll('\r\n', '\n'), 'User-agent: *\nDisallow: /\n');
   for (const path of [
     '/',
     '/sessions',

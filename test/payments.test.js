@@ -3,7 +3,121 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { minimumTransfers } from '../src/payment-plan.js';
 import { createApp } from '../src/server.js';
+import { paymentService } from '../src/payments.js';
 import { renderPayments, paymentReminderLabel } from '../public/payments-ui.js';
+
+function stablePlanFixture(t, values = [2, 4, -6, -6, -3, 2, 7]) {
+  const app = createApp({ dbPath: ':memory:', password: 'stable-payment-test', push: null });
+  t.after(() => app.db.close());
+  app.db.exec(
+    "INSERT INTO sessions(id,date,status,total_rounds,finalized) VALUES ('stable','2026-12-31','settled',1,1)",
+  );
+  values.forEach((value, i) => {
+    app.db.prepare('INSERT INTO players(id,name) VALUES (?,?)').run(String(i), `Player ${i}`);
+    app.db
+      .prepare("INSERT INTO participation(session_id,player_id) VALUES ('stable',?)")
+      .run(String(i));
+    app.db
+      .prepare("INSERT INTO results(session_id,player_id,points,rounds) VALUES ('stable',?,?,1)")
+      .run(String(i), value * 400);
+  });
+  return { db: app.db, service: () => paymentService(app.db) };
+}
+
+const arrangements = (view) =>
+  view.transfers.map(({ payerId, payeeId, amountMicros }) => ({ payerId, payeeId, amountMicros }));
+
+test('completing any suggested payment preserves every other arrangement, including fresh service instances', async (t) => {
+  for (let first = 0; first < 5; first++) {
+    const f = stablePlanFixture(t);
+    let service = f.service();
+    let view = await service.view();
+    const pending = arrangements(view);
+    // This balance set previously reassigned two other recipients after paying 3 -> 6.
+    assert.equal(pending.length, 5);
+    const scores = JSON.stringify(f.db.prepare('SELECT * FROM results').all());
+    const order = [pending[first], ...pending.filter((_, i) => i !== first)];
+    for (const transfer of order) {
+      const before = view.balances;
+      await service.mark(
+        { ...transfer, revision: view.revision, requestId: randomUUID() },
+        transfer.payerId,
+        false,
+      );
+      pending.splice(pending.indexOf(transfer), 1);
+      service = f.service();
+      view = await service.view();
+      assert.deepEqual(arrangements(view), pending);
+      for (const player of before) {
+        const change =
+          player.id === transfer.payerId
+            ? BigInt(transfer.amountMicros)
+            : player.id === transfer.payeeId
+              ? -BigInt(transfer.amountMicros)
+              : 0n;
+        assert.equal(
+          BigInt(view.balances.find((p) => p.id === player.id).remainingMicros),
+          BigInt(player.remainingMicros) + change,
+        );
+      }
+    }
+    assert.ok(view.balances.every((p) => p.remainingMicros === '0'));
+    assert.equal(JSON.stringify(f.db.prepare('SELECT * FROM results').all()), scores);
+  }
+});
+
+test('partial payments reduce only their arrangement and failed persistence rolls back the ledger', async (t) => {
+  const f = stablePlanFixture(t);
+  const service = f.service();
+  const before = await service.view();
+  const pending = arrangements(before);
+  const transfer = pending.find((p) => p.payerId === '3' && p.payeeId === '6');
+  const request = {
+    ...transfer,
+    revision: before.revision,
+    requestId: randomUUID(),
+    actualAmountMicros: '1000000',
+  };
+  f.db.exec(
+    "CREATE TRIGGER fail_plan BEFORE UPDATE ON payment_plan BEGIN SELECT RAISE(ABORT,'Plan failed'); END",
+  );
+  await assert.rejects(service.mark(request, transfer.payeeId, false), /Plan failed/);
+  assert.deepEqual(await service.view(), before);
+  f.db.exec('DROP TRIGGER fail_plan');
+  await service.mark(request, transfer.payeeId, false);
+  transfer.amountMicros = '3000000';
+  assert.deepEqual(arrangements(await f.service().view()), pending);
+});
+
+test('payments below one dollar cannot be completed, manually recorded or reminded and remain visible', async (t) => {
+  const f = stablePlanFixture(t, [-0.5, 0.5]);
+  const service = f.service();
+  const before = await service.view();
+  const transfer = arrangements(before)[0];
+  const request = { ...transfer, revision: before.revision, requestId: randomUUID() };
+  await assert.rejects(service.mark(request, transfer.payerId, false), /至少需 \$1.00/);
+  await assert.rejects(service.mark(request, null, true, true), /至少需 \$1.00/);
+  await assert.rejects(service.remind(request, transfer.payeeId), /至少需 \$1.00/);
+  assert.deepEqual(await service.view(), before);
+  const html = renderPayments(
+    before,
+    { playerId: transfer.payeeId, admin: true },
+    { view: 'plan' },
+  );
+  assert.match(html, /未滿 \$1，保留餘額/);
+  assert.doesNotMatch(html, /data-action="(?:mark-payment|remind-payment)"/);
+  // Editing a larger suggestion below the minimum is also rejected; exactly $1 works.
+  const larger = stablePlanFixture(t, [-2, 2]);
+  const plan = await larger.service().view();
+  const payment = { ...plan.transfers[0], revision: plan.revision, requestId: randomUUID() };
+  for (const amount of ['10000', '500000', '990000'])
+    await assert.rejects(
+      larger.service().mark({ ...payment, actualAmountMicros: amount }, '0', false),
+      /至少需 \$1.00/,
+    );
+  await larger.service().mark({ ...payment, actualAmountMicros: '1000000' }, '0', false);
+  assert.equal((await larger.service().view()).records.length, 1);
+});
 
 test('payment reminder labels count down and become available at expiry', () => {
   const now = 1000000;
@@ -294,7 +408,7 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   };
   await anonymous('payments/record', manual, 403);
   await clients.get(ids[0])('payments/record', manual, 403);
-  for (const amountMicros of ['0', '-1', '1', '1.25', null])
+  for (const amountMicros of ['0', '-1', '1', '10000', '500000', '990000', '1.25', null])
     await admin('payments/record', { ...manual, amountMicros }, 400);
   await admin('payments/record', { ...manual, payeeId: manual.payerId }, 400);
   await admin('payments/record', { ...manual, payeeId: 'missing' }, 400);
@@ -314,12 +428,12 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   const suggested = manualAfter.transfers[0];
   const partial = {
     ...suggested,
-    actualAmountMicros: '500000',
+    actualAmountMicros: '1000000',
     revision: manualAfter.revision,
     requestId: randomUUID(),
   };
   await clients.get(ids[5])('payments/mark', partial, 403);
-  for (const actualAmountMicros of ['0', '-1', '1', '1.25', null])
+  for (const actualAmountMicros of ['0', '-1', '1', '10000', '500000', '990000', '1.25', null])
     await clients.get(suggested.payeeId)('payments/mark', { ...partial, actualAmountMicros }, 400);
   await clients.get(suggested.payeeId)(
     'payments/mark',
@@ -333,9 +447,9 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   const afterPartial = await admin('payments');
   assert.equal(
     afterPartial.records.find((p) => p.request_id === partial.requestId).amount_micros,
-    '500000',
+    '1000000',
   );
-  assert.equal(afterPartial.transfers[0].amountMicros, '750000');
+  assert.equal(afterPartial.transfers[0].amountMicros, '250000');
   await clients.get(suggested.payeeId)(
     'payments/mark',
     { ...partial, actualAmountMicros: '600000' },
@@ -343,7 +457,7 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   );
   const overpaid = {
     ...afterPartial.transfers[0],
-    actualAmountMicros: '1000000',
+    actualAmountMicros: '1250000',
     revision: afterPartial.revision,
     requestId: randomUUID(),
   };
@@ -351,7 +465,7 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   const afterOverpaid = await admin('payments');
   assert.equal(afterOverpaid.transfers[0].payerId, suggested.payeeId);
   assert.equal(afterOverpaid.transfers[0].payeeId, suggested.payerId);
-  assert.equal(afterOverpaid.transfers[0].amountMicros, '250000');
+  assert.equal(afterOverpaid.transfers[0].amountMicros, '1000000');
   for (const requestId of [partial.requestId, overpaid.requestId]) {
     const latest = await admin('payments');
     const record = latest.records.find((p) => p.request_id === requestId);

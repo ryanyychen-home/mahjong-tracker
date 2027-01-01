@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { sqliteQueries } from './sqlite-queries.js';
+import { MIN_PAYMENT_MICROS } from '../public/money.js';
 
 const reject = (status, message) => {
   throw Object.assign(new Error(message), { status });
@@ -33,8 +34,29 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
     }
     return { revision, players, records, balances: [...balances.values()] };
   };
+  const balanceKey = (data) =>
+    createHash('sha256')
+      .update(
+        JSON.stringify(
+          data.balances
+            .filter((p) => p.remaining !== 0n)
+            .map((p) => [p.id, p.remaining.toString()]),
+        ),
+      )
+      .digest('hex');
+  const savePlan = (data, transfers) => {
+    run(
+      `INSERT INTO payment_plan(id,balance_key,transfers) VALUES (1,?,?)
+      ON CONFLICT(id) DO UPDATE SET balance_key=excluded.balance_key,transfers=excluded.transfers`,
+      balanceKey(data),
+      JSON.stringify(transfers),
+    );
+  };
   const planFor = (data) => {
-    if (cached?.revision === data.revision) return cached.task;
+    const key = balanceKey(data);
+    const saved = get('SELECT balance_key,transfers FROM payment_plan WHERE id=1');
+    if (saved?.balance_key === key) return Promise.resolve(JSON.parse(saved.transfers));
+    if (cached?.key === key) return cached.task;
     const task = new Promise((resolve, reject) => {
       const worker = new Worker(new URL('./payment-plan.js', import.meta.url), {
         workerData: data.balances.map((p) => ({ id: p.id, amount: p.remaining.toString() })),
@@ -43,7 +65,13 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
       let received = false;
       worker.once('message', (value) => {
         received = true;
-        resolve(value);
+        try {
+          // A worker must never overwrite a newer plan after another request pays.
+          if (balanceKey(snapshot()) === key) savePlan(data, value);
+          resolve(value);
+        } catch (error) {
+          reject(error);
+        }
       });
       worker.once('error', () =>
         reject(Object.assign(new Error('付款方案計算失敗，請稍後重試。'), { status: 503 })),
@@ -53,7 +81,7 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
           reject(Object.assign(new Error('付款方案計算失敗，請稍後重試。'), { status: 503 }));
       });
     });
-    cached = { revision: data.revision, task };
+    cached = { key, task };
     task.catch(() => {
       if (cached?.task === task) cached = null;
     });
@@ -95,6 +123,8 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
           p.amountMicros === body.amountMicros,
       );
       if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
+      if (BigInt(transfer.amountMicros) < MIN_PAYMENT_MICROS)
+        reject(400, '每筆付款至少需 $1.00，較小餘額請累計後再結清。');
       const now = Date.now();
       const previous = get(
         'SELECT sent_at FROM payment_reminders WHERE payer_id=? AND payee_id=?',
@@ -179,6 +209,8 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
       if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
       if (!isAdmin && actor !== transfer.payerId && actor !== transfer.payeeId)
         reject(403, '只有付款人、收款人或管理員可以標記為已付款。');
+      if (BigInt(actualAmountMicros) < MIN_PAYMENT_MICROS)
+        reject(400, '每筆付款至少需 $1.00，較小餘額請累計後再結清。');
       run(
         'INSERT INTO payments(id,request_id,payer_id,payee_id,amount_micros,created_by) VALUES (?,?,?,?,?,?)',
         randomUUID(),
@@ -188,6 +220,15 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
         actualAmountMicros,
         actor || null,
       );
+      if (!manual && BigInt(actualAmountMicros) <= BigInt(transfer.amountMicros)) {
+        const remaining = BigInt(transfer.amountMicros) - BigInt(actualAmountMicros);
+        savePlan(
+          snapshot(),
+          transfers.flatMap((p) =>
+            p !== transfer ? [p] : remaining ? [{ ...p, amountMicros: remaining.toString() }] : [],
+          ),
+        );
+      }
       notify?.({ ...transfer, amountMicros: actualAmountMicros }, actor);
       exec('COMMIT');
       return { ok: true };

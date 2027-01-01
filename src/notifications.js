@@ -167,10 +167,31 @@ export function createNotifications(db, config) {
     }
   }
   function paymentChanged(record, actor, voided = false) {
+    if (!voided) {
+      const payer = get('SELECT name FROM players WHERE id=?', record.payerId)?.name || '付款人';
+      const payee = get('SELECT name FROM players WHERE id=?', record.payeeId)?.name || '收款人';
+      publish(
+        [record.payeeId],
+        actor,
+        '付款已標記完成',
+        `${payer} 的付款已標記完成，請確認收款。`,
+        '/payments#plan',
+        'payments',
+      );
+      publish(
+        [record.payerId],
+        actor,
+        '付款已標記完成',
+        `給 ${payee} 的付款已標記完成。`,
+        '/payments#plan',
+        'payments',
+      );
+      return;
+    }
     publish(
       [record.payerId, record.payeeId],
       actor,
-      voided ? '付款紀錄已撤銷' : '付款紀錄已更新',
+      '付款紀錄已撤銷',
       '請至帳本查看。',
       '/payments',
       'payments',

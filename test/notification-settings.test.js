@@ -85,6 +85,91 @@ async function fixture(t) {
   return { ...app, sent, admin, users, session, client };
 }
 
+test('completed payments notify the recipient once, except when that recipient marked completion', async (t) => {
+  for (const actor of ['payer', 'recipient', 'admin', 'recipient-admin', 'opted-out', 'manual']) {
+    await t.test(actor, async (t) => {
+      const f = await fixture(t);
+      const payee = f.users[0],
+        payer = f.users[1];
+      for (const user of f.users) await user.subscribe();
+      const session = await f.session();
+      await session.settle();
+      await f.notifications.flush();
+      f.sent.length = 0;
+      if (actor === 'opted-out') await payee.prefs('payments', false);
+      if (actor === 'recipient-admin') await f.admin('profile', { playerId: payee.id });
+      const view = await payer.call('payments');
+      const request = {
+        ...view.transfers[0],
+        revision: view.revision,
+        requestId: randomUUID(),
+      };
+      const mark =
+        actor === 'payer' || actor === 'opted-out'
+          ? payer.call
+          : actor === 'recipient'
+            ? payee.call
+            : f.admin;
+      const endpoint = actor === 'manual' ? 'payments/record' : 'payments/mark';
+      await mark(endpoint, request);
+      await f.notifications.flush();
+      const recipients = f.sent.map((p) => p.device).sort();
+      assert.deepEqual(
+        recipients,
+        actor === 'opted-out'
+          ? []
+          : actor === 'payer'
+            ? ['P0']
+            : actor === 'recipient' || actor === 'recipient-admin'
+              ? ['P1']
+              : ['P0', 'P1'],
+      );
+      for (const notification of f.sent) {
+        assert.equal(notification.title, '付款已標記完成');
+        assert.equal(notification.url, 'https://mahjong.example/payments#plan');
+        assert.doesNotMatch(notification.body, /\$/);
+        if (notification.device === 'P0') assert.match(notification.body, /P1.*請確認收款/);
+      }
+      const count = f.sent.length;
+      await mark(endpoint, request);
+      await f.notifications.flush();
+      assert.equal(f.sent.length, count, 'retries must not send duplicate notifications');
+      const current = await payer.call('payments');
+      await f.users[4].call('payments/mark', { ...request, requestId: randomUUID() }, 409);
+      assert.equal((await payer.call('payments')).records.length, current.records.length);
+      await f.notifications.flush();
+      assert.equal(f.sent.length, count);
+    });
+  }
+});
+
+test('failed completion notifications roll back both the payment and the saved arrangements', async (t) => {
+  const f = await fixture(t);
+  await f.users[0].subscribe();
+  const session = await f.session();
+  await session.settle();
+  await f.notifications.flush();
+  f.sent.length = 0;
+  const before = await f.users[1].call('payments');
+  const request = {
+    ...before.transfers[0],
+    revision: before.revision,
+    requestId: randomUUID(),
+  };
+  f.db.exec(
+    "CREATE TRIGGER fail_notification BEFORE INSERT ON notification_outbox BEGIN SELECT RAISE(ABORT,'Notification failed'); END",
+  );
+  await f.users[1].call('payments/mark', request, 500);
+  assert.deepEqual(await f.users[1].call('payments'), before);
+  await f.notifications.flush();
+  assert.equal(f.sent.length, 0);
+  f.db.exec('DROP TRIGGER fail_notification');
+  await f.users[1].call('payments/mark', request);
+  await f.notifications.flush();
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.sent[0].device, 'P0');
+});
+
 test('notification categories follow the player across devices without enabling those devices', async (t) => {
   const f = await fixture(t),
     u = f.users[0];

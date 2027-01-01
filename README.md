@@ -39,7 +39,9 @@ Rankings, player statistics, and trends include reported scores immediately, inc
 
 Admins settle sessions after all results are complete and points balance to zero. Only settled sessions count toward payment balances. Admins can reopen sessions for corrections, edit names and dates, and remove records. Three-player games and uneven rotation are supported.
 
-Senders mark their payments complete; admins can manage any payment and record transfers already made outside the suggested plan. Cancelled records disappear from payment history and restore outstanding balances. Recording payments does not transfer money or change rankings.
+Either the payer or recipient can mark a payment complete; admins can manage any payment and record transfers already made outside the suggested plan. Completing a suggested payment preserves every other outstanding arrangement, including after restarts. Partial payments reduce only that arrangement. New balances, manual transfers, overpayments, or cancellations may require a new plan. Cancelled records disappear from payment history and restore outstanding balances. Recording payments does not transfer money or change rankings.
+
+Each recorded payment must be at least **$1.00**. Smaller suggested transfers stay visible as balances to carry forward; their completion and reminder actions are unavailable. Amounts are never rounded up. Payment completion notifies the recipient when someone else marks it, subject to their notification preferences; recipients do not receive a notification for marking their own receipt.
 
 ## Code and assets
 

@@ -110,6 +110,25 @@ test('custom payment rules prevent submission and cents-first changes clear amou
   assert.equal(submitted, 1);
 });
 
+test('payment amount fields enforce the one-dollar minimum without affecting other positive amounts', (t) => {
+  const { doc, change, submit } = setup(
+    t,
+    '<form><input data-positive-amount data-payment-amount name="actualAmount" /></form>',
+  );
+  const form = doc.querySelector('form'),
+    input = doc.querySelector('input');
+  for (const value of ['0.00', '0.01', '0.50', '0.99']) {
+    input.value = value;
+    change(input);
+    assert.equal(submit(form), false);
+    assert.equal(input.validationMessage, '每筆付款至少需 $1.00。');
+  }
+  input.value = '1.00';
+  change(input);
+  assert.equal(submit(form), true);
+  assert.equal(input.validity.valid, true);
+});
+
 test('dynamic fields and externally associated form inputs use the shared validation', (t) => {
   const { doc, submit } = setup(t, '<form id="payment"></form>');
   const field = doc.createElement('input');

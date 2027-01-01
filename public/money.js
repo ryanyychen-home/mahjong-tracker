@@ -1,4 +1,5 @@
 // Integer millionths of USD: point hundredths × multiplier ten-thousandths.
+export const MIN_PAYMENT_MICROS = 1000000n;
 export const moneyMicros = (pointUnits, multiplierUnits = 2500) =>
   BigInt(pointUnits) * BigInt(multiplierUnits);
 export function formatMoney(value, showLabel = true) {

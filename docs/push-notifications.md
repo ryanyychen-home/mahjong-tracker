@@ -34,6 +34,14 @@ produce one notification. Self-initiated session/result/payment changes are
 excluded. Automatic ranking alerts are personal and may include the admin who
 settled the session. Automatic notification content excludes amounts, Zelle details, and notes. Manual payment reminders include the verified amount from the current transfer plan.
 
+When a payer or admin marks a payment complete, the recipient receives
+`付款已標記完成` with the payer's name and a link to `/payments#plan`, subject
+to the recipient's `payments` preference. A recipient can still mark receipt;
+that action notifies the payer and excludes the recipient themselves. Repeated
+confirmation of the same request does not queue another notification. Completion
+and its notifications commit together. Payments and manual reminders below $1
+are rejected; the unpaid balance remains available to carry forward.
+
 Ranking alerts use the overall lifetime **points** ranking, including live reports,
 matching the default rankings page. They are evaluated only on settlement against
 the previous settlement snapshot. Enabling the setting establishes a fresh

@@ -66,7 +66,7 @@ import { titleColors, titleColor } from './title-colors.js';
 import { prepareProfilePhoto } from './avatar-photo.js';
 import { pageLoadingPlaceholder } from './loading-state.js';
 import { enablePlayerTitleSizing } from './title-sizing.js';
-import { moneyMicros, moneyMarkup } from './money.js';
+import { moneyMicros, moneyMarkup, MIN_PAYMENT_MICROS } from './money.js';
 import {
   renderSession,
   sessionHeading,
@@ -2620,7 +2620,7 @@ document.addEventListener('click', async (e) => {
           <label for="record-payee">收款人</label>
           <div class="payment-select-field"><select id="record-payee" name="payeeId" data-different-from="record-payer" required><option value="">請選擇</option>${options}</select><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 7 5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <label for="record-amount">已付金額（USD）</label>
-          <input id="record-amount" data-positive-amount type="text" name="amount" inputmode="numeric" enterkeyhint="done" autocomplete="off" spellcheck="false" value="0.00" required />
+          <input id="record-amount" data-positive-amount data-payment-amount type="text" name="amount" inputmode="numeric" enterkeyhint="done" autocomplete="off" spellcheck="false" value="0.00" required />
           ${confirmationActions('確認紀錄付款')}
         </form>`);
       enableCentsInput($('#record-amount'));
@@ -2635,6 +2635,7 @@ document.addEventListener('click', async (e) => {
             BigInt(whole) * 1000000n +
             BigInt(fraction.padEnd(2, '0')) * 10000n
           ).toString();
+          if (BigInt(amountMicros) < MIN_PAYMENT_MICROS) throw new Error('每筆付款至少需 $1.00。');
           await api('payments/record', {
             payerId: data.get('payerId'),
             payeeId: data.get('payeeId'),
@@ -2677,6 +2678,7 @@ document.addEventListener('click', async (e) => {
                   type="text"
                   name="actualAmount"
                   data-positive-amount
+                  data-payment-amount
                   form="payment-confirm"
                   inputmode="numeric"
                   enterkeyhint="done"
@@ -2750,7 +2752,7 @@ document.addEventListener('click', async (e) => {
               throw new Error('請輸入有效美元金額（最多兩位小數）。');
             const [whole, fraction = ''] = amount.split('.');
             const micros = BigInt(whole) * 1000000n + BigInt(fraction.padEnd(2, '0')) * 10000n;
-            if (micros <= 0n) throw new Error('結清金額必須大於零。');
+            if (micros < MIN_PAYMENT_MICROS) throw new Error('每筆付款至少需 $1.00。');
             payload.actualAmountMicros = micros.toString();
           } else delete payload.actualAmountMicros;
         }
