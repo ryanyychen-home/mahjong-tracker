@@ -4,10 +4,49 @@ import { createApp } from '../src/server.js';
 import {
   completedGameRanges,
   sessionCompletedGames,
+  sessionIncompleteGames,
   gameBalanceWarnings,
 } from '../public/game-progress.js';
 import { gameSelector } from '../public/game-selector.js';
 import { sessionBalanceWarning } from '../public/session-ui.js';
+
+test('settlement identifies missing and partial games without aggregate participation counts', () => {
+  const session = {
+    recording_mode: 'ranges',
+    total_rounds: 7,
+    participants: Array.from({ length: 4 }, (_, i) => ({
+      id: String(i),
+      entries: [
+        { start_game: 1, end_game: 2 },
+        { start_game: 4, end_game: 4 },
+        { start_game: 6, end_game: 6, rounds_played: i === 3 ? 3 : 4 },
+        ...(i < 3 ? [{ start_game: 3, end_game: 3 }] : []),
+      ],
+    })),
+  };
+  assert.deepEqual(sessionIncompleteGames(session), [
+    [3, 3],
+    [5, 7],
+  ]);
+  assert.deepEqual(sessionIncompleteGames(session, 6), [
+    [3, 3],
+    [5, 6],
+  ]);
+  session.participants[3].entries.push({ start_game: 6, end_game: 6, rounds_played: 1 });
+  // Duplicate/overlapping reports from one player do not fill their missing circle.
+  assert.deepEqual(sessionIncompleteGames(session, 6), [
+    [3, 3],
+    [5, 6],
+  ]);
+  for (const player of session.participants) player.entries = [{ start_game: 2, end_game: 999999 }];
+  session.total_rounds = 1000000;
+  assert.deepEqual(sessionIncompleteGames(session), [
+    [1, 1],
+    [1000000, 1000000],
+  ]);
+  assert.deepEqual(sessionIncompleteGames(session, 500000), [[1, 1]]);
+  assert.deepEqual(sessionIncompleteGames({ ...session, recording_mode: 'total' }), []);
+});
 
 test('balance warnings check completed games exactly, keeping combined reports intact', () => {
   const session = {

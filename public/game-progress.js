@@ -78,6 +78,20 @@ export function sessionCompletedGames(session) {
   );
 }
 
+export function sessionIncompleteGames(session, totalGames = session.total_rounds) {
+  if (session.recording_mode !== 'ranges') return [];
+  const missing = [];
+  let next = 1;
+  for (const [start, end] of sessionCompletedGames(session)) {
+    if (start > totalGames) break;
+    if (start > next) missing.push([next, start - 1]);
+    next = Math.max(next, end + 1);
+    if (next > totalGames) break;
+  }
+  if (next <= totalGames) missing.push([next, totalGames]);
+  return missing;
+}
+
 // A combined score cannot be split between games. Check whole connected report
 // ranges only after every game in that range has all 16 circles reported.
 export function gameBalanceWarnings(session) {

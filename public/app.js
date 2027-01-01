@@ -7,7 +7,7 @@ import {
   removeScoreRow,
   expandInitialScoreEditor,
 } from './score-editor.js';
-import { gameWeight, gameRangeLabel } from './game-progress.js';
+import { gameWeight, gameRangeLabel, sessionIncompleteGames } from './game-progress.js';
 import { createSeasonalGreeting, seasonalGreetingContent } from './seasonal-greeting.js';
 import { createToast } from './toast.js';
 import { enableCentsInput } from './cents-input.js';
@@ -3069,6 +3069,9 @@ document.addEventListener('click', async (e) => {
       const totalRounds = lastReported || s.total_rounds;
       const trimming = action === 'settle' && totalRounds < s.total_rounds;
       const warning = rounds !== totalRounds * 4;
+      const incompleteGames = sessionIncompleteGames(s, totalRounds)
+        .map(([start_game, end_game]) => gameRangeLabel({ start_game, end_game }))
+        .join('、');
       modal(/* HTML */ `
         <h2>${action === 'settle' ? '結算' : '重新開放'}「${esc(s.title || '日常牌局')}」？</h2>
         <p>
@@ -3077,11 +3080,11 @@ document.addEventListener('click', async (e) => {
             : '玩家將可再次修改成績，排行與帳本也會更新。'}
         </p>
         ${trimming
-          ? `<p class="warning">最後 ${s.total_rounds - totalRounds} 將尚無成績，將移除並以 ${totalRounds} 將結算。</p>`
+          ? `<p class="warning">${gameRangeLabel({ start_game: totalRounds + 1, end_game: s.total_rounds })}尚未填寫成績，將移除並以 ${totalRounds} 將結算。</p>`
           : ''}
         <form id="confirm-form">
           ${action === 'settle' && warning
-            ? `<p class="warning">參與將數合計為 ${rounds}，與預期的 ${totalRounds * 4} 不同。</p><label class="checkbox-label"><input name="ack" type="checkbox" required>我已核對成績與參與將數</label>`
+            ? `<p class="warning">${incompleteGames ? `${incompleteGames}的成績尚未齊全。` : '成績尚未齊全，請核對後再結算。'}</p><label class="checkbox-label"><input name="ack" type="checkbox" required>我已核對，確認結算</label>`
             : ''}
           ${confirmationActions(
             action === 'settle' ? (trimming ? `以 ${totalRounds} 將結算` : '結算牌局') : '重新開放',
