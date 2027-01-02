@@ -39,8 +39,9 @@ When a payer or admin marks a payment complete, the recipient receives
 to the recipient's `payments` preference. A recipient can still mark receipt;
 that action notifies the payer and excludes the recipient themselves. Repeated
 confirmation of the same request does not queue another notification. Completion
-and its notifications commit together. Payments and manual reminders below $1
-are rejected; the unpaid balance remains available to carry forward.
+and its notifications commit together. Small payments and reminders use the same
+rules as other amounts; the planner's internal preference for larger transfers
+does not restrict user-entered payments or appear in notification text.
 
 Ranking alerts use the overall lifetime **points** ranking, including live reports,
 matching the default rankings page. They are evaluated only on settlement against

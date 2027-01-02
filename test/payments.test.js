@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { minimumTransfers } from '../src/payment-plan.js';
+import { minimumTransfers, paymentPlan } from '../src/payment-plan.js';
 import { createApp } from '../src/server.js';
 import { paymentService } from '../src/payments.js';
 import { renderPayments, paymentReminderLabel } from '../public/payments-ui.js';
@@ -89,34 +89,49 @@ test('partial payments reduce only their arrangement and failed persistence roll
   assert.deepEqual(arrangements(await f.service().view()), pending);
 });
 
-test('payments below one dollar cannot be completed, manually recorded or reminded and remain visible', async (t) => {
-  const f = stablePlanFixture(t, [-0.5, 0.5]);
+test('small payments remain settleable with normal actions and no minimum exposed to users', async (t) => {
+  for (const actor of ['payer', 'recipient', 'admin']) {
+    const f = stablePlanFixture(t, [-0.5, 0.5]);
+    let reminders = 0;
+    const service = paymentService(f.db, undefined, undefined, () => reminders++);
+    const before = await service.view();
+    const transfer = arrangements(before)[0];
+    const request = { ...transfer, revision: before.revision, requestId: randomUUID() };
+    for (const playerId of [transfer.payerId, transfer.payeeId]) {
+      const html = renderPayments(before, { playerId, admin: false }, { view: 'plan' });
+      assert.match(html, /data-action="mark-payment"/);
+      assert.doesNotMatch(html, /未滿|至少需|每筆付款至少/);
+      if (playerId === transfer.payeeId) assert.match(html, /data-action="remind-payment"/);
+    }
+    await service.remind(request, transfer.payeeId);
+    assert.equal(reminders, 1);
+    await service.mark(
+      request,
+      actor === 'admin' ? null : actor === 'payer' ? transfer.payerId : transfer.payeeId,
+      actor === 'admin',
+      actor === 'admin',
+    );
+    const after = await service.view();
+    assert.equal(after.records[0].amount_micros, '500000');
+    assert.equal(after.transfers.length, 0);
+    assert.ok(after.balances.every((p) => p.remainingMicros === '0'));
+  }
+  const f = stablePlanFixture(t, [-2, 2]);
   const service = f.service();
   const before = await service.view();
-  const transfer = arrangements(before)[0];
-  const request = { ...transfer, revision: before.revision, requestId: randomUUID() };
-  await assert.rejects(service.mark(request, transfer.payerId, false), /至少需 \$1.00/);
-  await assert.rejects(service.mark(request, null, true, true), /至少需 \$1.00/);
-  await assert.rejects(service.remind(request, transfer.payeeId), /至少需 \$1.00/);
-  assert.deepEqual(await service.view(), before);
-  const html = renderPayments(
-    before,
-    { playerId: transfer.payeeId, admin: true },
-    { view: 'plan' },
+  await service.mark(
+    {
+      ...before.transfers[0],
+      revision: before.revision,
+      requestId: randomUUID(),
+      actualAmountMicros: '10000',
+    },
+    '0',
+    false,
   );
-  assert.doesNotMatch(html, /未滿 \$1，保留餘額/);
-  assert.doesNotMatch(html, /data-action="(?:mark-payment|remind-payment)"/);
-  // Editing a larger suggestion below the minimum is also rejected; exactly $1 works.
-  const larger = stablePlanFixture(t, [-2, 2]);
-  const plan = await larger.service().view();
-  const payment = { ...plan.transfers[0], revision: plan.revision, requestId: randomUUID() };
-  for (const amount of ['10000', '500000', '990000'])
-    await assert.rejects(
-      larger.service().mark({ ...payment, actualAmountMicros: amount }, '0', false),
-      /至少需 \$1.00/,
-    );
-  await larger.service().mark({ ...payment, actualAmountMicros: '1000000' }, '0', false);
-  assert.equal((await larger.service().view()).records.length, 1);
+  const after = await service.view();
+  assert.equal(after.records[0].amount_micros, '10000');
+  assert.equal(after.transfers[0].amountMicros, '1990000');
 });
 
 test('payment reminder labels count down and become available at expiry', () => {
@@ -219,9 +234,9 @@ test('payment UI only offers payer/recipient/admin actions and hides counters an
   assert.match(cancelled, /還沒有已標記的付款紀錄/);
 });
 
-function verifyPlan(values) {
+function verifyPlan(values, planner = minimumTransfers) {
   const input = values.map((amount, i) => ({ id: String(i), amount: BigInt(amount).toString() }));
-  const plan = minimumTransfers(input),
+  const plan = planner(input),
     left = new Map(input.map((p) => [p.id, BigInt(p.amount)]));
   for (const p of plan) {
     assert.ok(BigInt(input[Number(p.payerId)].amount) < 0n);
@@ -233,6 +248,35 @@ function verifyPlan(values) {
   assert.ok([...left.values()].every((n) => n === 0n));
   return plan.length;
 }
+
+test('the planner avoids small transfers internally while preserving exact balances and unavoidable small payments', () => {
+  const values = [-2500000, -2500000, 3000000, 2000000];
+  const input = values.map((amount, i) => ({ id: String(i), amount: String(amount) }));
+  assert.equal(verifyPlan(values), 3);
+  assert.equal(verifyPlan(values, paymentPlan), 4);
+  assert.ok(paymentPlan(input).every((p) => BigInt(p.amountMicros) >= 1000000n));
+  assert.equal(verifyPlan([-500000, 500000], paymentPlan), 1);
+  assert.equal(
+    paymentPlan([
+      { id: 'a', amount: '-500000' },
+      { id: 'b', amount: '500000' },
+    ])[0].amountMicros,
+    '500000',
+  );
+  let seed = 727;
+  for (let sample = 0; sample < 100; sample++) {
+    const values = Array.from({ length: 6 }, () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return BigInt((seed % 41) - 20) * 250000n;
+    });
+    values.push(-values.reduce((sum, value) => sum + value, 0n));
+    verifyPlan(values, paymentPlan);
+    const input = values.map((amount, i) => ({ id: String(i), amount: amount.toString() }));
+    const small = (plan) => plan.filter((p) => BigInt(p.amountMicros) < 1000000n).length;
+    assert.ok(small(paymentPlan(input)) <= small(minimumTransfers(input)));
+    assert.deepEqual(paymentPlan(input), paymentPlan(input));
+  }
+});
 function bruteMinimum(values) {
   const balances = values.filter((v) => v !== 0).slice();
   function visit(i) {
@@ -408,7 +452,7 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
   };
   await anonymous('payments/record', manual, 403);
   await clients.get(ids[0])('payments/record', manual, 403);
-  for (const amountMicros of ['0', '-1', '1', '10000', '500000', '990000', '1.25', null])
+  for (const amountMicros of ['0', '-1', '1', '1.25', null])
     await admin('payments/record', { ...manual, amountMicros }, 400);
   await admin('payments/record', { ...manual, payeeId: manual.payerId }, 400);
   await admin('payments/record', { ...manual, payeeId: 'missing' }, 400);
@@ -433,7 +477,7 @@ test('payment ledger enforces parties, exact current plan, idempotency, concurre
     requestId: randomUUID(),
   };
   await clients.get(ids[5])('payments/mark', partial, 403);
-  for (const actualAmountMicros of ['0', '-1', '1', '10000', '500000', '990000', '1.25', null])
+  for (const actualAmountMicros of ['0', '-1', '1', '1.25', null])
     await clients.get(suggested.payeeId)('payments/mark', { ...partial, actualAmountMicros }, 400);
   await clients.get(suggested.payeeId)(
     'payments/mark',

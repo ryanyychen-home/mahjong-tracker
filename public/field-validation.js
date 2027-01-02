@@ -1,5 +1,4 @@
 import { fieldValidationMessage, fieldWarningValueChanged, setFieldWarning } from './ui.js';
-import { MIN_PAYMENT_MICROS } from './money.js';
 
 let warningId = 0;
 function existingFeedback(field) {
@@ -55,12 +54,6 @@ export function enableFieldValidation(root) {
         /^0*(?:\.0*)?$/.test(field.value)
       )
         message = '金額必須大於零。';
-      if (
-        field.hasAttribute('data-payment-amount') &&
-        /^(0|[1-9]\d{0,11})(\.\d{1,2})?$/.test(field.value) &&
-        Number(field.value) < Number(MIN_PAYMENT_MICROS) / 1000000
-      )
-        message = '每筆付款至少需 $1.00。';
       if (field.dataset.differentFrom) {
         const other = field.ownerDocument.getElementById(field.dataset.differentFrom);
         if (field.value && other?.value === field.value) message = '付款人與收款人不可相同。';

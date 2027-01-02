@@ -118,4 +118,72 @@ export function minimumTransfers(input) {
   return transfers;
 }
 
-if (!isMainThread) parentPort.postMessage(minimumTransfers(workerData));
+// Prefer transfers of at least one dollar without rounding balances or refusing
+// small payments. A four-edge exchange preserves every payer/payee total and can
+// replace a tiny remainder with larger transfers, even when it needs another edge.
+export function paymentPlan(input) {
+  const minimum = 1000000n;
+  const initial = minimumTransfers(input);
+  if (!initial.some((p) => BigInt(p.amountMicros) < minimum)) return initial;
+  const key = (payer, payee) => JSON.stringify([payer, payee]);
+  const plan = new Map(
+    initial.map((p) => [key(p.payerId, p.payeeId), { ...p, amount: BigInt(p.amountMicros) }]),
+  );
+  const quality = (amounts) => ({
+    small: amounts.filter((n) => n > 0n && n < minimum).length,
+    count: amounts.filter((n) => n > 0n).length,
+  });
+  while (true) {
+    const active = [...plan.values()].filter((p) => p.amount > 0n);
+    let best;
+    for (let i = 0; i < active.length; i++) {
+      for (let j = i + 1; j < active.length; j++) {
+        const a = active[i],
+          b = active[j];
+        if (a.payerId === b.payerId || a.payeeId === b.payeeId) continue;
+        const c = plan.get(key(a.payerId, b.payeeId)) || {
+          payerId: a.payerId,
+          payeeId: b.payeeId,
+          amount: 0n,
+        };
+        const d = plan.get(key(b.payerId, a.payeeId)) || {
+          payerId: b.payerId,
+          payeeId: a.payeeId,
+          amount: 0n,
+        };
+        const before = quality([a.amount, b.amount, c.amount, d.amount]);
+        const candidates = new Set([
+          a.amount,
+          b.amount,
+          a.amount - minimum,
+          b.amount - minimum,
+          minimum - c.amount,
+          minimum - d.amount,
+        ]);
+        for (const shift of candidates) {
+          if (shift <= 0n || shift > a.amount || shift > b.amount) continue;
+          const amounts = [a.amount - shift, b.amount - shift, c.amount + shift, d.amount + shift];
+          const after = quality(amounts);
+          const fewerSmall = before.small - after.small,
+            fewerTransfers = before.count - after.count;
+          if (fewerSmall < 0 || (fewerSmall === 0 && fewerTransfers <= 0)) continue;
+          if (
+            !best ||
+            fewerSmall > best.fewerSmall ||
+            (fewerSmall === best.fewerSmall && fewerTransfers > best.fewerTransfers)
+          )
+            best = { entries: [a, b, c, d], amounts, fewerSmall, fewerTransfers };
+        }
+      }
+    }
+    if (!best) break;
+    best.entries.forEach((p, i) => {
+      plan.set(key(p.payerId, p.payeeId), { ...p, amount: best.amounts[i] });
+    });
+  }
+  return [...plan.values()]
+    .filter((p) => p.amount > 0n)
+    .map((p) => ({ payerId: p.payerId, payeeId: p.payeeId, amountMicros: p.amount.toString() }));
+}
+
+if (!isMainThread) parentPort.postMessage(paymentPlan(workerData));

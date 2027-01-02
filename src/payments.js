@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { sqliteQueries } from './sqlite-queries.js';
-import { MIN_PAYMENT_MICROS } from '../public/money.js';
 
 const reject = (status, message) => {
   throw Object.assign(new Error(message), { status });
@@ -123,8 +122,6 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
           p.amountMicros === body.amountMicros,
       );
       if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
-      if (BigInt(transfer.amountMicros) < MIN_PAYMENT_MICROS)
-        reject(400, '每筆付款至少需 $1.00，較小餘額請累計後再結清。');
       const now = Date.now();
       const previous = get(
         'SELECT sent_at FROM payment_reminders WHERE payer_id=? AND payee_id=?',
@@ -209,8 +206,6 @@ export function paymentService(db, onSqliteError, notify, sendReminder) {
       if (!transfer) reject(409, '此付款已不在目前方案中，請重新整理。');
       if (!isAdmin && actor !== transfer.payerId && actor !== transfer.payeeId)
         reject(403, '只有付款人、收款人或管理員可以標記為已付款。');
-      if (BigInt(actualAmountMicros) < MIN_PAYMENT_MICROS)
-        reject(400, '每筆付款至少需 $1.00，較小餘額請累計後再結清。');
       run(
         'INSERT INTO payments(id,request_id,payer_id,payee_id,amount_micros,created_by) VALUES (?,?,?,?,?,?)',
         randomUUID(),
