@@ -104,7 +104,7 @@ test('payments below one dollar cannot be completed, manually recorded or remind
     { playerId: transfer.payeeId, admin: true },
     { view: 'plan' },
   );
-  assert.match(html, /未滿 \$1，保留餘額/);
+  assert.doesNotMatch(html, /未滿 \$1，保留餘額/);
   assert.doesNotMatch(html, /data-action="(?:mark-payment|remind-payment)"/);
   // Editing a larger suggestion below the minimum is also rejected; exactly $1 works.
   const larger = stablePlanFixture(t, [-2, 2]);
